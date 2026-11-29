@@ -15,6 +15,9 @@ type AIToken struct {
 	CreatedAt  time.Time  `json:"created_at"`
 	// CanWrite allows the limited CRM write tools (PRD CRM 9.1).
 	CanWrite bool `json:"can_write"`
+	// CanReadContact opens contact data (no WA, domisili, full name,
+	// unmasked transcripts) to the AI tools.
+	CanReadContact bool `json:"can_read_contact"`
 	// Jenis: "pribadi" (token tempel) atau "oauth" (koneksi Claude.ai/ChatGPT).
 	Jenis string `json:"jenis"`
 	// Klien is the registered OAuth client name for jenis "oauth".
@@ -33,6 +36,7 @@ type AITokenAuth struct {
 	RevokedAt  *time.Time
 	LastUsedAt *time.Time
 	CanWrite   bool
+	CanReadContact bool
 }
 
 // AIPrincipal is the authenticated caller of an AI agent tool.
@@ -44,6 +48,8 @@ type AIPrincipal struct {
 	// CanWrite is the token's permission for the CRM write tools; the tools
 	// also re-check the owner's role.
 	CanWrite bool
+	// CanReadContact: token permission AND the owner's role allow contact data.
+	CanReadContact bool
 	// BaseURL is the dashboard origin used to build links in tool results.
 	BaseURL string
 }

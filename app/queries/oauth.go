@@ -117,14 +117,14 @@ func (q *Queries) GetOAuthTokenAuthByHash(ctx context.Context, tokenHash string)
 	var a models.OAuthTokenAuth
 	var revoked, grantRevoked, lastUsed sql.NullTime
 	err := q.db.QueryRowContext(ctx, `SELECT o.id, o.jenis, o.expires_at, o.revoked_at,
-	 t.id, t.oauth_client_id, t.expires_at, t.revoked_at, t.last_used_at, t.can_write,
+	 t.id, t.oauth_client_id, t.expires_at, t.revoked_at, t.last_used_at, t.can_write, t.can_read_contact,
 	 u.id, u.name, u.role
 	 FROM oauth_tokens o
 	 JOIN ai_tokens t ON t.id = o.ai_token_id AND t.jenis = 'oauth'
 	 JOIN users u ON u.id = t.user_id
 	 WHERE o.token_hash = ?`, tokenHash).
 		Scan(&a.TokenID, &a.Jenis, &a.ExpiresAt, &revoked,
-			&a.GrantID, &a.GrantClientID, &a.GrantExpiresAt, &grantRevoked, &lastUsed, &a.CanWrite,
+			&a.GrantID, &a.GrantClientID, &a.GrantExpiresAt, &grantRevoked, &lastUsed, &a.CanWrite, &a.CanReadContact,
 			&a.UserID, &a.UserName, &a.Role)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrOAuthTokenNotFound

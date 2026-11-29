@@ -132,7 +132,7 @@ func (s *AIAgentService) buildTools() []AITool {
 		{
 			Name:  "detail_santri",
 			Title: "Detail santri",
-			Description: "Profil satu santri (tanpa kontak) dengan riwayat status, rekap kehadiran, penanda riayah, timeline pertemuan/catatan/kontak, " +
+			Description: "Profil satu santri (tanpa kontak, kecuali token punya izin kontak: no_wa dan domisili) dengan riwayat status, rekap kehadiran, penanda riayah, timeline pertemuan/catatan/kontak, " +
 				"catatan admin, dan tagihan — bagian yang tampil mengikuti role.",
 			InputSchema: aiSchema(map[string]any{
 				"santri_id": aiIntProp("ID santri (dari cari_santri atau tool lain).", 1, math.MaxInt32),
@@ -483,8 +483,13 @@ func (s *AIAgentService) toolCariSantri(ctx context.Context, p *models.AIPrincip
 		return nil, err
 	}
 	hasil := make([]map[string]any, 0, len(rows))
+	ids := make([]int64, 0, len(rows))
 	for _, r := range rows {
 		hasil = append(hasil, map[string]any{"santri": r, "link": aiSantriLink(p, r.ID)})
+		ids = append(ids, r.ID)
+	}
+	if err := s.addSantriContacts(ctx, p, hasil, ids); err != nil {
+		return nil, err
 	}
 	return map[string]any{"kata": kata, "jumlah": len(hasil), "hasil": hasil}, nil
 }
@@ -509,6 +514,9 @@ func (s *AIAgentService) toolDetailSantri(ctx context.Context, p *models.AIPrinc
 		tidakTersedia = append(tidakTersedia, "nominal SPP")
 	}
 	out := map[string]any{"data_per": now.Format("2006-01-02"), "profil": prof, "link": aiSantriLink(p, id)}
+	if err := s.addSantriContacts(ctx, p, []map[string]any{out}, []int64{id}); err != nil {
+		return nil, err
+	}
 	if logs, err := s.querier.AIListSantriStatusLog(ctx, id, 10); err == nil {
 		out["riwayat_status"] = logs
 	} else {

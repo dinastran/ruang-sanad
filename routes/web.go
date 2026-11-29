@@ -253,6 +253,7 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 		protected.Get("/ai-akses", h.AIAkses.Index)
 		protected.Post("/ai-akses/token", h.AIAkses.Store)
 		protected.Delete("/ai-akses/token/:id", h.AIAkses.Revoke)
+		protected.Put("/ai-akses/token/:id/kontak", h.AIAkses.Kontak)
 	}
 
 	// Upload

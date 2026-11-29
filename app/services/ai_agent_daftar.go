@@ -154,8 +154,13 @@ func (s *AIAgentService) toolDaftarSantri(ctx context.Context, p *models.AIPrinc
 		return nil, err
 	}
 	hasil := make([]map[string]any, 0, len(rows))
+	ids := make([]int64, 0, len(rows))
 	for _, r := range rows {
 		hasil = append(hasil, map[string]any{"santri": r, "link": aiSantriLink(p, r.ID)})
+		ids = append(ids, r.ID)
+	}
+	if err := s.addSantriContacts(ctx, p, hasil, ids); err != nil {
+		return nil, err
 	}
 	out := aiPageInfo(total, page, f.Limit, len(hasil))
 	out["data_per"] = s.today().Format("2006-01-02")
@@ -230,11 +235,35 @@ func (s *AIAgentService) toolDaftarTagihan(ctx context.Context, p *models.AIPrin
 		return nil, err
 	}
 	hasil := make([]map[string]any, 0, len(rows))
+	ids := make([]int64, 0, len(rows))
 	for _, r := range rows {
 		hasil = append(hasil, map[string]any{"tagihan": r, "link": aiLink(p, fmt.Sprintf("/app/keuangan/tagihan/%d", r.ID))})
+		ids = append(ids, r.SantriID)
+	}
+	if err := s.addSantriContacts(ctx, p, hasil, ids); err != nil {
+		return nil, err
 	}
 	out := aiPageInfo(total, page, f.Limit, len(hasil))
 	out["data_per"] = f.HariIni
 	out["tagihan"] = hasil
 	return out, nil
+}
+
+// addSantriContacts adds no_wa and domisili to each item (ids[i] is the
+// santri of items[i]) for a token with the contact permission.
+func (s *AIAgentService) addSantriContacts(ctx context.Context, p *models.AIPrincipal, items []map[string]any, ids []int64) error {
+	if !p.CanReadContact || len(ids) == 0 {
+		return nil
+	}
+	contacts, err := s.querier.AISantriContacts(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for i, id := range ids {
+		if c, ok := contacts[id]; ok {
+			items[i]["no_wa"] = c.NoWA
+			items[i]["domisili"] = c.Domisili
+		}
+	}
+	return nil
 }

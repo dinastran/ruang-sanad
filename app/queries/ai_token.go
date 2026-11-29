@@ -21,19 +21,33 @@ func nullTimePtr(t sql.NullTime) *time.Time {
 	return &v
 }
 
-func (q *Queries) CreateAIToken(ctx context.Context, userID int64, nama, tokenHash, prefix string, expiresAt time.Time, canWrite bool) (int64, error) {
+func (q *Queries) CreateAIToken(ctx context.Context, userID int64, nama, tokenHash, prefix string, expiresAt time.Time, canWrite, canReadContact bool) (int64, error) {
 	var id int64
-	write := 0
-	if canWrite {
-		write = 1
-	}
-	err := q.db.QueryRowContext(ctx, `INSERT INTO ai_tokens (user_id, nama, token_hash, prefix, expires_at, can_write)
-	 VALUES (?, ?, ?, ?, ?, ?) RETURNING id`, userID, nama, tokenHash, prefix, expiresAt.UTC(), write).Scan(&id)
+	err := q.db.QueryRowContext(ctx, `INSERT INTO ai_tokens (user_id, nama, token_hash, prefix, expires_at, can_write, can_read_contact)
+	 VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`, userID, nama, tokenHash, prefix, expiresAt.UTC(), boolInt(canWrite), boolInt(canReadContact)).Scan(&id)
 	return id, err
 }
 
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// SetAITokenCanReadContact changes the contact permission of an active token
+// or OAuth connection owned by userID; it reports whether a row changed.
+func (q *Queries) SetAITokenCanReadContact(ctx context.Context, tokenID, userID int64, on bool) (bool, error) {
+	res, err := q.db.ExecContext(ctx, `UPDATE ai_tokens SET can_read_contact = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL`, boolInt(on), tokenID, userID)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
 func (q *Queries) ListAITokensByUser(ctx context.Context, userID int64) ([]models.AIToken, error) {
-	rows, err := q.db.QueryContext(ctx, `SELECT t.id, t.user_id, t.nama, t.prefix, t.expires_at, t.last_used_at, t.revoked_at, t.created_at, t.can_write,
+	rows, err := q.db.QueryContext(ctx, `SELECT t.id, t.user_id, t.nama, t.prefix, t.expires_at, t.last_used_at, t.revoked_at, t.created_at, t.can_write, t.can_read_contact,
 	 t.jenis, COALESCE(c.client_name, '')
 	 FROM ai_tokens t LEFT JOIN oauth_clients c ON c.client_id = t.oauth_client_id
 	 WHERE t.user_id = ? ORDER BY t.created_at DESC, t.id DESC`, userID)
@@ -45,7 +59,7 @@ func (q *Queries) ListAITokensByUser(ctx context.Context, userID int64) ([]model
 	for rows.Next() {
 		var t models.AIToken
 		var lastUsed, revoked sql.NullTime
-		if err := rows.Scan(&t.ID, &t.UserID, &t.Nama, &t.Prefix, &t.ExpiresAt, &lastUsed, &revoked, &t.CreatedAt, &t.CanWrite, &t.Jenis, &t.Klien); err != nil {
+		if err := rows.Scan(&t.ID, &t.UserID, &t.Nama, &t.Prefix, &t.ExpiresAt, &lastUsed, &revoked, &t.CreatedAt, &t.CanWrite, &t.CanReadContact, &t.Jenis, &t.Klien); err != nil {
 			return nil, err
 		}
 		t.LastUsedAt, t.RevokedAt = nullTimePtr(lastUsed), nullTimePtr(revoked)
@@ -76,9 +90,9 @@ func (q *Queries) CountActiveAITokensByUser(ctx context.Context, userID int64, n
 func (q *Queries) GetAITokenAuthByHash(ctx context.Context, tokenHash string) (*models.AITokenAuth, error) {
 	var a models.AITokenAuth
 	var revoked, lastUsed sql.NullTime
-	err := q.db.QueryRowContext(ctx, `SELECT t.id, t.user_id, u.name, u.role, t.expires_at, t.revoked_at, t.last_used_at, t.can_write
+	err := q.db.QueryRowContext(ctx, `SELECT t.id, t.user_id, u.name, u.role, t.expires_at, t.revoked_at, t.last_used_at, t.can_write, t.can_read_contact
 	 FROM ai_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = ? AND t.jenis = 'pribadi'`, tokenHash).
-		Scan(&a.TokenID, &a.UserID, &a.UserName, &a.Role, &a.ExpiresAt, &revoked, &lastUsed, &a.CanWrite)
+		Scan(&a.TokenID, &a.UserID, &a.UserName, &a.Role, &a.ExpiresAt, &revoked, &lastUsed, &a.CanWrite, &a.CanReadContact)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrAITokenNotFound
 	}

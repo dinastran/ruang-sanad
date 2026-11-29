@@ -38,6 +38,7 @@ type OAuthTokenAuth struct {
 	GrantRevokedAt *time.Time
 	LastUsedAt     *time.Time
 	CanWrite       bool
+	CanReadContact bool
 	UserID         int64
 	UserName       string
 	Role           string
