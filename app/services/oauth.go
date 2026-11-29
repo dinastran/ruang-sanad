@@ -295,9 +295,12 @@ var ErrOAuthTulisDitolak = errors.New("role Anda tidak punya tool tulis AI, jadi
 
 // Approve issues a one-time authorization code for a user who approved the
 // request on the consent page. role is the user's current role from the DB.
-func (s *OAuthService) Approve(userID int64, role string, req *OAuthAuthorizeRequest, canWrite bool) (string, error) {
+func (s *OAuthService) Approve(userID int64, role string, req *OAuthAuthorizeRequest, canWrite, canReadContact bool) (string, error) {
 	if !AIRoleAllowed(role) {
 		return "", ErrAIRoleDitolak
+	}
+	if canReadContact && !AIRoleCanReadContact(role) {
+		return "", ErrAITokenKontakDitolak
 	}
 	if canWrite && !AIRoleCanWrite(role) {
 		return "", ErrOAuthTulisDitolak
@@ -311,7 +314,7 @@ func (s *OAuthService) Approve(userID int64, role string, req *OAuthAuthorizeReq
 	_ = s.querier.DeleteExpiredOAuthAuthorizationCodes(ctx, now)
 	err = s.querier.CreateOAuthAuthorizationCode(ctx, models.OAuthAuthorizationCode{
 		CodeHash: hashAIToken(code), ClientID: req.Client.ClientID, UserID: userID, RedirectURI: req.RedirectURI,
-		CodeChallenge: req.CodeChallenge, CanWrite: canWrite, ExpiresAt: now.Add(oauthCodeTTL),
+		CodeChallenge: req.CodeChallenge, CanWrite: canWrite, CanReadContact: canReadContact, ExpiresAt: now.Add(oauthCodeTTL),
 	})
 	if err != nil {
 		return "", err
@@ -401,12 +404,13 @@ func (s *OAuthService) ExchangeCode(clientID, clientSecret, code, redirectURI, v
 		return nil, oauthErr(400, "invalid_grant", "role pengguna tidak punya akses AI")
 	}
 	canWrite := c.CanWrite && AIRoleCanWrite(role)
+	canReadContact := c.CanReadContact && AIRoleCanReadContact(role)
 
 	secret, err := randomToken("grant_")
 	if err != nil {
 		return nil, err
 	}
-	grantID, err := s.querier.CreateOAuthGrant(ctx, c.UserID, client.ClientName, hashAIToken(secret), client.ClientID, now.Add(OAuthRefreshTTL), canWrite)
+	grantID, err := s.querier.CreateOAuthGrant(ctx, c.UserID, client.ClientName, hashAIToken(secret), client.ClientID, now.Add(OAuthRefreshTTL), canWrite, canReadContact)
 	if err != nil {
 		return nil, err
 	}

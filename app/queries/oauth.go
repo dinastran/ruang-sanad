@@ -47,12 +47,8 @@ func (q *Queries) GetOAuthClient(ctx context.Context, clientID string) (*models.
 }
 
 func (q *Queries) CreateOAuthAuthorizationCode(ctx context.Context, c models.OAuthAuthorizationCode) error {
-	write := 0
-	if c.CanWrite {
-		write = 1
-	}
-	_, err := q.db.ExecContext(ctx, `INSERT INTO oauth_authorization_codes (code_hash, client_id, user_id, redirect_uri, code_challenge, can_write, expires_at)
-	 VALUES (?, ?, ?, ?, ?, ?, ?)`, c.CodeHash, c.ClientID, c.UserID, c.RedirectURI, c.CodeChallenge, write, c.ExpiresAt.UTC())
+	_, err := q.db.ExecContext(ctx, `INSERT INTO oauth_authorization_codes (code_hash, client_id, user_id, redirect_uri, code_challenge, can_write, can_read_contact, expires_at)
+	 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, c.CodeHash, c.ClientID, c.UserID, c.RedirectURI, c.CodeChallenge, boolInt(c.CanWrite), boolInt(c.CanReadContact), c.ExpiresAt.UTC())
 	return err
 }
 
@@ -62,8 +58,8 @@ func (q *Queries) ConsumeOAuthAuthorizationCode(ctx context.Context, codeHash st
 	var c models.OAuthAuthorizationCode
 	err := q.db.QueryRowContext(ctx, `UPDATE oauth_authorization_codes SET used_at = ?
 	 WHERE code_hash = ? AND used_at IS NULL
-	 RETURNING code_hash, client_id, user_id, redirect_uri, code_challenge, can_write, expires_at`, at.UTC(), codeHash).
-		Scan(&c.CodeHash, &c.ClientID, &c.UserID, &c.RedirectURI, &c.CodeChallenge, &c.CanWrite, &c.ExpiresAt)
+	 RETURNING code_hash, client_id, user_id, redirect_uri, code_challenge, can_write, can_read_contact, expires_at`, at.UTC(), codeHash).
+		Scan(&c.CodeHash, &c.ClientID, &c.UserID, &c.RedirectURI, &c.CodeChallenge, &c.CanWrite, &c.CanReadContact, &c.ExpiresAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrOAuthCodeNotFound
 	}
@@ -82,14 +78,10 @@ func (q *Queries) DeleteExpiredOAuthAuthorizationCodes(ctx context.Context, befo
 // CreateOAuthGrant stores an OAuth connection as an ai_tokens row (jenis
 // 'oauth'). tokenHash is a random value never handed out: these rows are not
 // usable as personal tokens.
-func (q *Queries) CreateOAuthGrant(ctx context.Context, userID int64, nama, tokenHash, clientID string, expiresAt time.Time, canWrite bool) (int64, error) {
+func (q *Queries) CreateOAuthGrant(ctx context.Context, userID int64, nama, tokenHash, clientID string, expiresAt time.Time, canWrite, canReadContact bool) (int64, error) {
 	var id int64
-	write := 0
-	if canWrite {
-		write = 1
-	}
-	err := q.db.QueryRowContext(ctx, `INSERT INTO ai_tokens (user_id, nama, token_hash, prefix, expires_at, can_write, jenis, oauth_client_id)
-	 VALUES (?, ?, ?, 'oauth', ?, ?, 'oauth', ?) RETURNING id`, userID, nama, tokenHash, expiresAt.UTC(), write, clientID).Scan(&id)
+	err := q.db.QueryRowContext(ctx, `INSERT INTO ai_tokens (user_id, nama, token_hash, prefix, expires_at, can_write, can_read_contact, jenis, oauth_client_id)
+	 VALUES (?, ?, ?, 'oauth', ?, ?, ?, 'oauth', ?) RETURNING id`, userID, nama, tokenHash, expiresAt.UTC(), boolInt(canWrite), boolInt(canReadContact), clientID).Scan(&id)
 	return id, err
 }
 

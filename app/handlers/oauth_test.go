@@ -202,7 +202,12 @@ func TestOAuthFullFlowPublicClient(t *testing.T) {
 	loc := approve(t, app, "sess4", consent)
 	assert.Equal(t, "access_denied", loc.Query().Get("error"))
 
-	consent["can_write"] = false
+	// admin may not open contact data either.
+	consent["can_write"], consent["can_read_contact"] = false, true
+	loc = approve(t, app, "sess4", consent)
+	assert.Equal(t, "access_denied", loc.Query().Get("error"))
+
+	consent["can_write"], consent["can_read_contact"] = false, false
 	loc = approve(t, app, "sess2", consent)
 	assert.Equal(t, "claude.ai", loc.Host)
 	assert.Equal(t, "xyz", loc.Query().Get("state"))
@@ -264,7 +269,7 @@ func TestOAuthConfidentialClientAndRevoke(t *testing.T) {
 	verifier, challenge := pkcePair()
 
 	// super_admin may grant write access.
-	code := approve(t, app, "sess1", map[string]any{"client_id": clientID, "redirect_uri": redirect, "code_challenge": challenge, "state": "s", "izinkan": true, "can_write": true}).Query().Get("code")
+	code := approve(t, app, "sess1", map[string]any{"client_id": clientID, "redirect_uri": redirect, "code_challenge": challenge, "state": "s", "izinkan": true, "can_write": true, "can_read_contact": true}).Query().Get("code")
 	form := url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {redirect}, "code_verifier": {verifier}}
 
 	// Missing/wrong secret is rejected.
@@ -279,9 +284,10 @@ func TestOAuthConfidentialClientAndRevoke(t *testing.T) {
 	require.Equal(t, http.StatusOK, resp.StatusCode, string(raw))
 	var tok map[string]any
 	require.NoError(t, json.Unmarshal(raw, &tok))
-	var canWrite bool
-	require.NoError(t, db.QueryRow(`SELECT can_write FROM ai_tokens WHERE user_id = 1 AND jenis = 'oauth'`).Scan(&canWrite))
+	var canWrite, canReadContact bool
+	require.NoError(t, db.QueryRow(`SELECT can_write, can_read_contact FROM ai_tokens WHERE user_id = 1 AND jenis = 'oauth'`).Scan(&canWrite, &canReadContact))
 	assert.True(t, canWrite)
+	assert.True(t, canReadContact, "contact permission chosen on the consent page reaches the connection")
 
 	// Revoking the refresh token ends the connection.
 	rev := httptest.NewRequest("POST", "/oauth/revoke", strings.NewReader(url.Values{"token": {tok["refresh_token"].(string)}, "client_id": {clientID}, "client_secret": {secret}}.Encode()))
