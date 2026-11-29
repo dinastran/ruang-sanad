@@ -204,6 +204,7 @@ func (h *OAuthHandler) Authorize(c *fiber.Ctx) error {
 		"role":        role,
 		"diizinkan":   services.AIRoleAllowed(role),
 		"boleh_tulis": services.AIRoleCanWrite(role),
+		"boleh_kontak": services.AIRoleCanReadContact(role),
 		"tools":       tools,
 		"klien":       fiber.Map{"nama": req.Client.ClientName, "redirect_host": redirectHost},
 		"permintaan": fiber.Map{
@@ -227,6 +228,7 @@ func (h *OAuthHandler) Approve(c *fiber.Ctx) error {
 		Resource      string `json:"resource"`
 		Izinkan       bool   `json:"izinkan"`
 		CanWrite      bool   `json:"can_write"`
+		CanReadContact bool  `json:"can_read_contact"`
 	}
 	if err := c.BodyParser(&body); err != nil {
 		return fiber.ErrBadRequest
@@ -256,14 +258,14 @@ func (h *OAuthHandler) Approve(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	code, err := h.oauth.Approve(user.ID, role, req, body.CanWrite)
-	if errors.Is(err, services.ErrAIRoleDitolak) || errors.Is(err, services.ErrOAuthTulisDitolak) {
+	code, err := h.oauth.Approve(user.ID, role, req, body.CanWrite, body.CanReadContact)
+	if errors.Is(err, services.ErrAIRoleDitolak) || errors.Is(err, services.ErrOAuthTulisDitolak) || errors.Is(err, services.ErrAITokenKontakDitolak) {
 		return h.redirectError(c, req, "access_denied", err.Error())
 	}
 	if err != nil {
 		return err
 	}
-	slog.Info("oauth access approved", "user_id", user.ID, "client_id", req.Client.ClientID, "client_name", req.Client.ClientName, "can_write", body.CanWrite)
+	slog.Info("oauth access approved", "user_id", user.ID, "client_id", req.Client.ClientID, "client_name", req.Client.ClientName, "can_write", body.CanWrite, "can_read_contact", body.CanReadContact)
 	return h.redirectToClient(c, req.RedirectURI, url.Values{"code": {code}, "state": {req.State}, "iss": {h.base(c)}})
 }
 

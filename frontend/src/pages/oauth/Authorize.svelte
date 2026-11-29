@@ -2,7 +2,7 @@
 	import { router, inertia } from "@inertiajs/svelte";
 	import Logo from "@components/Logo.svelte";
 	import type { User } from "@lib/types";
-	import { CircleAlert, Eye, EyeOff, PencilLine, ShieldCheck, ChevronDown } from "lucide-svelte";
+	import { CircleAlert, Eye, EyeOff, PencilLine, ShieldCheck, ChevronDown, Contact } from "lucide-svelte";
 
 	interface ToolInfo {
 		name: string;
@@ -16,12 +16,13 @@
 		role?: string;
 		diizinkan?: boolean;
 		boleh_tulis?: boolean;
+		boleh_kontak?: boolean;
 		tools?: ToolInfo[];
 		klien?: { nama: string; redirect_host: string };
 		permintaan?: { client_id: string; redirect_uri: string; code_challenge: string; state: string; resource: string };
 	}
 
-	let { user = null, galat = "", role = "", diizinkan = false, boleh_tulis = false, tools = [], klien, permintaan }: Props = $props();
+	let { user = null, galat = "", role = "", diizinkan = false, boleh_tulis = false, boleh_kontak = false, tools = [], klien, permintaan }: Props = $props();
 
 	const roleLabel: Record<string, string> = {
 		super_admin: "Super Admin",
@@ -35,6 +36,7 @@
 	};
 
 	let izinTulis = $state(false);
+	let izinKontak = $state(false);
 	let mengirim = $state<"izinkan" | "tolak" | null>(null);
 	let lihatFitur = $state(false);
 
@@ -46,7 +48,7 @@
 		mengirim = izinkan ? "izinkan" : "tolak";
 		router.post(
 			"/oauth/authorize",
-			{ ...permintaan, izinkan, can_write: izinkan && boleh_tulis && izinTulis },
+			{ ...permintaan, izinkan, can_write: izinkan && boleh_tulis && izinTulis, can_read_contact: izinkan && boleh_kontak && izinKontak },
 			{ onFinish: () => (mengirim = null) },
 		);
 	}
@@ -119,11 +121,19 @@
 								</div>
 							</li>
 							<li class="flex gap-3">
-								<EyeOff class="h-5 w-5 shrink-0 text-neutral-500" />
-								<div>
-									<p class="font-medium text-neutral-900 dark:text-white">Tanpa data pribadi santri</p>
-									<p class="text-neutral-600 dark:text-neutral-400">Nomor HP, email, domisili, dan voice note tidak pernah dikirim ke AI.</p>
-								</div>
+								{#if izinKontak}
+									<Contact class="h-5 w-5 shrink-0 text-sky-600 dark:text-sky-400" />
+									<div>
+										<p class="font-medium text-neutral-900 dark:text-white">Termasuk data kontak</p>
+										<p class="text-neutral-600 dark:text-neutral-400">Nama lengkap, no WA, dan domisili lead & santri, serta isi chat tanpa sensor, ikut dikirim ke AI. Voice note tetap tidak dikirim.</p>
+									</div>
+								{:else}
+									<EyeOff class="h-5 w-5 shrink-0 text-neutral-500" />
+									<div>
+										<p class="font-medium text-neutral-900 dark:text-white">Tanpa data kontak</p>
+										<p class="text-neutral-600 dark:text-neutral-400">No WA, email, domisili, dan voice note lead & santri tidak dikirim ke AI{boleh_kontak ? ", kecuali Anda centang izin kontak di bawah" : ""}.</p>
+									</div>
+								{/if}
 							</li>
 							<li class="flex gap-3">
 								<ShieldCheck class="h-5 w-5 shrink-0 text-neutral-500" />
@@ -140,6 +150,16 @@
 								<span>
 									<span class="flex items-center gap-1.5 font-medium text-neutral-900 dark:text-white"><PencilLine class="h-4 w-4" /> Izinkan juga membuat & mengubah data</span>
 									<span class="block mt-0.5 text-xs text-neutral-600 dark:text-neutral-400">{fiturTulis.length} fitur tulis, misalnya {fiturTulis.slice(0, 3).map((t) => t.title.toLowerCase()).join(", ")}. Aturannya sama dengan tombol di dashboard dan tidak bisa menghapus data. Biarkan kosong bila hanya untuk bertanya.</span>
+								</span>
+							</label>
+						{/if}
+
+						{#if boleh_kontak}
+							<label class="flex items-start gap-3 rounded-xl border border-sky-500/30 bg-sky-500/5 p-3 text-sm cursor-pointer">
+								<input type="checkbox" bind:checked={izinKontak} class="mt-0.5 h-4 w-4 accent-brand-600" />
+								<span>
+									<span class="flex items-center gap-1.5 font-medium text-neutral-900 dark:text-white"><Contact class="h-4 w-4" /> Izinkan juga membaca kontak</span>
+									<span class="block mt-0.5 text-xs text-neutral-600 dark:text-neutral-400">Nama lengkap, no WA, dan domisili lead & santri, untuk kebutuhan internal seperti daftar broadcast. Bisa dimatikan kapan saja di Profil → Akses AI. Biarkan kosong bila tidak perlu.</span>
 								</span>
 							</label>
 						{/if}

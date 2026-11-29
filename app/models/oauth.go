@@ -22,6 +22,7 @@ type OAuthAuthorizationCode struct {
 	RedirectURI   string
 	CodeChallenge string
 	CanWrite      bool
+	CanReadContact bool
 	ExpiresAt     time.Time
 }
 
