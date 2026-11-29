@@ -246,10 +246,10 @@ func TestAITokenLifecycle(t *testing.T) {
 	_, tokens, db := setupAIAgent(t)
 	ctx := context.Background()
 
-	_, err := tokens.Create(6, "guru", "Hermes", 30, false)
+	_, err := tokens.Create(6, "guru", "Hermes", 30, false, false)
 	require.ErrorIs(t, err, ErrAIRoleDitolak)
 
-	created, err := tokens.Create(1, "super_admin", "Claude Desktop", 30, false)
+	created, err := tokens.Create(1, "super_admin", "Claude Desktop", 30, false, false)
 	require.NoError(t, err)
 	require.True(t, strings.HasPrefix(created.Plaintext, AITokenPrefix))
 	var stored string
@@ -281,7 +281,7 @@ func TestAITokenLifecycle(t *testing.T) {
 	require.ErrorIs(t, err, ErrAITokenInvalid)
 
 	// Expiry.
-	short, err := tokens.Create(1, "super_admin", "Singkat", 1, false)
+	short, err := tokens.Create(1, "super_admin", "Singkat", 1, false, false)
 	require.NoError(t, err)
 	tokens.now = func() time.Time { return time.Date(2026, 3, 17, 2, 0, 0, 0, time.UTC) }
 	_, err = tokens.Authenticate(ctx, short.Plaintext)

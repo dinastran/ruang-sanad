@@ -72,6 +72,7 @@ func (h *AIAksesHandler) Index(c *fiber.Ctx) error {
 		"audit_semua": role == "super_admin",
 		"tools":       tools,
 		"boleh_tulis": services.AIRoleCanWrite(role),
+		"boleh_kontak": services.AIRoleCanReadContact(role),
 	})
 }
 
@@ -86,20 +87,51 @@ func (h *AIAksesHandler) Store(c *fiber.Ctx) error {
 		Nama            string `json:"nama"`
 		MasaBerlakuHari int    `json:"masa_berlaku_hari"`
 		CanWrite        bool   `json:"can_write"`
+		CanReadContact  bool   `json:"can_read_contact"`
 	}
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "data tidak valid"})
 	}
-	created, err := h.tokens.Create(user.ID, string(user.Role), req.Nama, req.MasaBerlakuHari, req.CanWrite)
+	created, err := h.tokens.Create(user.ID, string(user.Role), req.Nama, req.MasaBerlakuHari, req.CanWrite, req.CanReadContact)
 	if err != nil {
 		status := fiber.StatusUnprocessableEntity
-		if errors.Is(err, services.ErrAIRoleDitolak) || errors.Is(err, services.ErrAITokenWriteDitolak) {
+		if errors.Is(err, services.ErrAIRoleDitolak) || errors.Is(err, services.ErrAITokenWriteDitolak) || errors.Is(err, services.ErrAITokenKontakDitolak) {
 			status = fiber.StatusForbidden
 		}
 		return c.Status(status).JSON(fiber.Map{"error": err.Error()})
 	}
 	c.Set(fiber.HeaderCacheControl, "no-store")
 	return c.JSON(created)
+}
+
+// Kontak turns contact data on or off for one token or OAuth connection
+// (router.put from the token list).
+func (h *AIAksesHandler) Kontak(c *fiber.Ctx) error {
+	user, err := h.currentUser(c)
+	if err != nil {
+		return err
+	}
+	id, _ := strconv.ParseInt(c.Params("id"), 10, 64)
+	if id <= 0 {
+		return fiber.ErrBadRequest
+	}
+	var req struct {
+		Aktif bool `json:"aktif"`
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return fiber.ErrBadRequest
+	}
+	switch err := h.tokens.SetContactAccess(user.ID, string(user.Role), id, req.Aktif); {
+	case errors.Is(err, services.ErrAITokenKontakDitolak):
+		h.store.Flash(c, "error", err.Error())
+	case err != nil:
+		h.store.Flash(c, "error", "Token tidak ditemukan atau sudah dicabut")
+	case req.Aktif:
+		h.store.Flash(c, "success", "Akses kontak dibuka. AI agent dengan token ini bisa membaca nama lengkap, no WA, dan domisili.")
+	default:
+		h.store.Flash(c, "success", "Akses kontak ditutup. Data kontak kembali disensor untuk token ini.")
+	}
+	return h.inertiaService.Redirect(c, "/app/ai-akses")
 }
 
 func (h *AIAksesHandler) Revoke(c *fiber.Ctx) error {

@@ -64,9 +64,9 @@ func mcpPost(t *testing.T, app *fiber.App, token, body string, headers ...string
 
 func TestMCPEndpointProtocolAndAuth(t *testing.T) {
 	app, tokens, db := setupMCP(t)
-	boss, err := tokens.Create(1, "super_admin", "Claude", 30, false)
+	boss, err := tokens.Create(1, "super_admin", "Claude", 30, false, false)
 	require.NoError(t, err)
-	cs, err := tokens.Create(2, "cs", "Hermes", 30, false)
+	cs, err := tokens.Create(2, "cs", "Hermes", 30, false, false)
 	require.NoError(t, err)
 
 	// No / bad token → 401 with WWW-Authenticate.
@@ -104,7 +104,7 @@ func TestMCPEndpointProtocolAndAuth(t *testing.T) {
 	require.Equal(t, true, csTools[0].(map[string]any)["annotations"].(map[string]any)["readOnlyHint"])
 
 	// A write token sees the CRM write tools, annotated as not read-only.
-	writer, err := tokens.Create(1, "super_admin", "Hermes", 30, true)
+	writer, err := tokens.Create(1, "super_admin", "Hermes", 30, true, false)
 	require.NoError(t, err)
 	_, out, _ = mcpPost(t, app, writer.Plaintext, `{"jsonrpc":"2.0","id":3,"method":"tools/list"}`)
 	writeTools := map[string]bool{}

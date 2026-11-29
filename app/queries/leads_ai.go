@@ -23,6 +23,7 @@ type LeadAIFilter struct {
 	// AssignedUserID filters by PIC when HasAssigned (0 = belum ditugaskan).
 	HasAssigned    bool
 	AssignedUserID int64
+	ProgramID      int64 // 0 = no program filter (effective program, LeadProgramExpr)
 	BeforeID       int64 // keyset cursor: rows with id < BeforeID
 	Limit          int64
 }
@@ -42,6 +43,11 @@ type LeadAIRow struct {
 	AssignedUserID        int64
 	NeedsReview           bool
 	CreatedAt             time.Time
+	Phone                 string
+	Domisili              string
+	SourceName            string
+	ProgramID             int64
+	ProgramName           string
 }
 
 // ListLeadsForAI returns leads newest first (by id) with the number of
@@ -78,6 +84,10 @@ func (q *Queries) ListLeadsForAI(ctx context.Context, f LeadAIFilter) ([]LeadAIR
 		where = append(where, "COALESCE(l.assigned_user_id, 0) = ?")
 		args = append(args, f.AssignedUserID)
 	}
+	if f.ProgramID > 0 {
+		where = append(where, LeadProgramExpr+" = ?")
+		args = append(args, f.ProgramID)
+	}
 	if f.BeforeID > 0 {
 		where = append(where, "l.id < ?")
 		args = append(args, f.BeforeID)
@@ -86,7 +96,9 @@ func (q *Queries) ListLeadsForAI(ctx context.Context, f LeadAIFilter) ([]LeadAIR
 	rows, err := q.db.QueryContext(ctx, `SELECT l.id, l.nama, l.wa_name, l.stage, l.status, l.paket_kode,
 	 l.last_inbound_at, l.last_outbound_at, l.last_analyzed_message_id,
 	 (SELECT COUNT(*) FROM lead_messages m WHERE m.lead_id = l.id AND m.id > l.last_analyzed_message_id),
-	 COALESCE(l.lead_source_id, 0), COALESCE(l.assigned_user_id, 0), l.needs_review, l.created_at
+	 COALESCE(l.lead_source_id, 0), COALESCE(l.assigned_user_id, 0), l.needs_review, l.created_at,
+	 l.phone, l.domisili, COALESCE((SELECT s.nama FROM lead_sources s WHERE s.id = l.lead_source_id), ''),
+	 `+LeadProgramExpr+`, COALESCE((SELECT p.nama FROM lead_programs p WHERE p.id = `+LeadProgramExpr+`), '')
 	 FROM leads l WHERE `+strings.Join(where, " AND ")+` ORDER BY l.id DESC LIMIT ?`, args...)
 	if err != nil {
 		return nil, err
@@ -97,7 +109,8 @@ func (q *Queries) ListLeadsForAI(ctx context.Context, f LeadAIFilter) ([]LeadAIR
 		var r LeadAIRow
 		if err := rows.Scan(&r.ID, &r.Nama, &r.WaName, &r.Stage, &r.Status, &r.PaketKode,
 			&r.LastInboundAt, &r.LastOutboundAt, &r.LastAnalyzedMessageID, &r.NewMessages,
-			&r.LeadSourceID, &r.AssignedUserID, &r.NeedsReview, &r.CreatedAt); err != nil {
+			&r.LeadSourceID, &r.AssignedUserID, &r.NeedsReview, &r.CreatedAt,
+			&r.Phone, &r.Domisili, &r.SourceName, &r.ProgramID, &r.ProgramName); err != nil {
 			return nil, err
 		}
 		out = append(out, r)

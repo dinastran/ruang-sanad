@@ -15,6 +15,7 @@
 		revoked_at: string | null;
 		created_at: string;
 		can_write: boolean;
+		can_read_contact: boolean;
 		jenis: "pribadi" | "oauth";
 		klien: string;
 	}
@@ -45,13 +46,16 @@
 		audit_semua: boolean;
 		tools: ToolInfo[];
 		boleh_tulis: boolean;
+		boleh_kontak: boolean;
 	}
 
-	let { user, diizinkan, mcp_url, tokens, audit, audit_semua, tools, boleh_tulis }: Props = $props();
+	let { user, diizinkan, mcp_url, tokens, audit, audit_semua, tools, boleh_tulis, boleh_kontak }: Props = $props();
 
 	let nama = $state("");
 	let masaBerlaku = $state(90);
 	let bolehMenulis = $state(false);
+	let bacaKontak = $state(false);
+	let mengubahKontak = $state<number | null>(null);
 	let membuat = $state(false);
 	let tokenBaru = $state<string | null>(null);
 	let copied = $state<string | null>(null);
@@ -128,7 +132,7 @@
 			const res = await fetch("/app/ai-akses/token", {
 				method: "POST",
 				headers: { "Content-Type": "application/json", Accept: "application/json", "X-XSRF-TOKEN": getCSRFToken() },
-				body: JSON.stringify({ nama: nama.trim(), masa_berlaku_hari: Number(masaBerlaku), can_write: boleh_tulis && bolehMenulis }),
+				body: JSON.stringify({ nama: nama.trim(), masa_berlaku_hari: Number(masaBerlaku), can_write: boleh_tulis && bolehMenulis, can_read_contact: boleh_kontak && bacaKontak }),
 			});
 			const data = await res.json().catch(() => ({}));
 			if (!res.ok) {
@@ -138,12 +142,31 @@
 			tokenBaru = data.plaintext;
 			nama = "";
 			bolehMenulis = false;
+			bacaKontak = false;
 			router.reload({ only: ["tokens"] });
 		} catch {
 			Toast("Koneksi gagal. Coba lagi.", "error");
 		} finally {
 			membuat = false;
 		}
+	}
+
+	function ubahKontak(t: AIToken) {
+		const aktif = !t.can_read_contact;
+		const pesan = aktif
+			? `Buka akses kontak untuk "${t.nama}"? AI agent ini bisa membaca nama lengkap, no WA, dan domisili lead & santri, dan data itu ikut terkirim ke penyedia AI.`
+			: `Tutup akses kontak untuk "${t.nama}"? Data kontak kembali disensor.`;
+		if (!confirm(pesan)) return;
+		mengubahKontak = t.id;
+		router.put(`/app/ai-akses/token/${t.id}/kontak`, { aktif }, {
+			preserveScroll: true,
+			onSuccess: (page) => {
+				const flash = page.props.flash as Flash | undefined;
+				if (flash?.error) Toast(flash.error, "error");
+				else if (flash?.success) Toast(flash.success, "success");
+			},
+			onFinish: () => (mengubahKontak = null),
+		});
 	}
 
 	function cabut(t: AIToken) {
@@ -233,6 +256,15 @@
 							<span>
 								<span class="font-medium text-neutral-900 dark:text-white">Boleh menulis (membuat & mengubah data)</span>
 								<span class="block text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">AI bisa memakai fitur bertanda "tulis" di daftar bawah, dengan aturan yang sama seperti tombol di dashboard. AI tidak bisa menghapus data, mengubah tagihan/ujroh, memverifikasi pembayaran, atau mengirim pesan.</span>
+							</span>
+						</label>
+					{/if}
+					{#if boleh_kontak}
+						<label class="sm:col-span-3 flex items-start gap-3 rounded-xl border border-sky-500/30 bg-sky-500/5 p-3 text-sm text-neutral-700 dark:text-neutral-300">
+							<input type="checkbox" bind:checked={bacaKontak} class="mt-0.5" />
+							<span>
+								<span class="font-medium text-neutral-900 dark:text-white">Boleh membaca kontak (nama lengkap, no WA, domisili)</span>
+								<span class="block text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">Untuk kebutuhan internal seperti menyusun daftar broadcast. Data kontak lead & santri serta isi chat tidak lagi disensor, dan ikut terkirim ke penyedia AI yang Anda pakai. Bisa dinyalakan/dimatikan kapan saja di daftar token.</span>
 							</span>
 						</label>
 					{/if}
@@ -340,11 +372,18 @@
 												<p class="text-xs text-neutral-500 font-mono">{t.prefix}… · dibuat {tanggal(t.created_at)}</p>
 											{/if}
 											{#if t.can_write}<span class="mt-1 inline-block rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">Boleh menulis</span>{/if}
+											{#if t.can_read_contact}<span class="mt-1 inline-block rounded-full bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-700 dark:text-sky-300">Baca kontak</span>{/if}
 										</td>
 										<td class="px-4 py-3"><span class="rounded-full px-2.5 py-1 text-xs font-medium {st.cls}">{st.label}</span></td>
 										<td class="px-4 py-3 text-neutral-600 dark:text-neutral-400">{tanggal(t.last_used_at, true)}</td>
 										<td class="px-4 py-3 text-neutral-600 dark:text-neutral-400">{tanggal(t.expires_at)}</td>
 										<td class="px-4 py-3 text-right">
+											{#if st.label === "Aktif" && (boleh_kontak || t.can_read_contact)}
+												<button type="button" onclick={() => ubahKontak(t)} disabled={mengubahKontak === t.id}
+													class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-500/10 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-brand-400">
+													<ShieldCheck class="w-3.5 h-3.5" />{t.can_read_contact ? "Tutup kontak" : "Buka kontak"}
+												</button>
+											{/if}
 											{#if st.label === "Aktif"}
 												<button type="button" onclick={() => cabut(t)}
 													class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 focus-visible:outline-2 focus-visible:outline-red-400">

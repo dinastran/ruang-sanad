@@ -45,6 +45,20 @@ var aiAllowedRoles = map[string]bool{
 
 func AIRoleAllowed(role string) bool { return aiAllowedRoles[role] }
 
+// aiContactRoles may turn on contact data (no WA, domisili, full name) for
+// their AI token, e.g. to prepare internal broadcasts.
+var aiContactRoles = map[string]bool{
+	"super_admin":      true,
+	"cs":               true,
+	"keuangan":         true,
+	"admin_kelas":      true,
+	"koordinator_guru": true,
+}
+
+func AIRoleCanReadContact(role string) bool { return aiContactRoles[role] }
+
+var ErrAITokenKontakDitolak = errors.New("role Anda tidak boleh memberi token AI akses data kontak")
+
 type AITokenService struct {
 	querier *queries.Querier
 	now     func() time.Time
@@ -73,9 +87,12 @@ var ErrAITokenWriteDitolak = errors.New("role Anda tidak punya tool tulis AI, ja
 
 // Create issues a new token. The plaintext is returned once and never stored.
 // canWrite (write tools) needs a role that has AI write tools.
-func (s *AITokenService) Create(userID int64, role, nama string, masaBerlakuHari int, canWrite bool) (*AITokenCreated, error) {
+func (s *AITokenService) Create(userID int64, role, nama string, masaBerlakuHari int, canWrite, canReadContact bool) (*AITokenCreated, error) {
 	if !AIRoleAllowed(role) {
 		return nil, ErrAIRoleDitolak
+	}
+	if canReadContact && !AIRoleCanReadContact(role) {
+		return nil, ErrAITokenKontakDitolak
 	}
 	if canWrite && !AIRoleCanWrite(role) {
 		return nil, ErrAITokenWriteDitolak
@@ -109,18 +126,34 @@ func (s *AITokenService) Create(userID int64, role, nama string, masaBerlakuHari
 	plain := AITokenPrefix + base64.RawURLEncoding.EncodeToString(raw)
 	expires := now.Add(time.Duration(masaBerlakuHari) * 24 * time.Hour)
 	prefix := plain[:len(AITokenPrefix)+6]
-	id, err := s.querier.CreateAIToken(ctx, userID, nama, hashAIToken(plain), prefix, expires, canWrite)
+	id, err := s.querier.CreateAIToken(ctx, userID, nama, hashAIToken(plain), prefix, expires, canWrite, canReadContact)
 	if err != nil {
 		return nil, err
 	}
 	return &AITokenCreated{
-		Token:     models.AIToken{ID: id, UserID: userID, Nama: nama, Prefix: prefix, ExpiresAt: expires.UTC(), CreatedAt: now.UTC(), CanWrite: canWrite},
+		Token:     models.AIToken{ID: id, UserID: userID, Nama: nama, Prefix: prefix, ExpiresAt: expires.UTC(), CreatedAt: now.UTC(), CanWrite: canWrite, CanReadContact: canReadContact, Jenis: "pribadi"},
 		Plaintext: plain,
 	}, nil
 }
 
 func (s *AITokenService) List(userID int64) ([]models.AIToken, error) {
 	return s.querier.ListAITokensByUser(context.Background(), userID)
+}
+
+// SetContactAccess turns contact data on or off for one of the user's active
+// tokens or OAuth connections.
+func (s *AITokenService) SetContactAccess(userID int64, role string, tokenID int64, on bool) error {
+	if on && !AIRoleCanReadContact(role) {
+		return ErrAITokenKontakDitolak
+	}
+	ok, err := s.querier.SetAITokenCanReadContact(context.Background(), tokenID, userID, on)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrAITokenNotFound
+	}
+	return nil
 }
 
 func (s *AITokenService) Revoke(userID, tokenID int64) error {
@@ -162,7 +195,8 @@ func (s *AITokenService) Authenticate(ctx context.Context, plain string) (*model
 	if auth.LastUsedAt == nil || now.Sub(*auth.LastUsedAt) >= aiTokenTouchInterval {
 		_ = s.querier.TouchAIToken(ctx, auth.TokenID, now)
 	}
-	return &models.AIPrincipal{UserID: auth.UserID, TokenID: auth.TokenID, UserName: auth.UserName, Role: auth.Role, CanWrite: auth.CanWrite && AIRoleCanWrite(auth.Role)}, nil
+	return &models.AIPrincipal{UserID: auth.UserID, TokenID: auth.TokenID, UserName: auth.UserName, Role: auth.Role, CanWrite: auth.CanWrite && AIRoleCanWrite(auth.Role),
+		CanReadContact: auth.CanReadContact && AIRoleCanReadContact(auth.Role)}, nil
 }
 
 // authenticateOAuth resolves an OAuth access token issued to Claude.ai /
@@ -188,7 +222,8 @@ func (s *AITokenService) authenticateOAuth(ctx context.Context, plain string) (*
 		_ = s.querier.TouchAIToken(ctx, t.GrantID, now)
 	}
 	canWrite := t.CanWrite && AIRoleCanWrite(t.Role)
-	return &models.AIPrincipal{UserID: t.UserID, TokenID: t.GrantID, UserName: t.UserName, Role: t.Role, CanWrite: canWrite}, nil
+	return &models.AIPrincipal{UserID: t.UserID, TokenID: t.GrantID, UserName: t.UserName, Role: t.Role, CanWrite: canWrite,
+		CanReadContact: t.CanReadContact && AIRoleCanReadContact(t.Role)}, nil
 }
 
 // ListAudit returns the caller's own recent AI tool calls; super_admin sees

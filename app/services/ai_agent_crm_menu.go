@@ -361,8 +361,8 @@ func (s *AIAgentService) toolAntreanFollowup(ctx context.Context, p *models.AIPr
 		return map[string]any{
 			"followup_id": it.ID, "lead_ref": aiLeadRef(it.LeadID), "nama_depan": aiSafeFirstName(it.LeadName), "tahap": it.LeadStage,
 			"step": it.Step, "jadwal": it.ScheduledAt, "status": it.Status, "status_kirim": it.OutboxStatus,
-			"draft": RedactLeadText(aiTruncate(it.DraftText, aiDraftMaxRunes), dom), "alasan": RedactLeadText(it.Reason, dom),
-			"dibuat_oleh": it.CreatedByKind, "peringatan": it.Warnings, "diblokir": it.Blocked, "error": RedactContactText(it.Error),
+			"draft": aiLeadText(p, aiTruncate(it.DraftText, aiDraftMaxRunes), dom), "alasan": aiLeadText(p, it.Reason, dom),
+			"dibuat_oleh": it.CreatedByKind, "peringatan": it.Warnings, "diblokir": it.Blocked, "error": aiContactText(p, it.Error),
 			"link": s.leadLink(p, it.LeadID),
 		}
 	}
@@ -378,7 +378,7 @@ func (s *AIAgentService) toolAntreanFollowup(ctx context.Context, p *models.AIPr
 	for _, f := range q.Failed {
 		failed = append(failed, map[string]any{
 			"outbox_id": f.OutboxID, "lead_ref": aiLeadRef(f.LeadID), "nama_depan": aiSafeFirstName(f.LeadName), "tujuan": f.Purpose,
-			"step": f.Step, "error": RedactContactText(f.Error), "percobaan": f.Attempts, "diperbarui": f.UpdatedAt,
+			"step": f.Step, "error": aiContactText(p, f.Error), "percobaan": f.Attempts, "diperbarui": f.UpdatedAt,
 			"link": s.leadLink(p, f.LeadID),
 		})
 	}
@@ -434,14 +434,22 @@ func (s *AIAgentService) toolReferensiCRM(ctx context.Context, p *models.AIPrinc
 	if err != nil {
 		return nil, err
 	}
+	programs, err := s.querier.ListLeadPrograms(ctx)
+	if err != nil {
+		return nil, err
+	}
+	progOut := make([]map[string]any, 0, len(programs))
+	for _, pr := range programs {
+		progOut = append(progOut, map[string]any{"program_id": pr.ID, "nama": pr.Nama, "jenis": pr.Jenis, "aktif": pr.IsAktif})
+	}
 	pic := make([]map[string]any, 0, len(users))
 	for _, u := range users {
 		pic = append(pic, map[string]any{"user_id": u.ID, "nama": u.Name, "role": u.Role})
 	}
 	return map[string]any{
 		"tahap": LeadStages, "status": []string{LeadStatusOpen, LeadStatusWon, LeadStatusLost, LeadStatusDoNotContact},
-		"alasan_hilang": LeadLostReasons, "keberatan": LeadObjections, "label": labelOut, "sumber": srcOut, "pic": pic,
-		"anda": map[string]any{"user_id": p.UserID, "role": p.Role, "bisa_tulis": p.CanWrite},
+		"alasan_hilang": LeadLostReasons, "keberatan": LeadObjections, "label": labelOut, "sumber": srcOut, "program": progOut, "pic": pic,
+		"anda": map[string]any{"user_id": p.UserID, "role": p.Role, "bisa_tulis": p.CanWrite, "bisa_baca_kontak": p.CanReadContact},
 	}, nil
 }
 
@@ -807,7 +815,7 @@ func (s *AIAgentService) toolStatusMetaCAPI(ctx context.Context, p *models.AIPri
 		events = append(events, map[string]any{
 			"lead_ref": aiLeadRef(e.LeadID), "nama_depan": aiSafeFirstName(e.LeadNama), "event": e.Event, "status": e.Status,
 			"waktu_event": e.EventTime, "terkirim": e.SentAt, "nilai": e.Value, "mode_uji": e.TestMode,
-			"percobaan": e.Attempts, "error": aiTruncate(RedactContactText(e.LastError), 300),
+			"percobaan": e.Attempts, "error": aiTruncate(aiContactText(p, e.LastError), 300),
 		})
 	}
 	return map[string]any{
@@ -947,7 +955,7 @@ func aiActorKind(actor string) string {
 
 // leadExtra returns the CRM fields detail_lead adds beyond the form data:
 // source, PIC, payment milestones and the recent event timeline.
-func (s *AIAgentService) leadExtra(ctx context.Context, id int64, domisili string, sourceID sql.NullInt64, sourceBy string, assigned sql.NullInt64) (map[string]any, error) {
+func (s *AIAgentService) leadExtra(ctx context.Context, p *models.AIPrincipal, id int64, domisili string, sourceID sql.NullInt64, sourceBy string, assigned sql.NullInt64) (map[string]any, error) {
 	out := map[string]any{"sumber_id": sourceID.Int64, "sumber": "", "sumber_oleh": sourceBy, "pic_user_id": assigned.Int64, "pic": ""}
 	if sourceID.Valid && sourceID.Int64 > 0 {
 		if src, err := s.querier.GetLeadSource(ctx, sourceID.Int64); err == nil {
@@ -955,6 +963,14 @@ func (s *AIAgentService) leadExtra(ctx context.Context, id int64, domisili strin
 		} else if !errors.Is(err, sql.ErrNoRows) {
 			return nil, err
 		}
+	}
+	if progID, err := s.querier.LeadEffectiveProgramID(ctx, id); err == nil && progID > 0 {
+		out["program_id"] = progID
+		if pr, err := s.querier.GetLeadProgram(ctx, progID); err == nil {
+			out["program"] = pr.Nama
+		}
+	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
 	}
 	if assigned.Valid && assigned.Int64 > 0 {
 		if u, err := s.querier.GetUserByID(ctx, assigned.Int64); err == nil {
@@ -980,7 +996,7 @@ func (s *AIAgentService) leadExtra(ctx context.Context, id int64, domisili strin
 				continue
 			}
 			if str, isStr := v.(string); isStr {
-				v = RedactLeadText(str, domisili)
+				v = aiLeadText(p, str, domisili)
 			}
 			row[k] = v
 		}

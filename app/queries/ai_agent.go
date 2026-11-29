@@ -693,3 +693,36 @@ func (q *Queries) AIDaftarTagihan(ctx context.Context, f models.AITagihanDaftarF
 	}
 	return out, total, rows.Err()
 }
+
+// AISantriContact is the contact data of one santri, only read for AI tokens
+// with the contact permission.
+type AISantriContact struct {
+	NoWA     string
+	Domisili string
+}
+
+// AISantriContacts returns no_wa and domisili keyed by santri id.
+func (q *Queries) AISantriContacts(ctx context.Context, ids []int64) (map[int64]AISantriContact, error) {
+	out := make(map[int64]AISantriContact, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	rows, err := q.db.QueryContext(ctx, `SELECT id, no_wa, domisili FROM santri WHERE id IN (?`+strings.Repeat(",?", len(ids)-1)+`)`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var c AISantriContact
+		if err := rows.Scan(&id, &c.NoWA, &c.Domisili); err != nil {
+			return nil, err
+		}
+		out[id] = c
+	}
+	return out, rows.Err()
+}
