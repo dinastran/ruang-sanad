@@ -31,6 +31,7 @@ type OnboardingBoardCard struct {
 	Frekuensi       string `json:"frekuensi"`
 	JenisKelamin    string `json:"jenis_kelamin"`
 	Domisili        string `json:"domisili"`
+	JadwalKode      string `json:"jadwal_kode,omitempty"`
 }
 
 type OnboardingPICOption struct {

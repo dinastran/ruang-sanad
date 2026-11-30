@@ -92,7 +92,7 @@ func (s *OnboardingService) BoardFiltered(ctx context.Context, page int64, filte
 			DeadlineAt:   r.DeadlineAt.In(onboardingWIB).Format(time.RFC3339),
 			KelasID:      r.KelasID.Int64, KelasNama: r.KelasNama,
 			Angkatan: r.Angkatan, Level: r.Level, Tipe: r.Tipe, Frekuensi: r.Frekuensi,
-			JenisKelamin: r.JenisKelamin, Domisili: r.Domisili,
+			JenisKelamin: r.JenisKelamin, Domisili: r.Domisili, JadwalKode: r.JadwalKode,
 		}
 		if r.ActualStartedAt.Valid {
 			card.ActualStartedAt = r.ActualStartedAt.Time.In(onboardingWIB).Format(time.RFC3339)
