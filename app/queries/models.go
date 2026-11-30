@@ -119,18 +119,19 @@ type AiAuditLog struct {
 }
 
 type AiToken struct {
-	ID            int64
-	UserID        int64
-	Nama          string
-	TokenHash     string
-	Prefix        string
-	ExpiresAt     time.Time
-	LastUsedAt    sql.NullTime
-	RevokedAt     sql.NullTime
-	CreatedAt     time.Time
-	CanWrite      int64
-	Jenis         string
-	OauthClientID string
+	ID             int64
+	UserID         int64
+	Nama           string
+	TokenHash      string
+	Prefix         string
+	ExpiresAt      time.Time
+	LastUsedAt     sql.NullTime
+	RevokedAt      sql.NullTime
+	CreatedAt      time.Time
+	CanWrite       int64
+	Jenis          string
+	OauthClientID  string
+	CanReadContact int64
 }
 
 type Angkatan struct {
@@ -768,15 +769,16 @@ type Notification struct {
 }
 
 type OauthAuthorizationCode struct {
-	CodeHash      string
-	ClientID      string
-	UserID        int64
-	RedirectUri   string
-	CodeChallenge string
-	CanWrite      int64
-	ExpiresAt     time.Time
-	UsedAt        sql.NullTime
-	CreatedAt     time.Time
+	CodeHash       string
+	ClientID       string
+	UserID         int64
+	RedirectUri    string
+	CodeChallenge  string
+	CanWrite       int64
+	ExpiresAt      time.Time
+	UsedAt         sql.NullTime
+	CreatedAt      time.Time
+	CanReadContact int64
 }
 
 type OauthClient struct {
