@@ -14,6 +14,78 @@ type SantriAnalyticsFilters struct {
 	SegmentRegistrationMo string `json:"segment_registration_month"`
 	Page                  int64  `json:"page"`
 	Limit                 int64  `json:"limit"`
+	// Periode is a preset (today, yesterday, 7d, 14d, 30d, this_month,
+	// month, custom, all). It drives the flow (daftar baru & off) only;
+	// the population composition is always "now". DateFrom/DateTo hold the
+	// resolved WIB range ("" = no bound); Bulan is YYYY-MM for "month".
+	Periode string `json:"periode"`
+	Bulan   string `json:"bulan"`
+	// Santri off list: status (cuti/nonaktif/tidak_lanjut, "" = all three),
+	// month of going off (YYYY-MM, or "tanpa" = date not recorded), page.
+	OffStatus string `json:"off_status"`
+	OffBulan  string `json:"off_bulan"`
+	OffPage   int64  `json:"off_page"`
+}
+
+type SantriAnalyticsPeriod struct {
+	Key    string `json:"key"`
+	Label  string `json:"label"`
+	From   string `json:"from"`
+	To     string `json:"to"`
+	Bucket string `json:"bucket"` // day | month
+	// Previous range of the same length, for deltas ("" when periode=all).
+	PrevFrom string `json:"prev_from"`
+	PrevTo   string `json:"prev_to"`
+}
+
+// SantriAnalyticsFlowPoint is one day/month: new registrations and santri
+// who went off (still off today) on that day/month.
+type SantriAnalyticsFlowPoint struct {
+	Key         string `json:"key"`
+	Masuk       int64  `json:"masuk"`
+	Cuti        int64  `json:"cuti"`
+	Nonaktif    int64  `json:"nonaktif"`
+	TidakLanjut int64  `json:"tidak_lanjut"`
+}
+
+type SantriAnalyticsFlowSummary struct {
+	Masuk       int64 `json:"masuk"`
+	Cuti        int64 `json:"cuti"`
+	Nonaktif    int64 `json:"nonaktif"`
+	TidakLanjut int64 `json:"tidak_lanjut"`
+}
+
+type SantriAnalyticsOffCounts struct {
+	Total        int64 `json:"total"`
+	Cuti         int64 `json:"cuti"`
+	Nonaktif     int64 `json:"nonaktif"`
+	TidakLanjut  int64 `json:"tidak_lanjut"`
+	TanpaTanggal int64 `json:"tanpa_tanggal"`
+}
+
+type SantriAnalyticsOffRow struct {
+	ID            int64  `json:"id"`
+	IDMahasantri  string `json:"id_mahasantri"`
+	Nama          string `json:"nama"`
+	Status        string `json:"status"`
+	Alasan        string `json:"alasan"`
+	TanggalOff    string `json:"tanggal_off"` // YYYY-MM-DD WIB, "" = tidak tercatat
+	TanggalDaftar string `json:"tanggal_daftar"`
+	CutiMulai     string `json:"cuti_mulai"`
+	CutiSelesai   string `json:"cuti_selesai"`
+	Level         string `json:"level"`
+	Tipe          string `json:"tipe"`
+	Angkatan      string `json:"angkatan"`
+	Kelas         string `json:"kelas"`
+	Guru          string `json:"guru"`
+}
+
+type SantriAnalyticsOff struct {
+	Counts   SantriAnalyticsOffCounts `json:"counts"`
+	Months   []SantriAnalyticsPoint   `json:"months"`
+	Reasons  []SantriAnalyticsPoint   `json:"reasons"`
+	Rows     []SantriAnalyticsOffRow  `json:"rows"`
+	RowTotal int64                    `json:"row_total"`
 }
 
 type SantriAnalyticsSummary struct {
@@ -83,4 +155,9 @@ type SantriAnalyticsData struct {
 	DataQuality          SantriAnalyticsDataQuality    `json:"data_quality"`
 	Rows                 []SantriAnalyticsRow          `json:"rows"`
 	RowTotal             int64                         `json:"row_total"`
+	Period               SantriAnalyticsPeriod         `json:"period"`
+	Flow                 []SantriAnalyticsFlowPoint    `json:"flow"`
+	FlowSummary          SantriAnalyticsFlowSummary    `json:"flow_summary"`
+	FlowPrev             *SantriAnalyticsFlowSummary   `json:"flow_prev"`
+	Off                  SantriAnalyticsOff            `json:"off"`
 }

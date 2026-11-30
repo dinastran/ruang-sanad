@@ -278,8 +278,8 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 	// routes below stay CS-only so admin_kelas can look but not edit.
 	santriViewRole := middlewares.RoleRequired(store, userService, "cs", "admin_kelas", "super_admin")
 
-	// Santri analytics is management-only and read-only.
-	protected.Get("/analitik-santri", superAdminRole, h.SantriAnalytics.Index)
+	// Santri analytics is read-only: management and Admin Kelas (santri off).
+	protected.Get("/analitik-santri", akRole, h.SantriAnalytics.Index)
 
 	// CS routes (cs + super_admin); list & detail also viewable by admin_kelas
 	protected.Get("/santri", santriViewRole, h.Santri.Index)

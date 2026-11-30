@@ -33,11 +33,16 @@ func TestDriverWrittenDatesAreCounted(t *testing.T) {
 	require.Contains(t, raw, "+0000 UTC", "precondition: driver format")
 
 	analytics := NewSantriAnalyticsService(s.querier)
-	data, err := analytics.Get(models.SantriAnalyticsFilters{DateFrom: "2026-03-01", DateTo: "2026-03-31"})
+	data, err := analytics.Get(models.SantriAnalyticsFilters{Periode: "month", Bulan: "2026-03"})
 	require.NoError(t, err)
-	require.EqualValues(t, 1, data.Summary.Total, "March registration filter must include driver-written date")
-	require.NotEmpty(t, data.Growth)
-	require.Equal(t, "2026-03", data.Growth[len(data.Growth)-1].Month)
+	require.EqualValues(t, 1, data.FlowSummary.Masuk, "March registrations must include the driver-written date")
+	var day10 int64
+	for _, p := range data.Flow {
+		if p.Key == "2026-03-10" {
+			day10 = p.Masuk
+		}
+	}
+	require.EqualValues(t, 1, day10)
 
 	ov, err := s.Get(context.Background(), "2026-03", "super_admin")
 	require.NoError(t, err)

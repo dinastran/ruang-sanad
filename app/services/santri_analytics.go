@@ -13,10 +13,11 @@ import (
 
 type SantriAnalyticsService struct {
 	querier *queries.Querier
+	now     func() time.Time
 }
 
 func NewSantriAnalyticsService(querier *queries.Querier) *SantriAnalyticsService {
-	return &SantriAnalyticsService{querier: querier}
+	return &SantriAnalyticsService{querier: querier, now: time.Now}
 }
 
 func NormalizeSantriAnalyticsFilters(filters models.SantriAnalyticsFilters) (models.SantriAnalyticsFilters, error) {
@@ -31,6 +32,19 @@ func NormalizeSantriAnalyticsFilters(filters models.SantriAnalyticsFilters) (mod
 	filters.SegmentDomisili = strings.TrimSpace(filters.SegmentDomisili)
 	filters.SegmentStatus = strings.TrimSpace(filters.SegmentStatus)
 	filters.SegmentRegistrationMo = strings.TrimSpace(filters.SegmentRegistrationMo)
+	filters.OffStatus = strings.TrimSpace(filters.OffStatus)
+	filters.OffBulan = strings.TrimSpace(filters.OffBulan)
+	if filters.OffStatus != "" && filters.OffStatus != "cuti" && filters.OffStatus != "nonaktif" && filters.OffStatus != "tidak_lanjut" {
+		return filters, errors.New("filter status off tidak valid")
+	}
+	if filters.OffBulan != "" && filters.OffBulan != "tanpa" {
+		if _, err := time.Parse("2006-01", filters.OffBulan); err != nil {
+			return filters, errors.New("filter bulan off tidak valid")
+		}
+	}
+	if filters.OffPage < 1 {
+		filters.OffPage = 1
+	}
 
 	for label, raw := range map[string]string{"tanggal mulai": filters.DateFrom, "tanggal akhir": filters.DateTo} {
 		if raw == "" {
@@ -80,6 +94,12 @@ func (s *SantriAnalyticsService) Get(filters models.SantriAnalyticsFilters) (*mo
 	}
 	ctx := context.Background()
 
+	period, err := resolveSantriPeriod(filters, s.now())
+	if err != nil {
+		return nil, err
+	}
+	filters.Periode, filters.DateFrom, filters.DateTo = period.Key, period.From, period.To
+
 	summary, err := s.querier.SantriAnalyticsSummary(ctx, filters)
 	if err != nil {
 		return nil, err
@@ -88,11 +108,24 @@ func (s *SantriAnalyticsService) Get(filters models.SantriAnalyticsFilters) (*mo
 		summary.ActiveRate = float64(summary.Aktif) / float64(summary.Total) * 100
 	}
 
-	growth, err := s.querier.SantriAnalyticsGrowth(ctx, filters)
+	flow, flowSum, err := s.santriFlow(ctx, filters, period)
 	if err != nil {
 		return nil, err
 	}
-	growth = fillAnalyticsMonths(growth, filters.DateFrom, filters.DateTo)
+	var flowPrev *models.SantriAnalyticsFlowSummary
+	if period.PrevFrom != "" {
+		pf := filters
+		pf.DateFrom, pf.DateTo = period.PrevFrom, period.PrevTo
+		_, prev, err := s.santriFlow(ctx, pf, models.SantriAnalyticsPeriod{Key: "custom", From: period.PrevFrom, To: period.PrevTo, Bucket: period.Bucket})
+		if err != nil {
+			return nil, err
+		}
+		flowPrev = &prev
+	}
+	off, err := s.santriOff(ctx, filters)
+	if err != nil {
+		return nil, err
+	}
 
 	age, err := s.querier.SantriAnalyticsAge(ctx, filters)
 	if err != nil {
@@ -181,11 +214,17 @@ func (s *SantriAnalyticsService) Get(filters models.SantriAnalyticsFilters) (*mo
 			rows[i].Level = name
 		}
 	}
+	for i := range off.Rows {
+		if name := levelNames[off.Rows[i].Level]; name != "" {
+			off.Rows[i].Level = name
+		}
+	}
 
 	return &models.SantriAnalyticsData{
-		Summary: summary, Growth: growth, AgeDistribution: age, GenderDistribution: gender,
+		Summary: summary, Growth: []models.SantriAnalyticsGrowthPoint{}, AgeDistribution: age, GenderDistribution: gender,
 		DomisiliDistribution: domisili, StatusDistribution: status, StatusByAngkatan: cohortStatus,
 		LevelDistribution: level, TipeDistribution: tipe, DataQuality: quality, Rows: rows, RowTotal: rowTotal,
+		Period: period, Flow: flow, FlowSummary: flowSum, FlowPrev: flowPrev, Off: off,
 	}, nil
 }
 
