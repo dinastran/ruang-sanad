@@ -109,7 +109,7 @@
 		{ href: "/app/tasbih", label: "Tasbih", group: "tasbih", category: "Ibadah", show: role === "user", icon: CircleDot },
 		{ href: "/app/tasbih/dashboard", label: "Dashboard Tasbih", group: "tasbih-dashboard", category: "Ibadah", show: role === "user", icon: ChartColumn },
 		{ href: "/app", label: "Dashboard", group: "dashboard", category: "Utama", show: role !== "guru" && role !== "koordinator_guru" && role !== "user" && role !== "cs" && role !== "admin_kelas", icon: LayoutDashboard },
-		{ href: "/app/analitik-santri", label: "Analisis Santri", group: "analitik-santri", category: "Utama", show: isSuperAdmin, icon: Users },
+		{ href: "/app/analitik-santri", label: "Analisis Santri", group: "analitik-santri", category: "Utama", show: isSuperAdmin || isAdminKelas, icon: Users },
 		{ href: "/app/santri", label: "Data Santri", group: "santri", category: "Akademik", show: isCS || isAdminKelas, icon: Users },
 		{ href: "/app/perlu-dilengkapi", label: "Perlu Dilengkapi", group: "perlu-dilengkapi", category: "Akademik", show: isAdminKelas, icon: AlertCircle },
 		{ href: isAdminKelas ? "/app/onboarding" : "/app/onboarding/classes", label: "Onboarding", group: "onboarding", category: "Akademik", show: isCS || isAdminKelas, icon: Kanban },

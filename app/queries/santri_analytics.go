@@ -15,12 +15,8 @@ func santriAnalyticsWhere(filters models.SantriAnalyticsFilters, includeSegment 
 		args = append(args, value)
 	}
 
-	if filters.DateFrom != "" {
-		add("date(substr(tanggal_daftar, 1, 10)) >= date(?)", filters.DateFrom)
-	}
-	if filters.DateTo != "" {
-		add("date(substr(tanggal_daftar, 1, 10)) <= date(?)", filters.DateTo)
-	}
+	// DateFrom/DateTo are the flow period (santri_analytics_flow.go); the
+	// population (composition, demographics) is always the current one.
 	if filters.AngkatanPendaftaran != "" {
 		add("angkatan = ?", filters.AngkatanPendaftaran)
 	}
@@ -90,6 +86,16 @@ func (q *Queries) SantriAnalyticsSummary(ctx context.Context, filters models.San
 
 func (q *Queries) SantriAnalyticsGrowth(ctx context.Context, filters models.SantriAnalyticsFilters) ([]models.SantriAnalyticsGrowthPoint, error) {
 	where, args := santriAnalyticsWhere(filters, false)
+	// Unlike the population queries, growth is limited to DateFrom/DateTo
+	// (used by the main dashboard's registration chart).
+	if filters.DateFrom != "" {
+		where += " AND date(substr(tanggal_daftar, 1, 10)) >= date(?)"
+		args = append(args, filters.DateFrom)
+	}
+	if filters.DateTo != "" {
+		where += " AND date(substr(tanggal_daftar, 1, 10)) <= date(?)"
+		args = append(args, filters.DateTo)
+	}
 	query := `SELECT strftime('%Y-%m', substr(tanggal_daftar, 1, 10)) AS month, COUNT(*) AS total
 	FROM santri` + where + ` AND tanggal_daftar IS NOT NULL
 	GROUP BY strftime('%Y-%m', substr(tanggal_daftar, 1, 10))

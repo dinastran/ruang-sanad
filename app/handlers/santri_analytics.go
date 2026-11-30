@@ -26,6 +26,7 @@ func (h *SantriAnalyticsHandler) Index(c *fiber.Ctx) error {
 	user := sessionUser(sess)
 
 	page, _ := strconv.ParseInt(c.Query("page", "1"), 10, 64)
+	offPage, _ := strconv.ParseInt(c.Query("off_page", "1"), 10, 64)
 	filters := models.SantriAnalyticsFilters{
 		DateFrom: c.Query("date_from", ""),
 		DateTo: c.Query("date_to", ""),
@@ -40,6 +41,11 @@ func (h *SantriAnalyticsHandler) Index(c *fiber.Ctx) error {
 		SegmentRegistrationMo: c.Query("segment_month", ""),
 		Page: page,
 		Limit: 25,
+		Periode: c.Query("periode", ""),
+		Bulan: c.Query("bulan", ""),
+		OffStatus: c.Query("off_status", ""),
+		OffBulan: c.Query("off_bulan", ""),
+		OffPage: offPage,
 	}
 
 	normalized, normalizeErr := services.NormalizeSantriAnalyticsFilters(filters)
@@ -81,5 +87,7 @@ func (h *SantriAnalyticsHandler) Index(c *fiber.Ctx) error {
 		return h.inertiaService.Render(c, "app/SantriAnalytics", props)
 	}
 	props["analytics"] = analytics
+	filters.Periode, filters.DateFrom, filters.DateTo = analytics.Period.Key, analytics.Period.From, analytics.Period.To
+	props["filters"] = filters
 	return h.inertiaService.Render(c, "app/SantriAnalytics", props)
 }

@@ -58,16 +58,20 @@ func TestSantriAnalyticsOverviewAndDataQuality(t *testing.T) {
 	require.EqualValues(t, 1, data.DataQuality.JenisKelaminKosong)
 }
 
-func TestSantriAnalyticsGrowthFillsMissingMonth(t *testing.T) {
-	data, err := setupSantriAnalytics(t).Get(models.SantriAnalyticsFilters{DateFrom: "2026-01-01", DateTo: "2026-03-31", Page: 1, Limit: 25})
+func TestSantriAnalyticsFlowFillsMissingMonth(t *testing.T) {
+	data, err := setupSantriAnalytics(t).Get(models.SantriAnalyticsFilters{Periode: "custom", DateFrom: "2026-01-01", DateTo: "2026-03-31", Page: 1, Limit: 25})
 	require.NoError(t, err)
-	require.Len(t, data.Growth, 3)
-	require.Equal(t, "2026-01", data.Growth[0].Month)
-	require.EqualValues(t, 2, data.Growth[0].Total)
-	require.Equal(t, "2026-02", data.Growth[1].Month)
-	require.Zero(t, data.Growth[1].Total)
-	require.Equal(t, "2026-03", data.Growth[2].Month)
-	require.EqualValues(t, 3, data.Growth[2].Total)
+	require.Equal(t, "month", data.Period.Bucket, "90 days are bucketed per month")
+	require.Len(t, data.Flow, 3)
+	require.Equal(t, "2026-01", data.Flow[0].Key)
+	require.EqualValues(t, 2, data.Flow[0].Masuk)
+	require.Equal(t, "2026-02", data.Flow[1].Key)
+	require.Zero(t, data.Flow[1].Masuk)
+	require.Equal(t, "2026-03", data.Flow[2].Key)
+	require.EqualValues(t, 3, data.Flow[2].Masuk)
+	require.EqualValues(t, 5, data.FlowSummary.Masuk)
+	// Composition stays the whole population, not just this period.
+	require.EqualValues(t, 6, data.Summary.Total)
 }
 
 func TestSantriAnalyticsDrillDownCombinesSegments(t *testing.T) {
