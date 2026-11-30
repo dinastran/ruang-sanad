@@ -15,6 +15,9 @@ type OnboardingBoardFilter struct {
 	SLA string
 	ClassID int64
 	Angkatan string
+	// Stage filters one Kanban stage; "berjalan" = every stage except
+	// masuk_kelas and batal. Empty = all stages.
+	Stage string
 	// Sort and Dir are validated by the handler; unknown values fall back
 	// to the default registration order.
 	Sort string
@@ -32,6 +35,9 @@ type OnboardingBoardListRow struct {
 	Frekuensi    string
 	JenisKelamin string
 	Domisili     string
+	// JadwalKode is the jadwal penawaran chosen by the lead that became this
+	// santri (leads.santri_id); empty when the santri did not come via CRM.
+	JadwalKode string
 }
 
 var onboardingSortColumns = map[string]string{
@@ -96,6 +102,12 @@ func onboardingBoardPredicate(f OnboardingBoardFilter) (string, []any) {
 		clauses = append(clauses, "s.angkatan = ?")
 		args = append(args, f.Angkatan)
 	}
+	if f.Stage == "berjalan" {
+		clauses = append(clauses, "oc.stage NOT IN ('masuk_kelas','batal')")
+	} else if f.Stage != "" {
+		clauses = append(clauses, "oc.stage = ?")
+		args = append(args, f.Stage)
+	}
 	if f.SLA == "overdue" || f.SLA == "at_risk" {
 		now := f.Now
 		if now.IsZero() {
@@ -147,7 +159,8 @@ func (q *Querier) ListOnboardingBoardFiltered(ctx context.Context, f OnboardingB
 	countRows.Close()
 
 	listQuery := `SELECT oc.id,oc.santri_id,s.nama,s.id_mahasantri,oc.stage,oc.pic_user_id,COALESCE(u.name,''),oc.registered_at,oc.deadline_at,oc.actual_started_at,s.kelas_id,COALESCE(k.nama_kelas,''),` +
-		`COALESCE(s.angkatan,''),COALESCE(s.level,''),COALESCE(s.tipe,''),COALESCE(s.frekuensi,''),COALESCE(s.jenis_kelamin,''),COALESCE(s.domisili,'')` + source + where +
+		`COALESCE(s.angkatan,''),COALESCE(s.level,''),COALESCE(s.tipe,''),COALESCE(s.frekuensi,''),COALESCE(s.jenis_kelamin,''),COALESCE(s.domisili,''),` +
+		`COALESCE((SELECT l.jadwal_kode FROM leads l WHERE l.santri_id=s.id LIMIT 1),'')` + source + where +
 		onboardingBoardOrder(f) + " LIMIT ? OFFSET ?"
 	listArgs := append(append([]any{}, args...), limit, offset)
 	rows, err := q.Queries.db.QueryContext(ctx, listQuery, listArgs...)
@@ -157,7 +170,7 @@ func (q *Querier) ListOnboardingBoardFiltered(ctx context.Context, f OnboardingB
 	for rows.Next() {
 		var r OnboardingBoardListRow
 		if err := rows.Scan(&r.ID,&r.SantriID,&r.Nama,&r.IDMahasantri,&r.Stage,&r.PicUserID,&r.PicName,&r.RegisteredAt,&r.DeadlineAt,&r.ActualStartedAt,&r.KelasID,&r.KelasNama,
-			&r.Angkatan,&r.Level,&r.Tipe,&r.Frekuensi,&r.JenisKelamin,&r.Domisili); err != nil {
+			&r.Angkatan,&r.Level,&r.Tipe,&r.Frekuensi,&r.JenisKelamin,&r.Domisili,&r.JadwalKode); err != nil {
 			return nil, 0, nil, err
 		}
 		items = append(items, r)

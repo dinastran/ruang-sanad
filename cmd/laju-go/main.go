@@ -209,6 +209,7 @@ func main() {
 	aiTokenService := services.NewAITokenService(querier)
 	aiAgentService := services.NewAIAgentService(querier, overviewService, keuanganDashboardService, riayahSantriService, tsiService, santriService, leadService, metaAdsService, metaCAPIService)
 	aiAgentService.SetLayananTulis(koordinatorService, productCRMService)
+	aiAgentService.SetLayananOnboarding(onboardingService, jadwalService)
 	leadProgramService := services.NewLeadProgramService(querier)
 	guruHandler := handlers.NewGuruHandler(guruService, pertemuanService, riayahService, sessionStore, inertiaService, notificationService).WithRiayahSantri(riayahSantriService).WithBeranda(services.NewGuruBerandaService(querier, tsiService))
 	pertemuanHandler := handlers.NewPertemuanHandler(guruService, pertemuanService, jadwalPertemuanService, sessionStore, inertiaService)
