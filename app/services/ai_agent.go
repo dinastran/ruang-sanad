@@ -97,9 +97,9 @@ type AIAgentService struct {
 	// penawaran tools (SetLayananOnboarding); nil = those tools are not offered.
 	onboarding *OnboardingService
 	jadwal     *JadwalPenawaranService
-	ambang      AIAmbang
-	now         func() time.Time
-	tools       []AITool
+	ambang     AIAmbang
+	now        func() time.Time
+	tools      []AITool
 }
 
 func NewAIAgentService(q *queries.Querier, overview *OverviewService, finance *KeuanganDashboardService, riayah *RiayahSantriService, tsi *TSIService, santri *SantriService, leads *LeadService, metaAds *MetaAdsService, metaCAPI *MetaCAPIService) *AIAgentService {
