@@ -1203,6 +1203,62 @@ type SantriStatusLog struct {
 	CreatedAt   time.Time
 }
 
+type SapaAntrean struct {
+	ID             int64
+	SantriID       int64
+	Tanggal        string
+	Urutan         int64
+	Prioritas      string
+	Alasan         string
+	Tema           string
+	TemplateID     sql.NullInt64
+	Pesan          string
+	NoWa           string
+	Status         string
+	Percobaan      int64
+	KirimSetelah   sql.NullTime
+	LastError      string
+	WaMessageID    string
+	Uji            int64
+	TerkirimAt     sql.NullTime
+	RiayahKontakID sql.NullInt64
+	DibuatOleh     sql.NullInt64
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type SapaOptout struct {
+	SantriID  int64
+	Alasan    string
+	CreatedBy sql.NullInt64
+	CreatedAt time.Time
+}
+
+type SapaPengaturan struct {
+	ID           int64
+	Aktif        int64
+	KuotaHarian  int64
+	JamMulai     string
+	JamSelesai   string
+	JedaMinDetik int64
+	JedaMaxDetik int64
+	LewatiHari   int64
+	NamaPengirim string
+	NoUji        string
+	UpdatedBy    sql.NullInt64
+	UpdatedAt    time.Time
+}
+
+type SapaTemplate struct {
+	ID        int64
+	Tema      string
+	Nama      string
+	Isi       string
+	IsAktif   int64
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type ScheduleActivityLog struct {
 	ID                int64
 	JadwalPertemuanID int64

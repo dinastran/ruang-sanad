@@ -147,6 +147,13 @@ func main() {
 	// Follow-up and confirmation sends through the CS AI bridge (PRD CRM 10).
 	waOutboxService := services.NewWAOutboxService(querier, services.NewCSBridgeClient(cfg.CSBridgeURL, cfg.CSBridgeOutboundToken))
 	startWAOutboxWorker(waOutboxService)
+	// Sapa Mahasantri: sapaan harian Admin Kelas lewat GOWA device admin_kelas.
+	var sapaSender services.SapaSender
+	if g := services.NewGowaSender(cfg.GowaURL, cfg.GowaUser, cfg.GowaPass); g != nil {
+		sapaSender = g
+	}
+	sapaService := services.NewSapaService(querier, riayahSantriService, sapaSender)
+	startSapaWorker(sapaService)
 	metaCAPIService := services.NewMetaCAPIService(querier, services.MetaCAPIConfig{
 		DatasetID: cfg.MetaCAPIDatasetID, Token: cfg.MetaCAPIToken, APIVersion: cfg.MetaAPIVersion,
 		AppSecret: cfg.MetaCAPIAppSecret, TestEventCode: cfg.MetaCAPITestEventCode,
@@ -289,6 +296,7 @@ func main() {
 		MetaCAPI:                    handlers.NewMetaCAPIHandler(metaCAPIService, sessionStore, inertiaService),
 		MetaAds:                     handlers.NewMetaAdsHandler(metaAdsService, sessionStore, inertiaService),
 		LeadFollowups:               handlers.NewLeadFollowupHandler(leadService, waOutboxService, sessionStore, inertiaService),
+		Sapa:                        handlers.NewSapaHandler(sapaService, sessionStore, inertiaService),
 		IntegrasiWhatsApp: handlers.NewIntegrasiWhatsAppHandler(services.NewCRMIntegrationService(querier, services.CRMIntegrationConfig{
 			IngestEnabled: cfg.CSBridgeIngestToken != "",
 			BridgeURL:     cfg.CSBridgeURL,
@@ -553,6 +561,25 @@ func startWAOutboxWorker(outbox *services.WAOutboxService) {
 			}
 			if res.Queued > 0 || res.Sent > 0 || res.Failed > 0 {
 				slog.Info("worker kirim WA", "masuk_antrean", res.Queued, "terkirim", res.Sent, "gagal", res.Failed)
+			}
+		}
+	}()
+}
+
+// startSapaWorker runs Sapa Mahasantri every minute: prepare the queue for
+// today and tomorrow, then send at most one greeting when allowed.
+func startSapaWorker(sapa *services.SapaService) {
+	go func() {
+		ticker := time.NewTicker(1 * time.Minute)
+		defer ticker.Stop()
+		for range ticker.C {
+			res, err := sapa.Tick(context.Background())
+			if err != nil {
+				slog.Error("worker Sapa Mahasantri gagal", "error", err)
+				continue
+			}
+			if res.Sent > 0 || res.Failed > 0 || res.Skipped > 0 || res.Disusun > 0 {
+				slog.Info("worker Sapa Mahasantri", "disusun", res.Disusun, "terkirim", res.Sent, "gagal", res.Failed, "dilewati", res.Skipped, "catatan", res.Note)
 			}
 		}
 	}()

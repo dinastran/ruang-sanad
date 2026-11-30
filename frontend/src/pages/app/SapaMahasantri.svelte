@@ -1,0 +1,597 @@
+<script lang="ts">
+	import { router } from "@inertiajs/svelte";
+	import type { RequestPayload } from "@inertiajs/core";
+	import AppLayout from "@layouts/AppLayout.svelte";
+	import type { Flash, User } from "@lib/types";
+	import { CalendarClock, HeartHandshake, MessageCircleHeart, Plus, Search, Send, Settings2, UserX } from "lucide-svelte";
+
+	interface Pengaturan {
+		aktif: boolean;
+		kuota_harian: number;
+		jam_mulai: string;
+		jam_selesai: string;
+		jeda_min_detik: number;
+		jeda_max_detik: number;
+		lewati_hari: number;
+		nama_pengirim: string;
+		no_uji: string;
+		updated_at: string;
+	}
+	interface Ringkasan {
+		tanggal: string;
+		terkirim_hari_ini: number;
+		kuota_harian: number;
+		santri_aktif: number;
+		tersapa_siklus: number;
+		perkiraan_siklus_hari: number;
+		terkirim_7_hari: number;
+		gagal_7_hari: number;
+		status: "mati" | "terhambat" | "uji" | "menunggu" | "berjalan";
+		catatan: string;
+		perangkat_siap: boolean;
+		perangkat: string;
+	}
+	interface Antrean {
+		id: number;
+		santri_id: number;
+		santri_nama: string;
+		id_mahasantri: string;
+		nama_kelas: string;
+		tanggal: string;
+		prioritas: string;
+		alasan: string;
+		tema: string;
+		pesan: string;
+		status: "antre" | "mengirim" | "terkirim" | "gagal" | "dilewati" | "batal";
+		percobaan: number;
+		last_error: string;
+		uji: boolean;
+		terkirim_at: string;
+		manual: boolean;
+	}
+	interface Template {
+		id: number;
+		tema: string;
+		nama: string;
+		isi: string;
+		is_aktif: boolean;
+	}
+	interface Optout {
+		santri_id: number;
+		nama: string;
+		id_mahasantri: string;
+		alasan: string;
+		oleh: string;
+		tanggal: string;
+	}
+	interface Halaman {
+		pengaturan: Pengaturan;
+		ringkasan: Ringkasan;
+		hari_ini: Antrean[];
+		besok: Antrean[];
+		tanggal_besok: string;
+		template: Template[] | null;
+		optout: Optout[] | null;
+		variabel: string[];
+	}
+	interface Props {
+		user?: User;
+		page: Halaman;
+		tab?: string;
+		flash?: Flash;
+	}
+	interface SantriHit {
+		id: number;
+		nama: string;
+		kelas: string;
+		kontak_terakhir: string;
+		no_wa_valid: boolean;
+	}
+
+	let props: Props = $props();
+	let p = $derived(props.page);
+
+	const TABS = [
+		{ id: "antrean", label: "Antrean", icon: CalendarClock },
+		{ id: "template", label: "Template pesan", icon: MessageCircleHeart },
+		{ id: "pengaturan", label: "Pengaturan", icon: Settings2 },
+		{ id: "optout", label: "Tidak disapa", icon: UserX },
+	] as const;
+	let tab = $state(props.tab && TABS.some((t) => t.id === props.tab) ? props.tab : "antrean");
+	function pilihTab(id: string) {
+		tab = id;
+		const u = new URL(window.location.href);
+		u.searchParams.set("tab", id);
+		window.history.replaceState(window.history.state, "", u);
+	}
+
+	const PRIORITAS: Record<string, { label: string; cls: string }> = {
+		santri_baru: { label: "Santri baru", cls: "bg-brand-500/10 text-brand-700 dark:text-brand-300" },
+		perhatian: { label: "Perlu perhatian", cls: "bg-warning/10 text-warning" },
+		momen: { label: "Momen belajar", cls: "bg-sand-200/60 text-sand-800 dark:bg-sand-500/15 dark:text-sand-300" },
+		lama: { label: "Lama tak disapa", cls: "bg-neutral-200/70 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300" },
+		manual: { label: "Ditambah Admin", cls: "bg-secondary-500/10 text-secondary-700 dark:text-secondary-300" },
+	};
+	const TEMA: Record<string, { label: string; hint: string }> = {
+		santri_baru: { label: "Santri baru", hint: "≤30 hari belajar, belum pernah dikontak" },
+		perhatian: { label: "Perlu perhatian", hint: "Kehadiran turun atau progres macet" },
+		momen: { label: "Momen belajar", hint: "1, 3, 6, 12 bulan belajar" },
+		rutin: { label: "Sapa rutin", hint: "Santri lain; juga cadangan bila tema kosong" },
+	};
+	const STATUS: Record<Antrean["status"], { label: string; cls: string }> = {
+		antre: { label: "Menunggu", cls: "text-neutral-500" },
+		mengirim: { label: "Mengirim…", cls: "text-brand-600 dark:text-brand-300" },
+		terkirim: { label: "Terkirim", cls: "text-success" },
+		gagal: { label: "Gagal", cls: "text-error" },
+		dilewati: { label: "Dilewati", cls: "text-neutral-500" },
+		batal: { label: "Dibatalkan", cls: "text-neutral-500" },
+	};
+	const STATUS_UMUM: Record<Ringkasan["status"], { label: string; dot: string }> = {
+		berjalan: { label: "Berjalan", dot: "bg-success" },
+		menunggu: { label: "Menunggu jam kirim", dot: "bg-brand-400" },
+		uji: { label: "Mode uji", dot: "bg-warning" },
+		terhambat: { label: "Terhambat", dot: "bg-error" },
+		mati: { label: "Mati", dot: "bg-neutral-400" },
+	};
+
+	// --- Today's beads: one per quota slot -------------------------------------
+	let hariIniAktif = $derived(p.hari_ini.filter((a) => a.status !== "batal" && a.status !== "dilewati"));
+	let manik = $derived.by(() => {
+		const terkirim = hariIniAktif.filter((a) => a.status === "terkirim").length;
+		const gagal = hariIniAktif.filter((a) => a.status === "gagal").length;
+		const antre = hariIniAktif.filter((a) => a.status === "antre" || a.status === "mengirim").length;
+		const n = Math.max(p.ringkasan.kuota_harian, hariIniAktif.length);
+		return Array.from({ length: n }, (_, i) => (i < terkirim ? "terkirim" : i < terkirim + gagal ? "gagal" : i < terkirim + gagal + antre ? "antre" : "kosong"));
+	});
+	let persenSiklus = $derived(p.ringkasan.santri_aktif ? Math.min(100, Math.round((p.ringkasan.tersapa_siklus / p.ringkasan.santri_aktif) * 100)) : 0);
+	let sisaHariSiklus = $derived(p.ringkasan.kuota_harian ? Math.ceil(Math.max(0, p.ringkasan.santri_aktif - p.ringkasan.tersapa_siklus) / p.ringkasan.kuota_harian) : 0);
+
+	function tanggalPanjang(iso: string) {
+		const d = new Date(iso + "T00:00:00+07:00");
+		return d.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Jakarta" });
+	}
+
+	// --- actions ------------------------------------------------------------------
+	let busy = $state(false);
+	const opts = { preserveScroll: true, preserveState: true, onFinish: () => (busy = false) };
+	function post(url: string, data: RequestPayload = {}, onSuccess?: () => void) {
+		busy = true;
+		router.post(url, data, { ...opts, onSuccess });
+	}
+	function put(url: string, data: RequestPayload, onSuccess?: () => void) {
+		busy = true;
+		router.put(url, data, { ...opts, onSuccess });
+	}
+
+	let bukaPesan = $state<number | null>(null);
+	let editPesan = $state<number | null>(null);
+	let draftPesan = $state("");
+	function mulaiUbah(a: Antrean) {
+		editPesan = a.id;
+		bukaPesan = a.id;
+		draftPesan = a.pesan;
+	}
+	function simpanPesan(a: Antrean) {
+		put(`/app/sapa-mahasantri/antrean/${a.id}/pesan`, { pesan: draftPesan }, () => (editPesan = null));
+	}
+	function batalkan(a: Antrean) {
+		if (!confirm(`Batalkan sapaan untuk ${a.santri_nama}? Slotnya diisi santri berikutnya.`)) return;
+		post(`/app/sapa-mahasantri/antrean/${a.id}/batal`);
+	}
+	function besokDariTanggal(iso: string) {
+		const d = new Date(iso + "T00:00:00Z");
+		d.setUTCDate(d.getUTCDate() + 1);
+		return d.toISOString().slice(0, 10);
+	}
+	function tunda(a: Antrean) {
+		const t = prompt("Pindah ke tanggal (YYYY-MM-DD):", besokDariTanggal(a.tanggal));
+		if (t) post(`/app/sapa-mahasantri/antrean/${a.id}/tunda`, { tanggal: t.trim() });
+	}
+	function kirimUlang(a: Antrean) {
+		if (!confirm(`Kirim ulang ke ${a.santri_nama}? Cek dulu WhatsApp Admin Kelas: kalau pesannya ternyata sudah masuk, jangan kirim ulang.`)) return;
+		post(`/app/sapa-mahasantri/antrean/${a.id}/kirim-ulang`);
+	}
+
+	// --- santri picker (add to queue / opt-out) ----------------------------------------
+	let cari = $state("");
+	let hasil = $state<SantriHit[]>([]);
+	let mencari = $state(false);
+	let pickerMode = $state<"antrean" | "optout" | null>(null);
+	let tanggalTambah = $state("");
+	let alasanOptout = $state("");
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	function bukaPicker(mode: "antrean" | "optout") {
+		pickerMode = mode;
+		cari = "";
+		hasil = [];
+		alasanOptout = "";
+		tanggalTambah = p.tanggal_besok;
+	}
+	function onCari() {
+		clearTimeout(timer);
+		if (cari.trim().length < 2) {
+			hasil = [];
+			return;
+		}
+		timer = setTimeout(async () => {
+			mencari = true;
+			try {
+				const r = await fetch(`/app/sapa-mahasantri/cari-santri?q=${encodeURIComponent(cari.trim())}`, { headers: { Accept: "application/json" } });
+				hasil = r.ok ? ((await r.json()).items ?? []) : [];
+			} finally {
+				mencari = false;
+			}
+		}, 250);
+	}
+	function pilihSantri(s: SantriHit) {
+		if (pickerMode === "antrean") post("/app/sapa-mahasantri/antrean", { santri_id: s.id, tanggal: tanggalTambah }, () => (pickerMode = null));
+		else if (pickerMode === "optout") {
+			if (!confirm(`${s.nama} tidak akan disapa otomatis lagi. Lanjutkan?`)) return;
+			post("/app/sapa-mahasantri/optout", { santri_id: s.id, alasan: alasanOptout }, () => (pickerMode = null));
+		}
+	}
+	function hapusOptout(o: Optout) {
+		if (!confirm(`Izinkan ${o.nama} disapa otomatis lagi?`)) return;
+		busy = true;
+		router.delete(`/app/sapa-mahasantri/optout/${o.santri_id}`, opts);
+	}
+
+	// --- settings ---------------------------------------------------------------------
+	let form = $state<Pengaturan>({ ...props.page.pengaturan });
+	function simpanPengaturan(e: Event) {
+		e.preventDefault();
+		put("/app/sapa-mahasantri/pengaturan", { ...form, kuota_harian: Number(form.kuota_harian), jeda_min_detik: Number(form.jeda_min_detik), jeda_max_detik: Number(form.jeda_max_detik), lewati_hari: Number(form.lewati_hari) });
+	}
+	function toggleAktif() {
+		const next = !p.pengaturan.aktif;
+		const msg = next
+			? p.pengaturan.no_uji
+				? `Nyalakan dalam MODE UJI? Semua pesan dikirim ke ${p.pengaturan.no_uji}, bukan ke santri.`
+				: `Nyalakan Sapa Mahasantri? Mulai jam ${p.pengaturan.jam_mulai} WIB, ${p.pengaturan.kuota_harian} santri per hari akan menerima pesan dari nomor Admin Kelas.`
+			: "Matikan Sapa Mahasantri? Pesan yang belum terkirim hari ini tidak akan dikirim.";
+		if (!confirm(msg)) return;
+		put("/app/sapa-mahasantri/pengaturan", { ...p.pengaturan, aktif: next }, () => (form = { ...form, aktif: next }));
+	}
+
+	// --- templates ---------------------------------------------------------------------
+	let templates = $derived(p.template ?? []);
+	let editTpl = $state<number | null>(null); // 0 = new
+	let tplForm = $state({ tema: "rutin", nama: "", isi: "", is_aktif: true });
+	let tplArea = $state<HTMLTextAreaElement | null>(null);
+	function mulaiTemplate(t?: Template, tema = "rutin") {
+		editTpl = t ? t.id : 0;
+		tplForm = t ? { tema: t.tema, nama: t.nama, isi: t.isi, is_aktif: t.is_aktif } : { tema, nama: "", isi: "", is_aktif: true };
+	}
+	function sisipkan(v: string) {
+		if (!tplArea) {
+			tplForm.isi += v;
+			return;
+		}
+		const { selectionStart: s, selectionEnd: e } = tplArea;
+		tplForm.isi = tplForm.isi.slice(0, s) + v + tplForm.isi.slice(e);
+		queueMicrotask(() => {
+			tplArea?.focus();
+			tplArea?.setSelectionRange(s + v.length, s + v.length);
+		});
+	}
+	const CONTOH: Record<string, string> = {
+		"{panggilan}": "Kak Aisyah", "{nama}": "Aisyah Rahma", "{kelas}": "P | R 1X | Sabtu 19.30", "{guru}": "Ustadzah Fatimah",
+		"{jadwal}": "Sabtu, jam 19.30 WIB", "{lama_belajar}": "3 bulan",
+	};
+	let pratinjau = $derived(tplForm.isi.replace(/\{[a-z_]+\}/g, (v) => (v === "{pengirim}" ? p.pengaturan.nama_pengirim : (CONTOH[v] ?? v))));
+	function simpanTemplate(e: Event) {
+		e.preventDefault();
+		if (editTpl === 0) post("/app/sapa-mahasantri/template", tplForm, () => (editTpl = null));
+		else put(`/app/sapa-mahasantri/template/${editTpl}`, tplForm, () => (editTpl = null));
+	}
+	function toggleTemplate(t: Template) {
+		put(`/app/sapa-mahasantri/template/${t.id}`, { tema: t.tema, nama: t.nama, isi: t.isi, is_aktif: !t.is_aktif });
+	}
+
+	const card = "rounded-xl border border-neutral-200/80 bg-white dark:border-white/[0.06] dark:bg-neutral-925/50";
+	const field = "w-full rounded-lg border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-400/30 dark:border-neutral-700/80 dark:bg-neutral-900/60 dark:text-white";
+	const labelCls = "block text-xs font-medium text-neutral-600 dark:text-neutral-400";
+	const btnGhost = "inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 active:scale-[0.97] disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800";
+	const btnPrimary = "inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-700 active:scale-[0.97] disabled:opacity-50 dark:bg-brand-500";
+	const meta = "text-[11px] font-medium uppercase tracking-wider text-neutral-500";
+</script>
+
+{#snippet baris(a: Antrean, editable: boolean)}
+	{@const pr = PRIORITAS[a.prioritas] ?? PRIORITAS.lama}
+	{@const st = STATUS[a.status]}
+	<li class="px-4 py-3 {a.status === 'batal' || a.status === 'dilewati' ? 'opacity-60' : ''}">
+		<div class="flex items-start gap-3">
+			<div class="min-w-0 flex-1">
+				<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+					<a href="/app/guru/santri/{a.santri_id}" class="truncate font-medium text-neutral-900 hover:text-brand-700 dark:text-white dark:hover:text-brand-300">{a.santri_nama}</a>
+					<span class="rounded-full px-2 py-0.5 text-[11px] font-medium {pr.cls}">{pr.label}</span>
+					{#if a.uji}<span class="rounded-full bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning">uji</span>{/if}
+				</div>
+				<p class="mt-0.5 truncate text-xs text-neutral-500">{a.nama_kelas || "Belum ada kelas"}</p>
+				<p class="mt-1 text-xs text-neutral-600 dark:text-neutral-400">{a.alasan}</p>
+				{#if a.last_error && a.status !== "terkirim"}<p class="mt-1 text-xs {a.status === 'gagal' ? 'text-error' : 'text-neutral-500'}">{a.last_error}</p>{/if}
+			</div>
+			<div class="shrink-0 text-right">
+				<p class="text-xs font-medium {st.cls}">{st.label}{#if a.terkirim_at}&nbsp;<span class="tabular-nums">{a.terkirim_at}</span>{/if}</p>
+				{#if a.percobaan > 1 && a.status !== "terkirim"}<p class="text-[11px] text-neutral-500">percobaan {a.percobaan}</p>{/if}
+			</div>
+		</div>
+		<div class="mt-2 flex flex-wrap gap-2">
+			<button type="button" class={btnGhost} aria-expanded={bukaPesan === a.id} onclick={() => (bukaPesan = bukaPesan === a.id ? null : a.id)}>{bukaPesan === a.id ? "Tutup pesan" : "Lihat pesan"}</button>
+			{#if editable && a.status === "antre"}
+				<button type="button" class={btnGhost} disabled={busy} onclick={() => mulaiUbah(a)}>Ubah pesan</button>
+				<button type="button" class={btnGhost} disabled={busy} onclick={() => tunda(a)}>Tunda</button>
+				<button type="button" class="{btnGhost} !text-error" disabled={busy} onclick={() => batalkan(a)}>Batalkan</button>
+			{/if}
+			{#if a.status === "gagal" && a.tanggal === p.ringkasan.tanggal}
+				<button type="button" class={btnGhost} disabled={busy} onclick={() => kirimUlang(a)}>Kirim ulang</button>
+			{/if}
+		</div>
+		{#if bukaPesan === a.id}
+			{#if editPesan === a.id}
+				<div class="mt-2 space-y-2">
+					<textarea class="{field} min-h-40 font-[inherit]" bind:value={draftPesan} maxlength="1500"></textarea>
+					<div class="flex justify-end gap-2">
+						<button type="button" class={btnGhost} onclick={() => (editPesan = null)}>Batal</button>
+						<button type="button" class={btnPrimary} disabled={busy} onclick={() => simpanPesan(a)}>Simpan pesan</button>
+					</div>
+				</div>
+			{:else}
+				<!-- WhatsApp-like bubble: what the santri will read -->
+				<div class="mt-2 max-w-md whitespace-pre-line rounded-2xl rounded-tl-sm bg-success/10 px-3.5 py-2.5 text-sm leading-relaxed text-neutral-800 dark:bg-success/15 dark:text-neutral-100" style="text-wrap: pretty">{a.pesan}</div>
+			{/if}
+		{/if}
+	</li>
+{/snippet}
+
+{#snippet daftar(judul: string, sub: string, list: Antrean[], editable: boolean, kosong: string)}
+	<section class={card}>
+		<header class="flex items-baseline justify-between gap-3 border-b border-neutral-200/70 px-4 py-3 dark:border-white/[0.06]">
+			<div>
+				<h2 class="text-sm font-semibold text-neutral-900 dark:text-white">{judul}</h2>
+				<p class="text-xs text-neutral-500">{sub}</p>
+			</div>
+			<span class="text-xs tabular-nums text-neutral-500">{list.filter((a) => a.status !== "batal" && a.status !== "dilewati").length} santri</span>
+		</header>
+		{#if list.length === 0}
+			<p class="px-4 py-8 text-center text-sm text-neutral-500">{kosong}</p>
+		{:else}
+			<ul class="divide-y divide-neutral-200/70 dark:divide-white/[0.06]">
+				{#each list as a (a.id)}{@render baris(a, editable)}{/each}
+			</ul>
+		{/if}
+	</section>
+{/snippet}
+
+{#snippet picker()}
+	<div class="{card} space-y-3 p-4">
+		<div class="flex items-center justify-between">
+			<h3 class="text-sm font-semibold text-neutral-900 dark:text-white">{pickerMode === "antrean" ? "Tambah santri ke antrean" : "Santri tidak ingin disapa otomatis"}</h3>
+			<button type="button" class={btnGhost} onclick={() => (pickerMode = null)}>Tutup</button>
+		</div>
+		<div class="grid gap-3 sm:grid-cols-[1fr_auto]">
+			<label class={labelCls}>Cari nama santri aktif
+				<span class="relative mt-1 block">
+					<Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+					<input class="{field} pl-9" bind:value={cari} oninput={onCari} placeholder="min. 2 huruf" />
+				</span>
+			</label>
+			{#if pickerMode === "antrean"}
+				<label class={labelCls}>Tanggal kirim<input type="date" class="{field} mt-1" min={p.ringkasan.tanggal} bind:value={tanggalTambah} /></label>
+			{:else}
+				<label class={labelCls}>Alasan (opsional)<input class="{field} mt-1" bind:value={alasanOptout} maxlength="200" placeholder="mis. minta tidak dihubungi" /></label>
+			{/if}
+		</div>
+		{#if mencari}<p class="text-xs text-neutral-500">Mencari…</p>{/if}
+		{#if hasil.length > 0}
+			<ul class="divide-y divide-neutral-200/70 rounded-lg border border-neutral-200/80 dark:divide-white/[0.06] dark:border-white/[0.06]">
+				{#each hasil as s (s.id)}
+					<li class="flex items-center justify-between gap-3 px-3 py-2">
+						<div class="min-w-0">
+							<p class="truncate text-sm font-medium text-neutral-900 dark:text-white">{s.nama}</p>
+							<p class="truncate text-xs text-neutral-500">{s.kelas || "Belum ada kelas"} · {s.kontak_terakhir ? `kontak terakhir ${s.kontak_terakhir}` : "belum pernah dikontak"}{s.no_wa_valid ? "" : " · nomor WA tidak valid"}</p>
+						</div>
+						<button type="button" class={btnGhost} disabled={busy || (pickerMode === "antrean" && !s.no_wa_valid)} onclick={() => pilihSantri(s)}>{pickerMode === "antrean" ? "Tambah" : "Jangan sapa"}</button>
+					</li>
+				{/each}
+			</ul>
+		{:else if cari.trim().length >= 2 && !mencari}
+			<p class="text-xs text-neutral-500">Tidak ada santri aktif yang cocok.</p>
+		{/if}
+	</div>
+{/snippet}
+
+<AppLayout user={props.user}>
+	<div class="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6">
+		<!-- Header -->
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="min-w-0">
+				<h1 class="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl dark:text-white" style="text-wrap: balance">Sapa Mahasantri</h1>
+				<p class="mt-1 max-w-2xl text-sm text-neutral-600 dark:text-neutral-400" style="text-wrap: pretty">Setiap hari, nomor Admin Kelas menyapa {p.pengaturan.kuota_harian} santri secara bergiliran sampai semua santri aktif tersapa. Pesan pembuka dikirim otomatis dari template yang Anda setujui; balasan santri tetap dijawab Admin.</p>
+			</div>
+			<div class="flex items-center gap-2">
+				<span class="inline-flex items-center gap-2 rounded-full border border-neutral-200/80 px-3 py-1.5 text-xs font-medium text-neutral-700 dark:border-white/[0.08] dark:text-neutral-300">
+					<span class="h-2 w-2 rounded-full {STATUS_UMUM[p.ringkasan.status].dot}"></span>{STATUS_UMUM[p.ringkasan.status].label}
+				</span>
+				<button type="button" class={p.pengaturan.aktif ? btnGhost : btnPrimary} disabled={busy} onclick={toggleAktif}>
+					{#if !p.pengaturan.aktif}<Send class="h-4 w-4" />{/if}{p.pengaturan.aktif ? "Matikan" : "Nyalakan"}
+				</button>
+			</div>
+		</div>
+
+		{#if props.flash?.success}<div class="rounded-xl border border-success/20 bg-success/10 px-4 py-3 text-sm font-medium text-success">{props.flash.success}</div>{/if}
+		{#if props.flash?.error}<div class="rounded-xl border border-error/20 bg-error/10 px-4 py-3 text-sm font-medium text-error">{props.flash.error}</div>{/if}
+
+		<!-- Hero: today's beads (focal) + the round -->
+		<div class="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+			<section class="{card} p-5">
+				<p class={meta}>Hari ini · {tanggalPanjang(p.ringkasan.tanggal)}</p>
+				<div class="mt-2 flex items-end gap-3">
+					<p class="text-5xl font-semibold leading-none tracking-tight text-neutral-900 tabular-nums dark:text-white">{p.ringkasan.terkirim_hari_ini}</p>
+					<p class="pb-1 text-sm text-neutral-500">dari {p.ringkasan.kuota_harian} santri tersapa</p>
+				</div>
+				<!-- Signature: one bead per quota slot, filled as greetings go out -->
+				<div class="mt-4 flex flex-wrap gap-2" role="img" aria-label="{p.ringkasan.terkirim_hari_ini} dari {p.ringkasan.kuota_harian} sapaan hari ini terkirim">
+					{#each manik as m, i (i)}
+						<span class="h-4 w-4 rounded-full transition-colors duration-200 {m === 'terkirim' ? 'bg-brand-500 shadow-[0_0_0_3px] shadow-brand-400/20' : m === 'gagal' ? 'bg-error/80' : m === 'antre' ? 'border-2 border-brand-400/70' : 'border-2 border-dashed border-neutral-300 dark:border-neutral-700'}"></span>
+					{/each}
+				</div>
+				<p class="mt-4 text-sm text-neutral-600 dark:text-neutral-400">{p.ringkasan.catatan}</p>
+				{#if !p.ringkasan.perangkat_siap}
+					<p class="mt-2 text-xs text-error">Device GOWA "{p.ringkasan.perangkat || "admin_kelas"}" belum bisa dipakai. Cek di <a class="underline" href="/app/integrasi-whatsapp">Integrasi WhatsApp</a>.</p>
+				{/if}
+			</section>
+			<section class="{card} flex flex-col p-5">
+				<p class={meta}>Putaran sapaan</p>
+				<p class="mt-2 text-2xl font-semibold tracking-tight text-neutral-900 tabular-nums dark:text-white">{p.ringkasan.tersapa_siklus}<span class="text-base font-medium text-neutral-500"> / {p.ringkasan.santri_aktif} santri</span></p>
+				<div class="mt-3 h-2 overflow-hidden rounded-full bg-neutral-200/80 dark:bg-neutral-800">
+					<div class="h-full rounded-full bg-brand-500 transition-[width] duration-300" style="width: {persenSiklus}%"></div>
+				</div>
+				<p class="mt-3 text-xs text-neutral-600 dark:text-neutral-400">Satu putaran ±{p.ringkasan.perkiraan_siklus_hari} hari dengan {p.ringkasan.kuota_harian} santri per hari. {#if sisaHariSiklus > 0}Sisa ±{sisaHariSiklus} hari untuk {p.ringkasan.santri_aktif - p.ringkasan.tersapa_siklus} santri.{/if}</p>
+				<dl class="mt-auto grid grid-cols-2 gap-3 border-t border-neutral-200/70 pt-3 text-sm dark:border-white/[0.06]">
+					<div><dt class="text-xs text-neutral-500">Terkirim 7 hari</dt><dd class="font-semibold tabular-nums text-neutral-900 dark:text-white">{p.ringkasan.terkirim_7_hari}</dd></div>
+					<div><dt class="text-xs text-neutral-500">Gagal 7 hari</dt><dd class="font-semibold tabular-nums {p.ringkasan.gagal_7_hari ? 'text-error' : 'text-neutral-900 dark:text-white'}">{p.ringkasan.gagal_7_hari}</dd></div>
+				</dl>
+			</section>
+		</div>
+
+		<!-- Tabs -->
+		<div class="flex gap-1 overflow-x-auto border-b border-neutral-200/80 dark:border-white/[0.06]" role="tablist">
+			{#each TABS as t (t.id)}
+				{@const Icon = t.icon}
+				<button type="button" role="tab" aria-selected={tab === t.id} class="-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors {tab === t.id ? 'border-brand-500 text-neutral-900 dark:text-white' : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}" onclick={() => pilihTab(t.id)}>
+					<Icon class="h-4 w-4" />{t.label}
+				</button>
+			{/each}
+		</div>
+
+		{#if tab === "antrean"}
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<p class="text-xs text-neutral-500">Urutan: santri baru → penanda riayah → momen belajar → paling lama tidak dikontak. Santri yang dikontak dalam {p.pengaturan.lewati_hari} hari terakhir dilewati.</p>
+				<button type="button" class={btnGhost} onclick={() => bukaPicker("antrean")}><Plus class="h-4 w-4" />Tambah santri</button>
+			</div>
+			{#if pickerMode === "antrean"}{@render picker()}{/if}
+			<div class="grid gap-4 lg:grid-cols-2">
+				{@render daftar("Hari ini", tanggalPanjang(p.ringkasan.tanggal), p.hari_ini, true, p.pengaturan.aktif ? "Belum ada antrean hari ini." : "Antrean hari ini disusun saat Sapa Mahasantri dinyalakan.")}
+				{@render daftar("Besok", `${tanggalPanjang(p.tanggal_besok)} · bisa diubah sebelum dikirim`, p.besok, true, "Antrean besok disusun otomatis dalam satu menit.")}
+			</div>
+		{:else if tab === "template"}
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<p class="max-w-2xl text-xs text-neutral-500">Satu template aktif dipilih acak untuk setiap santri, supaya pesan tidak identik. Pesan identik berulang adalah pemicu utama nomor diblokir WhatsApp.</p>
+				<button type="button" class={btnGhost} disabled={editTpl !== null} onclick={() => mulaiTemplate()}><Plus class="h-4 w-4" />Template baru</button>
+			</div>
+			{#if editTpl !== null}
+				<form class="{card} grid gap-4 p-4 lg:grid-cols-2" onsubmit={simpanTemplate}>
+					<div class="space-y-3">
+						<h3 class="text-sm font-semibold text-neutral-900 dark:text-white">{editTpl === 0 ? "Template baru" : "Ubah template"}</h3>
+						<div class="grid grid-cols-2 gap-3">
+							<label class={labelCls}>Tema
+								<select class="{field} mt-1" bind:value={tplForm.tema}>
+									{#each Object.entries(TEMA) as [k, v] (k)}<option value={k}>{v.label}</option>{/each}
+								</select>
+							</label>
+							<label class={labelCls}>Nama<input class="{field} mt-1" bind:value={tplForm.nama} maxlength="80" required /></label>
+						</div>
+						<label class={labelCls}>Isi pesan
+							<textarea bind:this={tplArea} class="{field} mt-1 min-h-48" bind:value={tplForm.isi} maxlength="1500" required></textarea>
+						</label>
+						<div class="flex flex-wrap gap-1.5">
+							{#each p.variabel as v (v)}
+								<button type="button" class="rounded-md border border-neutral-300 px-2 py-1 font-mono text-[11px] text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800" onclick={() => sisipkan(v)}>{v}</button>
+							{/each}
+						</div>
+						<label class="flex items-center gap-2 text-sm text-neutral-800 dark:text-neutral-200"><input type="checkbox" bind:checked={tplForm.is_aktif} /> Aktif dipakai</label>
+						<div class="flex justify-end gap-2">
+							<button type="button" class={btnGhost} onclick={() => (editTpl = null)}>Batal</button>
+							<button type="submit" class={btnPrimary} disabled={busy}>Simpan template</button>
+						</div>
+					</div>
+					<div>
+						<p class={meta}>Pratinjau (data contoh)</p>
+						<div class="mt-2 rounded-2xl bg-neutral-100 p-4 dark:bg-neutral-900/70">
+							<div class="max-w-sm whitespace-pre-line rounded-2xl rounded-tl-sm bg-white px-3.5 py-2.5 text-sm leading-relaxed text-neutral-800 shadow-[0_0_0_1px_rgba(0,0,0,.05),0_1px_2px_rgba(0,0,0,.06)] dark:bg-neutral-800 dark:text-neutral-100" style="text-wrap: pretty">{pratinjau || "Pesan akan tampil di sini."}</div>
+						</div>
+					</div>
+				</form>
+			{/if}
+			<div class="grid gap-4 md:grid-cols-2">
+				{#each Object.entries(TEMA) as [k, v] (k)}
+					{@const list = templates.filter((t) => t.tema === k)}
+					<section class="{card} flex flex-col">
+						<header class="flex items-start justify-between gap-3 border-b border-neutral-200/70 px-4 py-3 dark:border-white/[0.06]">
+							<div>
+								<h3 class="text-sm font-semibold text-neutral-900 dark:text-white">{v.label}</h3>
+								<p class="text-xs text-neutral-500">{v.hint}</p>
+							</div>
+							<span class="text-xs tabular-nums {list.some((t) => t.is_aktif) ? 'text-neutral-500' : 'text-warning'}">{list.filter((t) => t.is_aktif).length} aktif</span>
+						</header>
+						<ul class="divide-y divide-neutral-200/70 dark:divide-white/[0.06]">
+							{#each list as t (t.id)}
+								<li class="px-4 py-3 {t.is_aktif ? '' : 'opacity-60'}">
+									<div class="flex items-center justify-between gap-2">
+										<p class="text-sm font-medium text-neutral-900 dark:text-white">{t.nama}</p>
+										<div class="flex gap-2">
+											<button type="button" class={btnGhost} disabled={busy || editTpl !== null} onclick={() => mulaiTemplate(t)}>Ubah</button>
+											<button type="button" class={btnGhost} disabled={busy} onclick={() => toggleTemplate(t)}>{t.is_aktif ? "Nonaktifkan" : "Aktifkan"}</button>
+										</div>
+									</div>
+									<p class="mt-1 line-clamp-3 whitespace-pre-line text-xs text-neutral-600 dark:text-neutral-400">{t.isi}</p>
+								</li>
+							{:else}
+								<li class="px-4 py-6 text-center text-xs text-neutral-500">Belum ada template. Santri bertema ini memakai template "Sapa rutin".</li>
+							{/each}
+						</ul>
+						<div class="mt-auto px-4 pb-3"><button type="button" class="text-xs font-medium text-brand-700 hover:underline dark:text-brand-300" disabled={editTpl !== null} onclick={() => mulaiTemplate(undefined, k)}>+ Tambah ke {v.label.toLowerCase()}</button></div>
+					</section>
+				{/each}
+			</div>
+		{:else if tab === "pengaturan"}
+			<form class="{card} max-w-3xl space-y-5 p-5" onsubmit={simpanPengaturan}>
+				<div class="grid gap-4 sm:grid-cols-3">
+					<label class={labelCls}>Santri per hari<input type="number" min="1" max="100" class="{field} mt-1 tabular-nums" bind:value={form.kuota_harian} /></label>
+					<label class={labelCls}>Jam mulai (WIB)<input type="time" class="{field} mt-1" bind:value={form.jam_mulai} /></label>
+					<label class={labelCls}>Jam selesai (WIB)<input type="time" class="{field} mt-1" bind:value={form.jam_selesai} /></label>
+					<label class={labelCls}>Jeda minimal (detik)<input type="number" min="60" max="3600" class="{field} mt-1 tabular-nums" bind:value={form.jeda_min_detik} /></label>
+					<label class={labelCls}>Jeda maksimal (detik)<input type="number" min="60" max="3600" class="{field} mt-1 tabular-nums" bind:value={form.jeda_max_detik} /></label>
+					<label class={labelCls}>Lewati jika dikontak dalam (hari)<input type="number" min="0" max="90" class="{field} mt-1 tabular-nums" bind:value={form.lewati_hari} /></label>
+				</div>
+				<p class="text-xs text-neutral-500">Dengan {form.kuota_harian || 0} santri per hari, satu putaran {p.ringkasan.santri_aktif} santri butuh ±{form.kuota_harian ? Math.ceil(p.ringkasan.santri_aktif / Number(form.kuota_harian)) : "–"} hari. Naikkan bertahap: GOWA bukan API resmi WhatsApp, volume tinggi menaikkan risiko nomor diblokir.</p>
+				<label class={labelCls}>Nama pengirim (variabel {"{pengirim}"})<input class="{field} mt-1" bind:value={form.nama_pengirim} maxlength="60" /></label>
+				<div class="rounded-lg border border-warning/30 bg-warning/5 p-4">
+					<label class={labelCls}>Nomor uji (opsional)<input class="{field} mt-1" bind:value={form.no_uji} placeholder="mis. 0812xxxx" /></label>
+					<p class="mt-2 text-xs text-neutral-600 dark:text-neutral-400">Selama diisi, semua sapaan dikirim ke nomor ini, bukan ke santri, dan tidak dicatat sebagai kontak riayah. Kosongkan untuk mulai menyapa santri sungguhan.</p>
+				</div>
+				<div class="flex items-center justify-between gap-3">
+					<p class="text-xs text-neutral-500">Device: <span class="font-mono">{p.ringkasan.perangkat || "belum diatur"}</span> · terakhir diubah {p.pengaturan.updated_at}</p>
+					<button type="submit" class={btnPrimary} disabled={busy}>Simpan pengaturan</button>
+				</div>
+			</form>
+		{:else}
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<p class="max-w-2xl text-xs text-neutral-500">Santri di daftar ini tidak pernah masuk antrean sapaan otomatis. Tambahkan bila santri meminta tidak dihubungi.</p>
+				<button type="button" class={btnGhost} onclick={() => bukaPicker("optout")}><UserX class="h-4 w-4" />Tambah santri</button>
+			</div>
+			{#if pickerMode === "optout"}{@render picker()}{/if}
+			<section class={card}>
+				{#if (p.optout ?? []).length === 0}
+					<div class="flex flex-col items-center gap-2 px-4 py-10 text-center">
+						<HeartHandshake class="h-6 w-6 text-neutral-400" />
+						<p class="text-sm text-neutral-500">Semua santri aktif bisa disapa.</p>
+					</div>
+				{:else}
+					<ul class="divide-y divide-neutral-200/70 dark:divide-white/[0.06]">
+						{#each p.optout ?? [] as o (o.santri_id)}
+							<li class="flex items-center justify-between gap-3 px-4 py-3">
+								<div class="min-w-0">
+									<p class="truncate text-sm font-medium text-neutral-900 dark:text-white">{o.nama}</p>
+									<p class="truncate text-xs text-neutral-500">{o.alasan || "Tanpa alasan"} · {o.tanggal}{o.oleh ? ` · oleh ${o.oleh}` : ""}</p>
+								</div>
+								<button type="button" class={btnGhost} disabled={busy} onclick={() => hapusOptout(o)}>Izinkan lagi</button>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</section>
+		{/if}
+	</div>
+</AppLayout>

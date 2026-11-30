@@ -250,11 +250,11 @@ JOIN santri s ON s.id = rk.santri_id
 LEFT JOIN kelas k ON k.id = s.kelas_id
 LEFT JOIN users u ON u.id = rk.author_user_id
 WHERE s.status = 'aktif'
-  AND rk.jenis <> 'rapor'
+  AND rk.jenis NOT IN ('rapor', 'sapa_otomatis')
   AND (?1 IS NULL OR k.guru_id = ?1)
   AND rk.id = (
       SELECT r2.id FROM riayah_kontak r2
-      WHERE r2.santri_id = rk.santri_id AND r2.jenis <> 'rapor'
+      WHERE r2.santri_id = rk.santri_id AND r2.jenis NOT IN ('rapor', 'sapa_otomatis')
       ORDER BY r2.tanggal DESC, r2.id DESC
       LIMIT 1
   )
@@ -270,7 +270,8 @@ type ListKontakTindakLanjutTerakhirRow struct {
 }
 
 // Kontak non-rapor terakhir per santri (siapa pun pencatatnya), untuk menutup
-// penanda alpa berturut-turut yang ditangani Admin Kelas.
+// penanda alpa berturut-turut yang ditangani Admin Kelas. Sapaan otomatis
+// (sapa_otomatis) tidak menutupnya: belum ada manusia yang bicara dengan santri.
 func (q *Queries) ListKontakTindakLanjutTerakhir(ctx context.Context, guruID interface{}) ([]ListKontakTindakLanjutTerakhirRow, error) {
 	rows, err := q.db.QueryContext(ctx, listKontakTindakLanjutTerakhir, guruID)
 	if err != nil {
