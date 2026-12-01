@@ -124,6 +124,10 @@ type SapaService struct {
 	now     func() time.Time
 	rnd     *rand.Rand
 	log     *slog.Logger
+	drafter SapaDrafter // nil = Hermes belum dikonfigurasi
+	nomor   sapaPetaNomor
+	// webhookAktif: SAPA_GOWA_WEBHOOK_SECRET is set, so replies arrive.
+	webhookAktif bool
 }
 
 func NewSapaService(q *queries.Querier, riayah *RiayahSantriService, sender SapaSender) *SapaService {
@@ -672,10 +676,20 @@ func (s *SapaService) kirim(ctx context.Context, a queries.SapaAntrean, set quer
 		if uji != "" {
 			ujiFlag = 1
 		}
-		return q.MarkSapaTerkirim(ctx, queries.MarkSapaTerkirimParams{
+		if err := q.MarkSapaTerkirim(ctx, queries.MarkSapaTerkirimParams{
 			Pesan: a.Pesan, NoWa: tujuan, Uji: ujiFlag, WaMessageID: msgID,
 			TerkirimAt: sql.NullTime{Time: now, Valid: true}, RiayahKontakID: kontakID, UpdatedAt: now, ID: a.ID,
+		}); err != nil {
+			return err
+		}
+		if uji != "" {
+			return nil // test sends are not part of any santri's conversation
+		}
+		_, err := s.simpanPesan(ctx, q, sapaPesanBaru{
+			SantriID: a.SantriID, Phone: tujuan, Arah: SapaPesanKeluar, Sumber: SapaSumberOtomatis,
+			Isi: a.Pesan, WaID: msgID, AntreanID: a.ID, Waktu: now,
 		})
+		return err
 	})
 	if err != nil {
 		// The message is out; record what we can so it is not sent twice.
@@ -786,6 +800,17 @@ func (s *SapaService) ringkasan(ctx context.Context, set queries.SapaPengaturan,
 		return r, err
 	}
 	r.Perangkat = device
+	counts, err := s.querier.CountSapaPercakapanStatus(ctx)
+	if err != nil {
+		return r, err
+	}
+	for _, c := range counts {
+		if c.Status == SapaStatusPerlu {
+			r.PerluDibalas = c.Jumlah
+		}
+	}
+	r.KotakMasukAktif = s.webhookAktif
+	r.DrafAktif = s.drafter != nil
 	r.PerangkatSiap = s.sender != nil && device != ""
 	switch {
 	case set.Aktif != 1:

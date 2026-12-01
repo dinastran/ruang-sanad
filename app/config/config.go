@@ -43,6 +43,12 @@ type Config struct {
 	GowaURL               string
 	GowaUser              string
 	GowaPass              string
+	// Sapa Mahasantri: webhook secret of the GOWA admin_kelas device and the
+	// Hermes profile that drafts replies.
+	SapaGowaWebhookSecret string
+	SapaHermesURL         string
+	SapaHermesAPIKey      string
+	SapaHermesModel       string
 
 	// Meta Conversions API (CAPI): sends the CRM funnel to Meta. Off until
 	// the dataset (Pixel) ID and token are set. See docs/panduan/meta-ads-api.md.
@@ -111,6 +117,10 @@ func Load() *Config {
 		GowaURL:               strings.TrimRight(getEnv("GOWA_URL", ""), "/"),
 		GowaUser:              getEnv("GOWA_USER", ""),
 		GowaPass:              getEnv("GOWA_PASS", ""),
+		SapaGowaWebhookSecret: strings.TrimSpace(getEnv("SAPA_GOWA_WEBHOOK_SECRET", "")),
+		SapaHermesURL:         strings.TrimRight(getEnv("SAPA_HERMES_URL", ""), "/"),
+		SapaHermesAPIKey:      strings.TrimSpace(getEnv("SAPA_HERMES_API_KEY", "")),
+		SapaHermesModel:       strings.TrimSpace(getEnv("SAPA_HERMES_MODEL", "")),
 
 		MetaCAPIDatasetID:      strings.TrimSpace(getEnv("META_CAPI_DATASET_ID", "")),
 		MetaCAPIToken:          strings.TrimSpace(getEnv("META_CAPI_TOKEN", "")),

@@ -153,6 +153,10 @@ func main() {
 		sapaSender = g
 	}
 	sapaService := services.NewSapaService(querier, riayahSantriService, sapaSender)
+	if hermes := services.NewHermesClient(cfg.SapaHermesURL, cfg.SapaHermesAPIKey, cfg.SapaHermesModel); hermes != nil {
+		sapaService.SetDrafter(hermes)
+	}
+	sapaService.SetWebhookAktif(cfg.SapaGowaWebhookSecret != "")
 	startSapaWorker(sapaService)
 	metaCAPIService := services.NewMetaCAPIService(querier, services.MetaCAPIConfig{
 		DatasetID: cfg.MetaCAPIDatasetID, Token: cfg.MetaCAPIToken, APIVersion: cfg.MetaAPIVersion,
@@ -297,6 +301,7 @@ func main() {
 		MetaAds:                     handlers.NewMetaAdsHandler(metaAdsService, sessionStore, inertiaService),
 		LeadFollowups:               handlers.NewLeadFollowupHandler(leadService, waOutboxService, sessionStore, inertiaService),
 		Sapa:                        handlers.NewSapaHandler(sapaService, sessionStore, inertiaService),
+		SapaWebhook:                 handlers.NewSapaWebhookHandler(sapaService, cfg.SapaGowaWebhookSecret),
 		IntegrasiWhatsApp: handlers.NewIntegrasiWhatsAppHandler(services.NewCRMIntegrationService(querier, services.CRMIntegrationConfig{
 			IngestEnabled: cfg.CSBridgeIngestToken != "",
 			BridgeURL:     cfg.CSBridgeURL,
@@ -580,6 +585,22 @@ func startSapaWorker(sapa *services.SapaService) {
 			}
 			if res.Sent > 0 || res.Failed > 0 || res.Skipped > 0 || res.Disusun > 0 {
 				slog.Info("worker Sapa Mahasantri", "disusun", res.Disusun, "terkirim", res.Sent, "gagal", res.Failed, "dilewati", res.Skipped, "catatan", res.Note)
+			}
+		}
+	}()
+	// Drafts run on their own loop: one Hermes call can take minutes.
+	go func() {
+		ticker := time.NewTicker(30 * time.Second)
+		defer ticker.Stop()
+		for range ticker.C {
+			for i := 0; i < 5; i++ { // a few threads per tick when a backlog exists
+				ok, err := sapa.TickDraf(context.Background())
+				if err != nil {
+					slog.Error("draf Sapa Mahasantri gagal", "error", err)
+				}
+				if !ok {
+					break
+				}
 			}
 		}
 	}()

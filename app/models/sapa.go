@@ -65,6 +65,9 @@ type SapaRingkasan struct {
 	Catatan             string `json:"catatan"`
 	PerangkatSiap       bool   `json:"perangkat_siap"`
 	Perangkat           string `json:"perangkat"`
+	PerluDibalas        int64  `json:"perlu_dibalas"`
+	KotakMasukAktif     bool   `json:"kotak_masuk_aktif"`
+	DrafAktif           bool   `json:"draf_aktif"`
 }
 
 type SapaOptout struct {
@@ -85,4 +88,43 @@ type SapaHalaman struct {
 	Template     []SapaTemplate    `json:"template"`
 	Optout       []SapaOptout      `json:"optout"`
 	Variabel     []string          `json:"variabel"`
+}
+
+type SapaPercakapan struct {
+	SantriID        int64  `json:"santri_id"`
+	SantriNama      string `json:"santri_nama"`
+	IDMahasantri    string `json:"id_mahasantri"`
+	SantriStatus    string `json:"santri_status"`
+	NamaKelas       string `json:"nama_kelas"`
+	Status          string `json:"status"`
+	PesanTerakhir   string `json:"pesan_terakhir"`
+	PesanTerakhirAt string `json:"pesan_terakhir_at"`
+	MasukTerakhirAt string `json:"masuk_terakhir_at"`
+	BelumDibaca     int64  `json:"belum_dibaca"`
+	AdaDraf         bool   `json:"ada_draf"`
+}
+
+type SapaPesan struct {
+	ID       int64  `json:"id"`
+	Arah     string `json:"arah"`
+	Sumber   string `json:"sumber"`
+	Isi      string `json:"isi"`
+	Waktu    string `json:"waktu"`
+	Pengirim string `json:"pengirim"`
+}
+
+type SapaThread struct {
+	SantriID     int64       `json:"santri_id"`
+	SantriNama   string      `json:"santri_nama"`
+	SantriStatus string      `json:"santri_status"`
+	NamaKelas    string      `json:"nama_kelas"`
+	Guru         string      `json:"guru"`
+	Jadwal       string      `json:"jadwal"`
+	LamaBelajar  string      `json:"lama_belajar"`
+	Status       string      `json:"status"`
+	Pesan        []SapaPesan `json:"pesan"`
+	Draf         string      `json:"draf"`
+	DrafError    string      `json:"draf_error"`
+	DrafMenunggu bool        `json:"draf_menunggu"`
+	DrafAktif    bool        `json:"draf_aktif"`
 }

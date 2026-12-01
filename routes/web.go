@@ -72,6 +72,7 @@ type Handlers struct {
 	IntegrasiWhatsApp           *handlers.IntegrasiWhatsAppHandler
 	JadwalPenawaran             *handlers.JadwalPenawaranHandler
 	Sapa                        *handlers.SapaHandler
+	SapaWebhook                 *handlers.SapaWebhookHandler
 	PWA                         *handlers.PWAHandler
 }
 
@@ -88,6 +89,10 @@ func SetupRoutes(app *fiber.App, h Handlers, store *session.Store, userService *
 	setupMCPRoutes(app, h.MCP)
 	setupOAuthRoutes(app, h.OAuth, store, csrfMiddleware)
 	setupIntegrationRoutes(app, h.CsAiIngest)
+	// GOWA device admin_kelas → kotak masuk Sapa Mahasantri (HMAC-signed, no session/CSRF).
+	if h.SapaWebhook != nil {
+		app.Post("/integrations/gowa/admin-kelas", h.SapaWebhook.Receive)
+	}
 	setupProgramPublicRoutes(app, h.LeadPrograms)
 	setupRegistrationPublicRoutes(app, h.RegistrationPublic)
 	if h.AffiliatePublic != nil {
@@ -363,6 +368,11 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 		protected.Post("/sapa-mahasantri/antrean/:id/kirim-ulang", akRole, h.Sapa.KirimUlang)
 		protected.Post("/sapa-mahasantri/optout", akRole, h.Sapa.Optout)
 		protected.Delete("/sapa-mahasantri/optout/:sid", akRole, h.Sapa.HapusOptout)
+		protected.Get("/sapa-mahasantri/kotak-masuk", akRole, h.Sapa.KotakMasuk)
+		protected.Get("/sapa-mahasantri/percakapan/:sid", akRole, h.Sapa.Percakapan)
+		protected.Post("/sapa-mahasantri/percakapan/:sid/balas", akRole, h.Sapa.Balas)
+		protected.Put("/sapa-mahasantri/percakapan/:sid/status", akRole, h.Sapa.StatusPercakapan)
+		protected.Post("/sapa-mahasantri/percakapan/:sid/draf", akRole, h.Sapa.BuatUlangDraf)
 	}
 
 	// Produk, stok opname, dan CRM Mahasantri (admin_kelas + super_admin)

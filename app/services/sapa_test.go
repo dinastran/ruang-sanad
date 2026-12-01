@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"math/rand"
 	"net/http"
@@ -22,7 +23,7 @@ import (
 )
 
 type fakeSapaSender struct {
-	sent []struct{ device, phone, text string }
+	sent []struct{ device, phone, text, id string }
 	err  error
 }
 
@@ -30,8 +31,9 @@ func (f *fakeSapaSender) SendText(_ context.Context, device, phone, text string)
 	if f.err != nil {
 		return "", f.err
 	}
-	f.sent = append(f.sent, struct{ device, phone, text string }{device, phone, text})
-	return "MSG" + phone, nil
+	id := fmt.Sprintf("MSG%s-%d", phone, len(f.sent)+1)
+	f.sent = append(f.sent, struct{ device, phone, text, id string }{device, phone, text, id})
+	return id, nil
 }
 
 type sapaFixture struct {
