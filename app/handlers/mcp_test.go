@@ -35,6 +35,7 @@ func setupMCP(t *testing.T) (*fiber.App, *services.AITokenService, *sql.DB) {
 	santri := services.NewSantriService(q, services.NewKelasEngineService(q))
 	agent := services.NewAIAgentService(q, overview, finance, riayah, services.NewTSIService(q), santri, services.NewLeadService(q, santri), nil, nil)
 	agent.SetLayananOnboarding(services.NewOnboardingService(q), services.NewJadwalPenawaranService(q))
+	agent.SetLayananSapa(services.NewSapaService(q, nil, nil))
 	tokens := services.NewAITokenService(q)
 	h := NewMCPHandler(tokens, agent, "https://dashboard.example.test", []string{"http://localhost:5173"}, "test")
 	app := fiber.New()
@@ -98,7 +99,7 @@ func TestMCPEndpointProtocolAndAuth(t *testing.T) {
 
 	// tools/list is role-scoped.
 	_, out, _ = mcpPost(t, app, boss.Plaintext, `{"jsonrpc":"2.0","id":3,"method":"tools/list"}`)
-	require.Len(t, out["result"].(map[string]any)["tools"], 31)
+	require.Len(t, out["result"].(map[string]any)["tools"], 33)
 	_, out, _ = mcpPost(t, app, cs.Plaintext, `{"jsonrpc":"2.0","id":3,"method":"tools/list"}`)
 	csTools := out["result"].(map[string]any)["tools"].([]any)
 	require.Len(t, csTools, 16)
@@ -121,7 +122,7 @@ func TestMCPEndpointProtocolAndAuth(t *testing.T) {
 	require.True(t, destructive["ubah_sumber_lead"])
 	require.False(t, destructive["buat_sumber_lead"])
 	require.False(t, destructive["daftar_lead"])
-	require.Len(t, writeTools, 44)
+	require.Len(t, writeTools, 46)
 	require.True(t, writeTools["simpan_analisis_lead"])
 	require.True(t, writeTools["buat_sumber_lead"])
 	require.True(t, writeTools["cocokkan_ulang_sumber_lead"])

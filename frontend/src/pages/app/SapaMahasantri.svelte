@@ -3,9 +3,10 @@
 	import type { RequestPayload } from "@inertiajs/core";
 	import AppLayout from "@layouts/AppLayout.svelte";
 	import type { Flash, User } from "@lib/types";
-	import { ArrowLeft, Brain, CalendarClock, Lightbulb, TriangleAlert, CheckCheck, HeartHandshake, Inbox, MessageCircleHeart, Plus, RefreshCw, Search, Send, Settings2, Sparkles, UserX } from "lucide-svelte";
+	import { ArrowLeft, Brain, CalendarClock, ChartColumn, Lightbulb, TriangleAlert, CheckCheck, HeartHandshake, Inbox, MessageCircleHeart, Plus, RefreshCw, Search, Send, Settings2, Sparkles, UserX } from "lucide-svelte";
 	import { getCSRFToken } from "@lib/utils/csrf";
 	import { untrack } from "svelte";
+	import SapaDashboard from "@components/sapa/SapaDashboard.svelte";
 
 	interface Pengaturan {
 		aktif: boolean;
@@ -98,6 +99,7 @@
 	let p = $derived(props.page);
 
 	const TABS = [
+		{ id: "dashboard", label: "Dashboard", icon: ChartColumn },
 		{ id: "kotak-masuk", label: "Kotak masuk", icon: Inbox },
 		{ id: "temuan", label: "Temuan", icon: Lightbulb },
 		{ id: "antrean", label: "Antrean", icon: CalendarClock },
@@ -829,7 +831,9 @@
 			{/each}
 		</div>
 
-		{#if tab === "kotak-masuk"}
+		{#if tab === "dashboard"}
+			<SapaDashboard onBukaChat={bukaDiKotakMasuk} onBukaTab={pilihTab} />
+		{:else if tab === "kotak-masuk"}
 			{#if !p.ringkasan.kotak_masuk_aktif}
 				<div class="rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-neutral-700 dark:text-neutral-300">
 					Balasan santri belum bisa masuk ke sini: <span class="font-mono text-xs">SAPA_GOWA_WEBHOOK_SECRET</span> belum diisi dan webhook GOWA device <span class="font-mono text-xs">{p.ringkasan.perangkat || "admin-kelas"}</span> belum diarahkan ke <span class="font-mono text-xs">/integrations/gowa/admin-kelas</span>.
