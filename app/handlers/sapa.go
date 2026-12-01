@@ -30,7 +30,7 @@ func (h *SapaHandler) Index(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return h.inertiaService.Render(c, "app/SapaMahasantri", fiber.Map{"user": sessionUser(sess), "page": page, "tab": c.Query("tab", "antrean")})
+	return h.inertiaService.Render(c, "app/SapaMahasantri", fiber.Map{"user": sessionUser(sess), "page": page, "tab": c.Query("tab", "")})
 }
 
 // done flashes the result and redirects back. Only input errors are shown
@@ -165,4 +165,109 @@ func (h *SapaHandler) CariSantri(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Gagal mencari santri"})
 	}
 	return c.JSON(fiber.Map{"items": rows})
+}
+
+// --- Kotak masuk (JSON for the inbox tab; fetch() carries X-XSRF-TOKEN) ---------
+
+func (h *SapaHandler) jsonErr(c *fiber.Ctx, err error) error {
+	switch {
+	case errors.Is(err, services.ErrSapaTidakAda):
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": err.Error()})
+	case errors.Is(err, services.ErrSapaInput):
+		return c.Status(fiber.StatusUnprocessableEntity).JSON(fiber.Map{"error": err.Error()})
+	default:
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Terjadi kesalahan; coba lagi"})
+	}
+}
+
+func (h *SapaHandler) KotakMasuk(c *fiber.Ctx) error {
+	list, counts, err := h.sapa.KotakMasuk(c.UserContext(), c.Query("status"))
+	if err != nil {
+		return h.jsonErr(c, err)
+	}
+	return c.JSON(fiber.Map{"items": list, "jumlah": counts})
+}
+
+func (h *SapaHandler) Percakapan(c *fiber.Ctx) error {
+	id, err := sapaID(c, "sid")
+	if err != nil {
+		return h.jsonErr(c, err)
+	}
+	t, err := h.sapa.Percakapan(c.UserContext(), id)
+	if err != nil {
+		return h.jsonErr(c, err)
+	}
+	return c.JSON(t)
+}
+
+func (h *SapaHandler) Balas(c *fiber.Ctx) error {
+	id, err := sapaID(c, "sid")
+	if err != nil {
+		return h.jsonErr(c, err)
+	}
+	var in struct {
+		Pesan string `json:"pesan"`
+	}
+	if err := c.BodyParser(&in); err != nil {
+		return h.jsonErr(c, errors.Join(services.ErrSapaInput, errors.New("balasan tidak valid")))
+	}
+	if err := h.sapa.Balas(c.UserContext(), userID(c), id, in.Pesan); err != nil {
+		return h.jsonErr(c, err)
+	}
+	return c.JSON(fiber.Map{"ok": true})
+}
+
+func (h *SapaHandler) StatusPercakapan(c *fiber.Ctx) error {
+	id, err := sapaID(c, "sid")
+	if err != nil {
+		return h.jsonErr(c, err)
+	}
+	var in struct {
+		Status string `json:"status"`
+	}
+	_ = c.BodyParser(&in)
+	if err := h.sapa.UbahStatusPercakapan(c.UserContext(), id, in.Status); err != nil {
+		return h.jsonErr(c, err)
+	}
+	return c.JSON(fiber.Map{"ok": true})
+}
+
+func (h *SapaHandler) BuatUlangDraf(c *fiber.Ctx) error {
+	id, err := sapaID(c, "sid")
+	if err != nil {
+		return h.jsonErr(c, err)
+	}
+	if err := h.sapa.BuatUlangDraf(c.UserContext(), id); err != nil {
+		return h.jsonErr(c, err)
+	}
+	return c.JSON(fiber.Map{"ok": true})
+}
+
+// --- GOWA webhook (machine endpoint, outside /app) --------------------------------
+
+// SapaWebhookHandler receives GOWA events of the admin_kelas device, signed
+// with the device webhook secret (X-Hub-Signature-256).
+type SapaWebhookHandler struct {
+	sapa   *services.SapaService
+	secret string
+}
+
+func NewSapaWebhookHandler(sapa *services.SapaService, secret string) *SapaWebhookHandler {
+	if secret == "" {
+		return nil
+	}
+	return &SapaWebhookHandler{sapa: sapa, secret: secret}
+}
+
+func (h *SapaWebhookHandler) Receive(c *fiber.Ctx) error {
+	body := c.Body()
+	if !services.VerifyGowaSignature(body, c.Get("X-Hub-Signature-256"), h.secret) {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": services.ErrSapaWebhookSignature.Error()})
+	}
+	res, err := h.sapa.TerimaWebhook(c.UserContext(), body)
+	if err != nil {
+		// 5xx makes GOWA retry the delivery.
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "gagal menyimpan pesan"})
+	}
+	return c.JSON(fiber.Map{"ok": true, "disimpan": res.Disimpan, "alasan": res.Alasan})
 }

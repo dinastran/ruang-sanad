@@ -3,7 +3,8 @@
 	import type { RequestPayload } from "@inertiajs/core";
 	import AppLayout from "@layouts/AppLayout.svelte";
 	import type { Flash, User } from "@lib/types";
-	import { CalendarClock, HeartHandshake, MessageCircleHeart, Plus, Search, Send, Settings2, UserX } from "lucide-svelte";
+	import { ArrowLeft, CalendarClock, CheckCheck, HeartHandshake, Inbox, MessageCircleHeart, Plus, RefreshCw, Search, Send, Settings2, Sparkles, UserX } from "lucide-svelte";
+	import { getCSRFToken } from "@lib/utils/csrf";
 
 	interface Pengaturan {
 		aktif: boolean;
@@ -30,6 +31,9 @@
 		catatan: string;
 		perangkat_siap: boolean;
 		perangkat: string;
+		perlu_dibalas: number;
+		kotak_masuk_aktif: boolean;
+		draf_aktif: boolean;
 	}
 	interface Antrean {
 		id: number;
@@ -92,12 +96,14 @@
 	let p = $derived(props.page);
 
 	const TABS = [
+		{ id: "kotak-masuk", label: "Kotak masuk", icon: Inbox },
 		{ id: "antrean", label: "Antrean", icon: CalendarClock },
 		{ id: "template", label: "Template pesan", icon: MessageCircleHeart },
 		{ id: "pengaturan", label: "Pengaturan", icon: Settings2 },
 		{ id: "optout", label: "Tidak disapa", icon: UserX },
 	] as const;
-	let tab = $state(props.tab && TABS.some((t) => t.id === props.tab) ? props.tab : "antrean");
+	// No tab in the URL: open the inbox when replies are waiting, else the queue.
+	let tab = $state(props.tab && TABS.some((t) => t.id === props.tab) ? props.tab : props.page.ringkasan.perlu_dibalas > 0 ? "kotak-masuk" : "antrean");
 	function pilihTab(id: string) {
 		tab = id;
 		const u = new URL(window.location.href);
@@ -294,6 +300,162 @@
 	const btnGhost = "inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 active:scale-[0.97] disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800";
 	const btnPrimary = "inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-700 active:scale-[0.97] disabled:opacity-50 dark:bg-brand-500";
 	const meta = "text-[11px] font-medium uppercase tracking-wider text-neutral-500";
+	// --- Kotak masuk ---------------------------------------------------------------
+	interface Percakapan {
+		santri_id: number;
+		santri_nama: string;
+		id_mahasantri: string;
+		santri_status: string;
+		nama_kelas: string;
+		status: "perlu_dibalas" | "menunggu_santri" | "selesai";
+		pesan_terakhir: string;
+		pesan_terakhir_at: string;
+		masuk_terakhir_at: string;
+		belum_dibaca: number;
+		ada_draf: boolean;
+	}
+	interface Pesan {
+		id: number;
+		arah: "masuk" | "keluar";
+		sumber: "santri" | "sapa_otomatis" | "admin_dashboard" | "admin_wa";
+		isi: string;
+		waktu: string;
+		pengirim: string;
+	}
+	interface Thread {
+		santri_id: number;
+		santri_nama: string;
+		santri_status: string;
+		nama_kelas: string;
+		guru: string;
+		jadwal: string;
+		lama_belajar: string;
+		status: Percakapan["status"];
+		pesan: Pesan[] | null;
+		draf: string;
+		draf_error: string;
+		draf_menunggu: boolean;
+		draf_aktif: boolean;
+	}
+	const FILTER = [
+		{ id: "perlu_dibalas", label: "Perlu dibalas" },
+		{ id: "menunggu_santri", label: "Menunggu santri" },
+		{ id: "selesai", label: "Selesai" },
+		{ id: "", label: "Semua" },
+	] as const;
+	const SUMBER: Record<Pesan["sumber"], string> = {
+		santri: "",
+		sapa_otomatis: "Sapaan otomatis",
+		admin_dashboard: "Dari dashboard",
+		admin_wa: "Dari HP Admin",
+	};
+	let filter = $state<string>("perlu_dibalas");
+	let daftarPercakapan = $state<Percakapan[]>([]);
+	let jumlahStatus = $state<Record<string, number>>({});
+	let memuatDaftar = $state(false);
+	let gagalDaftar = $state("");
+	let aktifSid = $state<number | null>(null);
+	let thread = $state<Thread | null>(null);
+	let memuatThread = $state(false);
+	let balasan = $state("");
+	let balasanDariDraf = $state(false);
+	let mengirim = $state(false);
+	let pesanError = $state("");
+	let scroller = $state<HTMLDivElement | null>(null);
+
+	async function api<T>(url: string, init: RequestInit = {}): Promise<T> {
+		const r = await fetch(url, {
+			...init,
+			headers: { Accept: "application/json", "Content-Type": "application/json", "X-XSRF-TOKEN": getCSRFToken(), ...(init.headers ?? {}) },
+		});
+		const data = await r.json().catch(() => ({}));
+		if (!r.ok) throw new Error(data.error ?? `HTTP ${r.status}`);
+		return data as T;
+	}
+	async function muatDaftar() {
+		memuatDaftar = true;
+		gagalDaftar = "";
+		try {
+			const d = await api<{ items: Percakapan[] | null; jumlah: Record<string, number> }>(`/app/sapa-mahasantri/kotak-masuk?status=${filter}`);
+			daftarPercakapan = d.items ?? [];
+			jumlahStatus = d.jumlah ?? {};
+		} catch (e) {
+			gagalDaftar = (e as Error).message;
+		} finally {
+			memuatDaftar = false;
+		}
+	}
+	async function bukaThread(sid: number, keepDraft = false) {
+		aktifSid = sid;
+		memuatThread = true;
+		pesanError = "";
+		try {
+			const t = await api<Thread>(`/app/sapa-mahasantri/percakapan/${sid}`);
+			thread = t;
+			if (!keepDraft) {
+				balasan = t.draf;
+				balasanDariDraf = !!t.draf;
+			}
+			const row = daftarPercakapan.find((x) => x.santri_id === sid);
+			if (row) row.belum_dibaca = 0;
+			queueMicrotask(() => scroller?.scrollTo({ top: scroller.scrollHeight }));
+		} catch (e) {
+			pesanError = (e as Error).message;
+		} finally {
+			memuatThread = false;
+		}
+	}
+	async function kirimBalasan() {
+		if (!thread || !balasan.trim()) return;
+		mengirim = true;
+		pesanError = "";
+		try {
+			await api(`/app/sapa-mahasantri/percakapan/${thread.santri_id}/balas`, { method: "POST", body: JSON.stringify({ pesan: balasan }) });
+			balasan = "";
+			balasanDariDraf = false;
+			await Promise.all([bukaThread(thread.santri_id, true), muatDaftar()]);
+		} catch (e) {
+			pesanError = (e as Error).message;
+		} finally {
+			mengirim = false;
+		}
+	}
+	async function ubahStatus(status: "selesai" | "perlu_dibalas") {
+		if (!thread) return;
+		try {
+			await api(`/app/sapa-mahasantri/percakapan/${thread.santri_id}/status`, { method: "PUT", body: JSON.stringify({ status }) });
+			thread.status = status;
+			await muatDaftar();
+		} catch (e) {
+			pesanError = (e as Error).message;
+		}
+	}
+	async function drafUlang() {
+		if (!thread) return;
+		try {
+			await api(`/app/sapa-mahasantri/percakapan/${thread.santri_id}/draf`, { method: "POST" });
+			thread.draf = "";
+			thread.draf_error = "";
+			thread.draf_menunggu = true;
+		} catch (e) {
+			pesanError = (e as Error).message;
+		}
+	}
+	function pilihFilter(id: string) {
+		filter = id;
+		muatDaftar();
+	}
+	// Load and poll only while the inbox tab is open.
+	$effect(() => {
+		if (tab !== "kotak-masuk") return;
+		muatDaftar();
+		const iv = setInterval(() => {
+			muatDaftar();
+			// Pick up a draft that Hermes finished in the meantime.
+			if (thread && thread.draf_menunggu && !balasan.trim()) bukaThread(thread.santri_id);
+		}, 30000);
+		return () => clearInterval(iv);
+	});
 </script>
 
 {#snippet baris(a: Antrean, editable: boolean)}
@@ -460,12 +622,113 @@
 			{#each TABS as t (t.id)}
 				{@const Icon = t.icon}
 				<button type="button" role="tab" aria-selected={tab === t.id} class="-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors {tab === t.id ? 'border-brand-500 text-neutral-900 dark:text-white' : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}" onclick={() => pilihTab(t.id)}>
-					<Icon class="h-4 w-4" />{t.label}
+					<Icon class="h-4 w-4" />{t.label}{#if t.id === "kotak-masuk" && p.ringkasan.perlu_dibalas > 0}<span class="rounded-full bg-warning/15 px-1.5 text-[11px] font-semibold tabular-nums text-warning">{p.ringkasan.perlu_dibalas}</span>{/if}
 				</button>
 			{/each}
 		</div>
 
-		{#if tab === "antrean"}
+		{#if tab === "kotak-masuk"}
+			{#if !p.ringkasan.kotak_masuk_aktif}
+				<div class="rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-neutral-700 dark:text-neutral-300">
+					Balasan santri belum bisa masuk ke sini: <span class="font-mono text-xs">SAPA_GOWA_WEBHOOK_SECRET</span> belum diisi dan webhook GOWA device <span class="font-mono text-xs">{p.ringkasan.perangkat || "admin-kelas"}</span> belum diarahkan ke <span class="font-mono text-xs">/integrations/gowa/admin-kelas</span>.
+				</div>
+			{/if}
+			<div class="grid min-h-[32rem] gap-4 lg:grid-cols-[22rem_1fr]">
+				<!-- Thread list -->
+				<section class="{card} flex min-h-0 flex-col {aktifSid !== null ? 'hidden lg:flex' : ''}">
+					<div class="flex gap-1 overflow-x-auto border-b border-neutral-200/70 p-2 dark:border-white/[0.06]">
+						{#each FILTER as f (f.id)}
+							<button type="button" class="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium {filter === f.id ? 'bg-brand-400/15 text-brand-800 dark:text-brand-200' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'}" onclick={() => pilihFilter(f.id)}>
+								{f.label}{#if f.id && jumlahStatus[f.id]}&nbsp;<span class="tabular-nums">{jumlahStatus[f.id]}</span>{/if}
+							</button>
+						{/each}
+					</div>
+					{#if gagalDaftar}
+						<p class="px-4 py-6 text-center text-sm text-error">{gagalDaftar}</p>
+					{:else if memuatDaftar && daftarPercakapan.length === 0}
+						<p class="px-4 py-6 text-center text-sm text-neutral-500">Memuat…</p>
+					{:else if daftarPercakapan.length === 0}
+						<div class="flex flex-col items-center gap-2 px-4 py-12 text-center">
+							<CheckCheck class="h-6 w-6 text-neutral-400" />
+							<p class="text-sm text-neutral-500">{filter === "perlu_dibalas" ? "Semua balasan santri sudah dijawab." : "Belum ada percakapan."}</p>
+						</div>
+					{:else}
+						<ul class="min-h-0 flex-1 divide-y divide-neutral-200/70 overflow-y-auto dark:divide-white/[0.06]">
+							{#each daftarPercakapan as c (c.santri_id)}
+								<li>
+									<button type="button" class="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-neutral-50 dark:hover:bg-white/[0.03] {aktifSid === c.santri_id ? 'bg-brand-400/[0.08]' : ''}" onclick={() => bukaThread(c.santri_id)}>
+										<span class="mt-1.5 h-2 w-2 shrink-0 rounded-full {c.status === 'perlu_dibalas' ? 'bg-warning' : c.status === 'selesai' ? 'bg-neutral-300 dark:bg-neutral-700' : 'bg-brand-400'}"></span>
+										<span class="min-w-0 flex-1">
+											<span class="flex items-baseline justify-between gap-2">
+												<span class="truncate text-sm {c.belum_dibaca ? 'font-semibold text-neutral-900 dark:text-white' : 'font-medium text-neutral-800 dark:text-neutral-200'}">{c.santri_nama}</span>
+												<span class="shrink-0 text-[11px] tabular-nums text-neutral-500">{c.pesan_terakhir_at.slice(5)}</span>
+											</span>
+											<span class="mt-0.5 block truncate text-xs text-neutral-500">{c.pesan_terakhir}</span>
+											{#if c.ada_draf && c.status === "perlu_dibalas"}<span class="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-secondary-700 dark:text-secondary-300"><Sparkles class="h-3 w-3" />draf siap</span>{/if}
+										</span>
+										{#if c.belum_dibaca}<span class="shrink-0 rounded-full bg-brand-500 px-1.5 text-[11px] font-semibold tabular-nums text-white">{c.belum_dibaca}</span>{/if}
+									</button>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+				</section>
+
+				<!-- Thread -->
+				<section class="{card} flex min-h-[32rem] flex-col {aktifSid === null ? 'hidden lg:flex' : ''}">
+					{#if !thread}
+						<div class="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
+							<Inbox class="h-7 w-7 text-neutral-300 dark:text-neutral-700" />
+							<p class="max-w-xs text-sm text-neutral-500">{memuatThread ? "Memuat percakapan…" : "Pilih percakapan untuk membaca dan membalas."}</p>
+						</div>
+					{:else}
+						<header class="flex items-start gap-3 border-b border-neutral-200/70 px-4 py-3 dark:border-white/[0.06]">
+							<button type="button" class="{btnGhost} lg:hidden" onclick={() => { aktifSid = null; thread = null; }} aria-label="Kembali ke daftar"><ArrowLeft class="h-4 w-4" /></button>
+							<div class="min-w-0 flex-1">
+								<a href="/app/guru/santri/{thread.santri_id}" class="font-semibold text-neutral-900 hover:text-brand-700 dark:text-white dark:hover:text-brand-300">{thread.santri_nama}</a>
+								<p class="truncate text-xs text-neutral-500">{[thread.nama_kelas, thread.guru, thread.lama_belajar && `${thread.lama_belajar} belajar`, thread.santri_status !== "aktif" && thread.santri_status].filter(Boolean).join(" · ")}</p>
+							</div>
+							{#if thread.status === "selesai"}
+								<button type="button" class={btnGhost} onclick={() => ubahStatus("perlu_dibalas")}>Buka lagi</button>
+							{:else}
+								<button type="button" class={btnGhost} onclick={() => ubahStatus("selesai")}><CheckCheck class="h-4 w-4" />Tandai selesai</button>
+							{/if}
+						</header>
+						<div bind:this={scroller} class="min-h-0 flex-1 space-y-3 overflow-y-auto bg-neutral-50/60 px-4 py-4 dark:bg-neutral-950/30" style="max-height: 28rem">
+							{#each thread.pesan ?? [] as m (m.id)}
+								<div class="flex {m.arah === 'keluar' ? 'justify-end' : 'justify-start'}">
+									<div class="max-w-[80%]">
+										<div class="whitespace-pre-line rounded-2xl px-3.5 py-2 text-sm leading-relaxed {m.arah === 'keluar' ? 'rounded-br-sm bg-brand-500/12 text-neutral-900 dark:bg-brand-400/15 dark:text-neutral-100' : 'rounded-bl-sm bg-white text-neutral-900 shadow-[0_0_0_1px_rgba(0,0,0,.05),0_1px_2px_rgba(0,0,0,.05)] dark:bg-neutral-800 dark:text-neutral-100'}" style="text-wrap: pretty">{m.isi}</div>
+										<p class="mt-1 px-1 text-[11px] text-neutral-500 {m.arah === 'keluar' ? 'text-right' : ''}">{m.waktu.slice(5)}{#if SUMBER[m.sumber]} · {SUMBER[m.sumber]}{/if}{#if m.pengirim} · {m.pengirim}{/if}</p>
+									</div>
+								</div>
+							{:else}
+								<p class="py-8 text-center text-sm text-neutral-500">Belum ada pesan.</p>
+							{/each}
+						</div>
+						<footer class="space-y-2 border-t border-neutral-200/70 p-3 dark:border-white/[0.06]">
+							{#if balasanDariDraf}
+								<p class="flex items-center gap-1.5 text-xs font-medium text-secondary-700 dark:text-secondary-300"><Sparkles class="h-3.5 w-3.5" />Draf dari AI. Baca dan sesuaikan sebelum dikirim.</p>
+							{:else if thread.draf_menunggu}
+								<p class="text-xs text-neutral-500">AI sedang menyiapkan draf balasan…</p>
+							{:else if thread.draf_error && thread.status === "perlu_dibalas"}
+								<p class="text-xs text-error">Draf AI gagal: {thread.draf_error}</p>
+							{/if}
+							<textarea class="{field} min-h-24 resize-y" bind:value={balasan} oninput={() => (balasanDariDraf = false)} maxlength="4000" placeholder="Tulis balasan untuk {thread.santri_nama}…"></textarea>
+							{#if pesanError}<p class="text-xs text-error">{pesanError}</p>{/if}
+							<div class="flex flex-wrap items-center justify-between gap-2">
+								{#if thread.draf_aktif}
+									<button type="button" class={btnGhost} onclick={drafUlang}><RefreshCw class="h-3.5 w-3.5" />Buat draf baru</button>
+								{:else}
+									<span class="text-[11px] text-neutral-500">Draf AI belum aktif (SAPA_HERMES_URL).</span>
+								{/if}
+								<button type="button" class={btnPrimary} disabled={mengirim || !balasan.trim()} onclick={kirimBalasan}><Send class="h-4 w-4" />{mengirim ? "Mengirim…" : "Kirim lewat WhatsApp"}</button>
+							</div>
+						</footer>
+					{/if}
+				</section>
+			</div>
+		{:else if tab === "antrean"}
 			<div class="flex flex-wrap items-center justify-between gap-3">
 				<p class="text-xs text-neutral-500">Urutan: santri baru → penanda riayah → momen belajar → paling lama tidak dikontak. Santri yang dikontak dalam {p.pengaturan.lewati_hari} hari terakhir dilewati.</p>
 				<button type="button" class={btnGhost} onclick={() => bukaPicker("antrean")}><Plus class="h-4 w-4" />Tambah santri</button>

@@ -1249,6 +1249,37 @@ type SapaPengaturan struct {
 	UpdatedAt    time.Time
 }
 
+type SapaPercakapan struct {
+	SantriID         int64
+	Status           string
+	NoWa             string
+	PesanTerakhir    string
+	PesanTerakhirAt  sql.NullTime
+	MasukTerakhirID  sql.NullInt64
+	MasukTerakhirAt  sql.NullTime
+	KeluarTerakhirAt sql.NullTime
+	BelumDibaca      int64
+	Draf             string
+	DrafUntukPesanID sql.NullInt64
+	DrafAt           sql.NullTime
+	DrafError        string
+	UpdatedAt        time.Time
+}
+
+type SapaPesan struct {
+	ID          int64
+	SantriID    int64
+	NoWa        string
+	Arah        string
+	Sumber      string
+	Isi         string
+	WaMessageID string
+	AntreanID   sql.NullInt64
+	DikirimOleh sql.NullInt64
+	Waktu       time.Time
+	CreatedAt   time.Time
+}
+
 type SapaTemplate struct {
 	ID        int64
 	Tema      string
