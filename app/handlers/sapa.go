@@ -309,3 +309,16 @@ func (h *SapaHandler) Temuan(c *fiber.Ctx) error {
 	}
 	return c.JSON(res)
 }
+
+// Dashboard returns the Sapa Mahasantri dashboard for a period (JSON).
+func (h *SapaHandler) Dashboard(c *fiber.Ctx) error {
+	p, err := services.ParseSapaPeriode(c.Query("preset"), c.Query("bulan"), c.Query("tanggal"), c.Query("dari"), c.Query("sampai"), services.HariIniRiayah())
+	if err != nil {
+		return h.jsonErr(c, err)
+	}
+	d, err := h.sapa.Dashboard(c.UserContext(), p)
+	if err != nil {
+		return h.jsonErr(c, err)
+	}
+	return c.JSON(d)
+}

@@ -183,3 +183,92 @@ type SapaTemuanHalaman struct {
 	AdaBerikut          bool         `json:"ada_berikut"`
 	TindakLanjutTerbuka int64        `json:"tindak_lanjut_terbuka"`
 }
+
+// Dashboard (PR 4).
+
+type SapaPeriodeInfo struct {
+	Preset           string `json:"preset"`
+	Label            string `json:"label"`
+	Dari             string `json:"dari"`
+	Sampai           string `json:"sampai"`
+	Hari             int    `json:"hari"`
+	SebelumnyaDari   string `json:"sebelumnya_dari"`
+	SebelumnyaSampai string `json:"sebelumnya_sampai"`
+}
+
+// SapaKPI compares a value with the previous period. Nil = no denominator.
+type SapaKPI struct {
+	Kode       string   `json:"kode"`
+	Label      string   `json:"label"`
+	Nilai      *float64 `json:"nilai"`
+	Sebelumnya *float64 `json:"sebelumnya"`
+	Satuan     string   `json:"satuan"`
+	NaikBaik   bool     `json:"naik_baik"`
+}
+
+type SapaRincian struct {
+	Target         int64 `json:"target"`
+	SantriTersapa  int64 `json:"santri_tersapa"`
+	SantriMembalas int64 `json:"santri_membalas"`
+	Gagal          int64 `json:"gagal"`
+}
+
+type SapaHarian struct {
+	Tanggal      string `json:"tanggal"`
+	Terkirim     int64  `json:"terkirim"`
+	PesanMasuk   int64  `json:"pesan_masuk"`
+	BalasanAdmin int64  `json:"balasan_admin"`
+}
+
+type SapaKategoriJumlah struct {
+	Kategori string `json:"kategori"`
+	Jumlah   int64  `json:"jumlah"`
+	Tinggi   int64  `json:"tinggi"`
+}
+
+type SapaUsulanItem struct {
+	Teks       string `json:"teks"`
+	SantriID   int64  `json:"santri_id"`
+	SantriNama string `json:"santri_nama"`
+	Tanggal    string `json:"tanggal"`
+}
+
+type SapaKehadiran struct {
+	Disapa       *float64 `json:"disapa"`
+	BelumDisapa  *float64 `json:"belum_disapa"`
+	SantriDisapa int64    `json:"santri_disapa"`
+	SantriBelum  int64    `json:"santri_belum"`
+}
+
+type SapaAdminJumlah struct {
+	Nama         string `json:"nama"`
+	Balasan      int64  `json:"balasan"`
+	TindakLanjut int64  `json:"tindak_lanjut"`
+}
+
+type SapaSekarang struct {
+	PerluDibalas        int64 `json:"perlu_dibalas"`
+	TindakLanjutTerbuka int64 `json:"tindak_lanjut_terbuka"`
+	SantriAktif         int64 `json:"santri_aktif"`
+	TersapaSiklus       int64 `json:"tersapa_siklus"`
+	PerkiraanSiklusHari int64 `json:"perkiraan_siklus_hari"`
+}
+
+type SapaDashboard struct {
+	Periode            SapaPeriodeInfo      `json:"periode"`
+	DataPer            string               `json:"data_per"`
+	KPI                []SapaKPI            `json:"kpi"`
+	Rincian            SapaRincian          `json:"rincian"`
+	Harian             []SapaHarian         `json:"harian"`
+	Prioritas          map[string]int64     `json:"prioritas"`
+	Analisis           int64                `json:"analisis"`
+	Sentimen           map[string]int64     `json:"sentimen"`
+	Masalah            []SapaKategoriJumlah `json:"masalah"`
+	Usulan             []SapaUsulanItem     `json:"usulan"`
+	JumlahUsulan       int64                `json:"jumlah_usulan"`
+	TindakLanjutDibuka int64                `json:"tindak_lanjut_dibuka"`
+	Kehadiran          SapaKehadiran        `json:"kehadiran"`
+	Admin              []SapaAdminJumlah    `json:"admin"`
+	Risiko             map[string]int64     `json:"risiko"`
+	Sekarang           SapaSekarang         `json:"sekarang"`
+}
