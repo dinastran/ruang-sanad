@@ -811,6 +811,9 @@ func (s *SapaService) ringkasan(ctx context.Context, set queries.SapaPengaturan,
 	}
 	r.KotakMasukAktif = s.webhookAktif
 	r.DrafAktif = s.drafter != nil
+	if r.TindakLanjutTerbuka, err = s.querier.CountSapaTindakLanjutPerlu(ctx); err != nil {
+		return r, err
+	}
 	r.PerangkatSiap = s.sender != nil && device != ""
 	switch {
 	case set.Aktif != 1:

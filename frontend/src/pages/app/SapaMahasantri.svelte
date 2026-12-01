@@ -3,8 +3,9 @@
 	import type { RequestPayload } from "@inertiajs/core";
 	import AppLayout from "@layouts/AppLayout.svelte";
 	import type { Flash, User } from "@lib/types";
-	import { ArrowLeft, CalendarClock, CheckCheck, HeartHandshake, Inbox, MessageCircleHeart, Plus, RefreshCw, Search, Send, Settings2, Sparkles, UserX } from "lucide-svelte";
+	import { ArrowLeft, Brain, CalendarClock, Lightbulb, TriangleAlert, CheckCheck, HeartHandshake, Inbox, MessageCircleHeart, Plus, RefreshCw, Search, Send, Settings2, Sparkles, UserX } from "lucide-svelte";
 	import { getCSRFToken } from "@lib/utils/csrf";
+	import { untrack } from "svelte";
 
 	interface Pengaturan {
 		aktif: boolean;
@@ -34,6 +35,7 @@
 		perlu_dibalas: number;
 		kotak_masuk_aktif: boolean;
 		draf_aktif: boolean;
+		tindak_lanjut_terbuka: number;
 	}
 	interface Antrean {
 		id: number;
@@ -97,6 +99,7 @@
 
 	const TABS = [
 		{ id: "kotak-masuk", label: "Kotak masuk", icon: Inbox },
+		{ id: "temuan", label: "Temuan", icon: Lightbulb },
 		{ id: "antrean", label: "Antrean", icon: CalendarClock },
 		{ id: "template", label: "Template pesan", icon: MessageCircleHeart },
 		{ id: "pengaturan", label: "Pengaturan", icon: Settings2 },
@@ -336,6 +339,45 @@
 		draf_error: string;
 		draf_menunggu: boolean;
 		draf_aktif: boolean;
+		analisis: Analisis[] | null;
+		profil: Profil | null;
+		analisis_diminta: boolean;
+		analisis_error: string;
+	}
+	interface Masalah {
+		kategori: string;
+		deskripsi: string;
+		urgensi: "rendah" | "sedang" | "tinggi";
+	}
+	interface Analisis {
+		id: number;
+		santri_id: number;
+		ringkasan: string;
+		sentimen: "positif" | "netral" | "perlu_perhatian";
+		masalah: Masalah[] | null;
+		usulan: string[] | null;
+		saran_tindak_lanjut: string;
+		tindak_lanjut_status: "" | "perlu" | "selesai";
+		tindak_lanjut_catatan: string;
+		tindak_lanjut_oleh: string;
+		tindak_lanjut_at: string;
+		waktu: string;
+	}
+	interface Temuan extends Analisis {
+		santri_nama: string;
+		id_mahasantri: string;
+		nama_kelas: string;
+	}
+	interface Profil {
+		motivasi: string;
+		waktu_nyaman: string;
+		gaya_komunikasi: string;
+		kepuasan: string;
+		minat_lanjutan: string;
+		risiko_berhenti: string;
+		sinyal_risiko: string;
+		catatan: string;
+		updated_at?: string;
 	}
 	const FILTER = [
 		{ id: "perlu_dibalas", label: "Perlu dibalas" },
@@ -448,7 +490,7 @@
 	// Load and poll only while the inbox tab is open.
 	$effect(() => {
 		if (tab !== "kotak-masuk") return;
-		muatDaftar();
+		untrack(muatDaftar); // only the tab drives this effect, not the filter
 		const iv = setInterval(() => {
 			muatDaftar();
 			// Pick up a draft that Hermes finished in the meantime.
@@ -456,6 +498,88 @@
 		}, 30000);
 		return () => clearInterval(iv);
 	});
+	// --- Analisis & Temuan (PR 3) ------------------------------------------------------
+	const SENTIMEN: Record<Analisis["sentimen"], { label: string; cls: string }> = {
+		positif: { label: "Positif", cls: "bg-success/10 text-success" },
+		netral: { label: "Netral", cls: "bg-neutral-200/70 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300" },
+		perlu_perhatian: { label: "Perlu perhatian", cls: "bg-warning/10 text-warning" },
+	};
+	const KATEGORI: Record<string, string> = {
+		jadwal: "Jadwal", guru: "Guru", materi: "Materi", teknis_zoom: "Teknis/Zoom", pembayaran: "Pembayaran", kesibukan: "Kesibukan", lainnya: "Lainnya",
+	};
+	const URGENSI_CLS: Record<string, string> = { tinggi: "text-error", sedang: "text-warning", rendah: "text-neutral-500" };
+	const RISIKO: Record<string, { label: string; cls: string }> = {
+		tinggi: { label: "Risiko berhenti tinggi", cls: "bg-error/10 text-error" },
+		sedang: { label: "Risiko berhenti sedang", cls: "bg-warning/10 text-warning" },
+		rendah: { label: "Risiko berhenti rendah", cls: "bg-success/10 text-success" },
+		tidak_diketahui: { label: "Risiko belum terbaca", cls: "bg-neutral-200/70 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400" },
+	};
+	const KEPUASAN: Record<string, string> = { puas: "Puas", cukup: "Cukup", kurang: "Kurang", tidak_diketahui: "Belum terbaca" };
+
+	let tlAktif = $state<number | null>(null);
+	let tlCatatan = $state("");
+	let tlError = $state("");
+	async function selesaikanTL(a: Analisis, after: () => Promise<void> | void) {
+		tlError = "";
+		try {
+			await api(`/app/sapa-mahasantri/analisis/${a.id}/tindak-lanjut`, { method: "PUT", body: JSON.stringify({ catatan: tlCatatan }) });
+			tlAktif = null;
+			tlCatatan = "";
+			await after();
+		} catch (e) {
+			tlError = (e as Error).message;
+		}
+	}
+	async function mintaAnalisis() {
+		if (!thread) return;
+		pesanError = "";
+		try {
+			await api(`/app/sapa-mahasantri/percakapan/${thread.santri_id}/analisis`, { method: "POST" });
+			thread.analisis_diminta = true;
+			thread.analisis_error = "";
+		} catch (e) {
+			pesanError = (e as Error).message;
+		}
+	}
+
+	const JENIS_TEMUAN = [
+		{ id: "tindak_lanjut", label: "Perlu tindak lanjut" },
+		{ id: "masalah", label: "Masalah" },
+		{ id: "usulan", label: "Usulan" },
+		{ id: "", label: "Semua analisis" },
+	] as const;
+	let jenisTemuan = $state<string>("tindak_lanjut");
+	let hariTemuan = $state(30);
+	let temuan = $state<Temuan[]>([]);
+	let temuanHalaman = $state(1);
+	let temuanBerikut = $state(false);
+	let temuanTerbuka = $state(0);
+	let memuatTemuan = $state(false);
+	let gagalTemuan = $state("");
+	async function muatTemuan(halaman = 1) {
+		memuatTemuan = true;
+		gagalTemuan = "";
+		try {
+			const d = await api<{ items: Temuan[]; halaman: number; ada_berikut: boolean; tindak_lanjut_terbuka: number }>(
+				`/app/sapa-mahasantri/temuan?jenis=${jenisTemuan}&hari=${hariTemuan}&halaman=${halaman}`,
+			);
+			temuan = halaman === 1 ? d.items : [...temuan, ...d.items];
+			temuanHalaman = d.halaman;
+			temuanBerikut = d.ada_berikut;
+			temuanTerbuka = d.tindak_lanjut_terbuka;
+		} catch (e) {
+			gagalTemuan = (e as Error).message;
+		} finally {
+			memuatTemuan = false;
+		}
+	}
+	$effect(() => {
+		if (tab === "temuan") untrack(() => muatTemuan(1));
+	});
+	function bukaDiKotakMasuk(sid: number) {
+		pilihTab("kotak-masuk");
+		bukaThread(sid);
+	}
 </script>
 
 {#snippet baris(a: Antrean, editable: boolean)}
@@ -563,6 +687,84 @@
 	</div>
 {/snippet}
 
+{#snippet kartuAnalisis(a: Analisis, after: () => Promise<void> | void)}
+	{@const se = SENTIMEN[a.sentimen] ?? SENTIMEN.netral}
+	<div class="space-y-2">
+		<div class="flex flex-wrap items-center gap-2">
+			<span class="rounded-full px-2 py-0.5 text-[11px] font-medium {se.cls}">{se.label}</span>
+			{#if a.tindak_lanjut_status === "perlu"}<span class="inline-flex items-center gap-1 rounded-full bg-error/10 px-2 py-0.5 text-[11px] font-medium text-error"><TriangleAlert class="h-3 w-3" />Perlu tindak lanjut</span>{/if}
+			<span class="text-[11px] tabular-nums text-neutral-500">{a.waktu}</span>
+		</div>
+		<p class="text-sm leading-relaxed text-neutral-800 dark:text-neutral-200" style="text-wrap: pretty">{a.ringkasan}</p>
+		{#if (a.masalah ?? []).length > 0}
+			<ul class="space-y-1">
+				{#each a.masalah ?? [] as m, i (i)}
+					<li class="text-xs text-neutral-700 dark:text-neutral-300"><span class="font-medium {URGENSI_CLS[m.urgensi]}">{KATEGORI[m.kategori] ?? m.kategori} · {m.urgensi}</span> — {m.deskripsi}</li>
+				{/each}
+			</ul>
+		{/if}
+		{#if (a.usulan ?? []).length > 0}
+			<ul class="space-y-1">
+				{#each a.usulan ?? [] as u, i (i)}
+					<li class="flex gap-1.5 text-xs text-neutral-700 dark:text-neutral-300"><Lightbulb class="mt-0.5 h-3 w-3 shrink-0 text-sand-500" />{u}</li>
+				{/each}
+			</ul>
+		{/if}
+		{#if a.saran_tindak_lanjut}<p class="text-xs text-neutral-600 dark:text-neutral-400"><span class="font-medium">Saran:</span> {a.saran_tindak_lanjut}</p>{/if}
+		{#if a.tindak_lanjut_status === "selesai"}
+			<p class="rounded-lg bg-success/5 px-2.5 py-1.5 text-xs text-neutral-700 dark:text-neutral-300"><span class="font-medium text-success">Ditindaklanjuti</span> {a.tindak_lanjut_oleh ? `oleh ${a.tindak_lanjut_oleh}` : ""} · {a.tindak_lanjut_at}: {a.tindak_lanjut_catatan}</p>
+		{:else if a.tindak_lanjut_status === "perlu"}
+			{#if tlAktif === a.id}
+				<div class="space-y-2">
+					<textarea class="{field} min-h-16 text-xs" bind:value={tlCatatan} maxlength="500" placeholder="Apa yang sudah dilakukan? mis. sudah dipindah ke jadwal Ahad pagi"></textarea>
+					{#if tlError}<p class="text-xs text-error">{tlError}</p>{/if}
+					<div class="flex justify-end gap-2">
+						<button type="button" class={btnGhost} onclick={() => (tlAktif = null)}>Batal</button>
+						<button type="button" class={btnGhost} onclick={() => selesaikanTL(a, after)}>Simpan</button>
+					</div>
+				</div>
+			{:else}
+				<button type="button" class={btnGhost} onclick={() => { tlAktif = a.id; tlCatatan = ""; tlError = ""; }}>Tandai sudah ditindaklanjuti</button>
+			{/if}
+		{/if}
+	</div>
+{/snippet}
+
+{#snippet panelWawasan(t: Thread)}
+	<section class="{card} flex flex-col gap-4 p-4">
+		<div class="flex items-start justify-between gap-2">
+			<div>
+				<h3 class="flex items-center gap-1.5 text-sm font-semibold text-neutral-900 dark:text-white"><Brain class="h-4 w-4 text-secondary-500" />Analisis & profil</h3>
+				<p class="text-[11px] text-neutral-500">Dugaan AI dari percakapan. Periksa dengan isi chat.</p>
+			</div>
+			{#if t.draf_aktif}
+				<button type="button" class={btnGhost} disabled={t.analisis_diminta} onclick={mintaAnalisis}>{t.analisis_diminta ? "Diproses…" : "Analisis sekarang"}</button>
+			{/if}
+		</div>
+		{#if t.analisis_error}<p class="text-xs text-error">Analisis terakhir gagal: {t.analisis_error}</p>{/if}
+		{#if t.profil}
+			{@const r = RISIKO[t.profil.risiko_berhenti] ?? RISIKO.tidak_diketahui}
+			<div class="space-y-2 rounded-lg bg-neutral-50 p-3 dark:bg-white/[0.03]">
+				<div class="flex flex-wrap gap-1.5">
+					<span class="rounded-full px-2 py-0.5 text-[11px] font-medium {r.cls}">{r.label}</span>
+					<span class="rounded-full bg-neutral-200/70 px-2 py-0.5 text-[11px] font-medium text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">Kepuasan: {KEPUASAN[t.profil.kepuasan] ?? t.profil.kepuasan}</span>
+				</div>
+				<dl class="grid gap-1.5 text-xs">
+					{#each [["Motivasi", t.profil.motivasi], ["Waktu nyaman", t.profil.waktu_nyaman], ["Gaya komunikasi", t.profil.gaya_komunikasi], ["Minat lanjutan", t.profil.minat_lanjutan], ["Sinyal risiko", t.profil.sinyal_risiko], ["Catatan", t.profil.catatan]] as [k, v] (k)}
+						{#if v}<div><dt class="text-neutral-500">{k}</dt><dd class="text-neutral-800 dark:text-neutral-200">{v}</dd></div>{/if}
+					{/each}
+				</dl>
+				{#if t.profil.updated_at}<p class="text-[11px] text-neutral-500">Diperbarui {t.profil.updated_at}</p>{/if}
+			</div>
+		{:else}
+			<p class="text-xs text-neutral-500">Profil terbentuk setelah analisis pertama. Analisis berjalan otomatis 24 jam setelah percakapan sepi, atau saat ditandai selesai.</p>
+		{/if}
+		{#each t.analisis ?? [] as a (a.id)}
+			<div class="border-t border-neutral-200/70 pt-3 dark:border-white/[0.06]">{@render kartuAnalisis(a, () => bukaThread(t.santri_id, true))}</div>
+		{/each}
+	</section>
+{/snippet}
+
 <AppLayout user={props.user}>
 	<div class="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6">
 		<!-- Header -->
@@ -622,7 +824,7 @@
 			{#each TABS as t (t.id)}
 				{@const Icon = t.icon}
 				<button type="button" role="tab" aria-selected={tab === t.id} class="-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors {tab === t.id ? 'border-brand-500 text-neutral-900 dark:text-white' : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}" onclick={() => pilihTab(t.id)}>
-					<Icon class="h-4 w-4" />{t.label}{#if t.id === "kotak-masuk" && p.ringkasan.perlu_dibalas > 0}<span class="rounded-full bg-warning/15 px-1.5 text-[11px] font-semibold tabular-nums text-warning">{p.ringkasan.perlu_dibalas}</span>{/if}
+					<Icon class="h-4 w-4" />{t.label}{#if t.id === "temuan" && p.ringkasan.tindak_lanjut_terbuka > 0}<span class="rounded-full bg-error/10 px-1.5 text-[11px] font-semibold tabular-nums text-error">{p.ringkasan.tindak_lanjut_terbuka}</span>{/if}{#if t.id === "kotak-masuk" && p.ringkasan.perlu_dibalas > 0}<span class="rounded-full bg-warning/15 px-1.5 text-[11px] font-semibold tabular-nums text-warning">{p.ringkasan.perlu_dibalas}</span>{/if}
 				</button>
 			{/each}
 		</div>
@@ -633,7 +835,7 @@
 					Balasan santri belum bisa masuk ke sini: <span class="font-mono text-xs">SAPA_GOWA_WEBHOOK_SECRET</span> belum diisi dan webhook GOWA device <span class="font-mono text-xs">{p.ringkasan.perangkat || "admin-kelas"}</span> belum diarahkan ke <span class="font-mono text-xs">/integrations/gowa/admin-kelas</span>.
 				</div>
 			{/if}
-			<div class="grid min-h-[32rem] gap-4 lg:grid-cols-[22rem_1fr]">
+			<div class="grid min-h-[32rem] gap-4 lg:grid-cols-[20rem_1fr] 2xl:grid-cols-[20rem_1fr_22rem]">
 				<!-- Thread list -->
 				<section class="{card} flex min-h-0 flex-col {aktifSid !== null ? 'hidden lg:flex' : ''}">
 					<div class="flex gap-1 overflow-x-auto border-b border-neutral-200/70 p-2 dark:border-white/[0.06]">
@@ -727,7 +929,54 @@
 						</footer>
 					{/if}
 				</section>
+				{#if thread}
+					<div class="lg:col-start-2 2xl:col-start-auto {aktifSid === null ? 'hidden lg:block' : ''}">{@render panelWawasan(thread)}</div>
+				{/if}
 			</div>
+		{:else if tab === "temuan"}
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<div class="flex flex-wrap gap-1">
+					{#each JENIS_TEMUAN as j (j.id)}
+						<button type="button" class="rounded-lg px-2.5 py-1.5 text-xs font-medium {jenisTemuan === j.id ? 'bg-brand-400/15 text-brand-800 dark:text-brand-200' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'}" onclick={() => { jenisTemuan = j.id; muatTemuan(1); }}>
+							{j.label}{#if j.id === "tindak_lanjut" && temuanTerbuka}&nbsp;<span class="tabular-nums">{temuanTerbuka}</span>{/if}
+						</button>
+					{/each}
+				</div>
+				{#if jenisTemuan !== "tindak_lanjut"}
+					<label class="flex items-center gap-2 text-xs text-neutral-600 dark:text-neutral-400">Periode
+						<select class="{field} !w-auto !py-1.5" bind:value={hariTemuan} onchange={() => muatTemuan(1)}>
+							<option value={7}>7 hari</option><option value={14}>14 hari</option><option value={30}>30 hari</option><option value={90}>90 hari</option>
+						</select>
+					</label>
+				{/if}
+			</div>
+			<p class="text-xs text-neutral-500">Ringkasan, masalah, dan usulan adalah dugaan AI dari percakapan, bukan kesimpulan. Masalah berurgensi tinggi atau risiko berhenti tinggi otomatis masuk "Perlu tindak lanjut" sampai Admin menutupnya.</p>
+			{#if gagalTemuan}
+				<p class="text-sm text-error">{gagalTemuan}</p>
+			{:else if memuatTemuan && temuan.length === 0}
+				<p class="text-sm text-neutral-500">Memuat…</p>
+			{:else if temuan.length === 0}
+				<div class="{card} flex flex-col items-center gap-2 px-4 py-12 text-center">
+					<CheckCheck class="h-6 w-6 text-neutral-400" />
+					<p class="text-sm text-neutral-500">{jenisTemuan === "tindak_lanjut" ? "Tidak ada temuan yang menunggu tindak lanjut." : "Belum ada analisis di periode ini."}</p>
+				</div>
+			{:else}
+				<div class="grid gap-4 md:grid-cols-2">
+					{#each temuan as t (t.id)}
+						<article class="{card} p-4">
+							<header class="mb-3 flex items-start justify-between gap-2">
+								<div class="min-w-0">
+									<button type="button" class="truncate text-left text-sm font-semibold text-neutral-900 hover:text-brand-700 dark:text-white dark:hover:text-brand-300" onclick={() => bukaDiKotakMasuk(t.santri_id)}>{t.santri_nama}</button>
+									<p class="truncate text-xs text-neutral-500">{t.nama_kelas || "Belum ada kelas"}</p>
+								</div>
+								<button type="button" class={btnGhost} onclick={() => bukaDiKotakMasuk(t.santri_id)}>Buka chat</button>
+							</header>
+							{@render kartuAnalisis(t, () => muatTemuan(1))}
+						</article>
+					{/each}
+				</div>
+				{#if temuanBerikut}<div class="flex justify-center"><button type="button" class={btnGhost} disabled={memuatTemuan} onclick={() => muatTemuan(temuanHalaman + 1)}>Muat lebih banyak</button></div>{/if}
+			{/if}
 		{:else if tab === "antrean"}
 			<div class="flex flex-wrap items-center justify-between gap-3">
 				<p class="text-xs text-neutral-500">Urutan: santri baru → penanda riayah → momen belajar → paling lama tidak dikontak. Santri yang dikontak dalam {p.pengaturan.lewati_hari} hari terakhir dilewati.</p>

@@ -1203,6 +1203,23 @@ type SantriStatusLog struct {
 	CreatedAt   time.Time
 }
 
+type SapaAnalisi struct {
+	ID                  int64
+	SantriID            int64
+	PesanDariID         int64
+	PesanSampaiID       int64
+	Ringkasan           string
+	Sentimen            string
+	Masalah             string
+	Usulan              string
+	SaranTindakLanjut   string
+	TindakLanjutStatus  string
+	TindakLanjutCatatan string
+	TindakLanjutOleh    sql.NullInt64
+	TindakLanjutAt      sql.NullTime
+	CreatedAt           time.Time
+}
+
 type SapaAntrean struct {
 	ID             int64
 	SantriID       int64
@@ -1264,6 +1281,9 @@ type SapaPercakapan struct {
 	DrafAt           sql.NullTime
 	DrafError        string
 	UpdatedAt        time.Time
+	AnalisisDiminta  int64
+	AnalisisGagalAt  sql.NullTime
+	AnalisisError    string
 }
 
 type SapaPesan struct {
@@ -1278,6 +1298,20 @@ type SapaPesan struct {
 	DikirimOleh sql.NullInt64
 	Waktu       time.Time
 	CreatedAt   time.Time
+}
+
+type SapaProfil struct {
+	SantriID       int64
+	Motivasi       string
+	WaktuNyaman    string
+	GayaKomunikasi string
+	Kepuasan       string
+	MinatLanjutan  string
+	RisikoBerhenti string
+	SinyalRisiko   string
+	Catatan        string
+	AnalisisID     sql.NullInt64
+	UpdatedAt      time.Time
 }
 
 type SapaTemplate struct {
