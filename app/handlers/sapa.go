@@ -271,3 +271,41 @@ func (h *SapaWebhookHandler) Receive(c *fiber.Ctx) error {
 	}
 	return c.JSON(fiber.Map{"ok": true, "disimpan": res.Disimpan, "alasan": res.Alasan})
 }
+
+// --- Analisis & temuan (PR 3) -----------------------------------------------------
+
+func (h *SapaHandler) MintaAnalisis(c *fiber.Ctx) error {
+	id, err := sapaID(c, "sid")
+	if err != nil {
+		return h.jsonErr(c, err)
+	}
+	if err := h.sapa.MintaAnalisis(c.UserContext(), id); err != nil {
+		return h.jsonErr(c, err)
+	}
+	return c.JSON(fiber.Map{"ok": true})
+}
+
+func (h *SapaHandler) SelesaikanTindakLanjut(c *fiber.Ctx) error {
+	id, err := sapaID(c, "id")
+	if err != nil {
+		return h.jsonErr(c, err)
+	}
+	var in struct {
+		Catatan string `json:"catatan"`
+	}
+	_ = c.BodyParser(&in)
+	if err := h.sapa.SelesaikanTindakLanjut(c.UserContext(), userID(c), id, in.Catatan); err != nil {
+		return h.jsonErr(c, err)
+	}
+	return c.JSON(fiber.Map{"ok": true})
+}
+
+func (h *SapaHandler) Temuan(c *fiber.Ctx) error {
+	hari, _ := strconv.ParseInt(c.Query("hari", "30"), 10, 64)
+	halaman, _ := strconv.ParseInt(c.Query("halaman", "1"), 10, 64)
+	res, err := h.sapa.Temuan(c.UserContext(), c.Query("jenis"), hari, halaman)
+	if err != nil {
+		return h.jsonErr(c, err)
+	}
+	return c.JSON(res)
+}

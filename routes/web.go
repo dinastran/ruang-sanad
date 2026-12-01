@@ -373,6 +373,9 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 		protected.Post("/sapa-mahasantri/percakapan/:sid/balas", akRole, h.Sapa.Balas)
 		protected.Put("/sapa-mahasantri/percakapan/:sid/status", akRole, h.Sapa.StatusPercakapan)
 		protected.Post("/sapa-mahasantri/percakapan/:sid/draf", akRole, h.Sapa.BuatUlangDraf)
+		protected.Post("/sapa-mahasantri/percakapan/:sid/analisis", akRole, h.Sapa.MintaAnalisis)
+		protected.Get("/sapa-mahasantri/temuan", akRole, h.Sapa.Temuan)
+		protected.Put("/sapa-mahasantri/analisis/:id/tindak-lanjut", akRole, h.Sapa.SelesaikanTindakLanjut)
 	}
 
 	// Produk, stok opname, dan CRM Mahasantri (admin_kelas + super_admin)

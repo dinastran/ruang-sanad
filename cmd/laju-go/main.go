@@ -588,7 +588,7 @@ func startSapaWorker(sapa *services.SapaService) {
 			}
 		}
 	}()
-	// Drafts run on their own loop: one Hermes call can take minutes.
+	// Drafts and analyses run on their own loop: one Hermes call can take minutes.
 	go func() {
 		ticker := time.NewTicker(30 * time.Second)
 		defer ticker.Stop()
@@ -601,6 +601,10 @@ func startSapaWorker(sapa *services.SapaService) {
 				if !ok {
 					break
 				}
+			}
+			// Then at most one conversation analysis (summary, problems, profile).
+			if _, err := sapa.TickAnalisis(context.Background()); err != nil {
+				slog.Error("analisis Sapa Mahasantri gagal", "error", err)
 			}
 		}
 	}()

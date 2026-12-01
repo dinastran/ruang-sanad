@@ -451,6 +451,13 @@ func (s *SapaService) Percakapan(ctx context.Context, santriID int64) (models.Sa
 		out.Pesan = append(out.Pesan, models.SapaPesan{ID: r.ID, Arah: r.Arah, Sumber: r.Sumber, Isi: r.Isi, Waktu: r.Waktu.In(wib).Format("2006-01-02 15:04"), Pengirim: r.PengirimNama})
 	}
 	out.DrafAktif = s.drafter != nil
+	if out.Analisis, out.Profil, err = s.analisisSantri(ctx, santriID); err != nil {
+		return out, err
+	}
+	if err == nil && p.SantriID != 0 {
+		out.AnalisisDiminta = p.AnalisisDiminta == 1
+		out.AnalisisError = p.AnalisisError
+	}
 	return out, nil
 }
 

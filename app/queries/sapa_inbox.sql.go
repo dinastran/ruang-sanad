@@ -137,7 +137,7 @@ func (q *Queries) GetSantriKonteksSapa(ctx context.Context, id int64) (GetSantri
 }
 
 const getSapaPercakapan = `-- name: GetSapaPercakapan :one
-SELECT santri_id, status, no_wa, pesan_terakhir, pesan_terakhir_at, masuk_terakhir_id, masuk_terakhir_at, keluar_terakhir_at, belum_dibaca, draf, draf_untuk_pesan_id, draf_at, draf_error, updated_at FROM sapa_percakapan WHERE santri_id = ?
+SELECT santri_id, status, no_wa, pesan_terakhir, pesan_terakhir_at, masuk_terakhir_id, masuk_terakhir_at, keluar_terakhir_at, belum_dibaca, draf, draf_untuk_pesan_id, draf_at, draf_error, updated_at, analisis_diminta, analisis_gagal_at, analisis_error FROM sapa_percakapan WHERE santri_id = ?
 `
 
 func (q *Queries) GetSapaPercakapan(ctx context.Context, santriID int64) (SapaPercakapan, error) {
@@ -158,6 +158,9 @@ func (q *Queries) GetSapaPercakapan(ctx context.Context, santriID int64) (SapaPe
 		&i.DrafAt,
 		&i.DrafError,
 		&i.UpdatedAt,
+		&i.AnalisisDiminta,
+		&i.AnalisisGagalAt,
+		&i.AnalisisError,
 	)
 	return i, err
 }
@@ -230,7 +233,7 @@ func (q *Queries) ListSantriNoWa(ctx context.Context) ([]ListSantriNoWaRow, erro
 }
 
 const listSapaPercakapan = `-- name: ListSapaPercakapan :many
-SELECT sp.santri_id, sp.status, sp.no_wa, sp.pesan_terakhir, sp.pesan_terakhir_at, sp.masuk_terakhir_id, sp.masuk_terakhir_at, sp.keluar_terakhir_at, sp.belum_dibaca, sp.draf, sp.draf_untuk_pesan_id, sp.draf_at, sp.draf_error, sp.updated_at, s.nama AS santri_nama, s.id_mahasantri, s.status AS santri_status, COALESCE(k.nama_kelas, '') AS nama_kelas
+SELECT sp.santri_id, sp.status, sp.no_wa, sp.pesan_terakhir, sp.pesan_terakhir_at, sp.masuk_terakhir_id, sp.masuk_terakhir_at, sp.keluar_terakhir_at, sp.belum_dibaca, sp.draf, sp.draf_untuk_pesan_id, sp.draf_at, sp.draf_error, sp.updated_at, sp.analisis_diminta, sp.analisis_gagal_at, sp.analisis_error, s.nama AS santri_nama, s.id_mahasantri, s.status AS santri_status, COALESCE(k.nama_kelas, '') AS nama_kelas
 FROM sapa_percakapan sp
 JOIN santri s ON s.id = sp.santri_id
 LEFT JOIN kelas k ON k.id = s.kelas_id
@@ -261,6 +264,9 @@ type ListSapaPercakapanRow struct {
 	DrafAt           sql.NullTime
 	DrafError        string
 	UpdatedAt        time.Time
+	AnalisisDiminta  int64
+	AnalisisGagalAt  sql.NullTime
+	AnalisisError    string
 	SantriNama       string
 	IDMahasantri     string
 	SantriStatus     string
@@ -291,6 +297,9 @@ func (q *Queries) ListSapaPercakapan(ctx context.Context, arg ListSapaPercakapan
 			&i.DrafAt,
 			&i.DrafError,
 			&i.UpdatedAt,
+			&i.AnalisisDiminta,
+			&i.AnalisisGagalAt,
+			&i.AnalisisError,
 			&i.SantriNama,
 			&i.IDMahasantri,
 			&i.SantriStatus,
@@ -375,7 +384,7 @@ func (q *Queries) ListSapaPesanSantri(ctx context.Context, arg ListSapaPesanSant
 }
 
 const nextSapaPerluDraf = `-- name: NextSapaPerluDraf :one
-SELECT santri_id, status, no_wa, pesan_terakhir, pesan_terakhir_at, masuk_terakhir_id, masuk_terakhir_at, keluar_terakhir_at, belum_dibaca, draf, draf_untuk_pesan_id, draf_at, draf_error, updated_at FROM sapa_percakapan
+SELECT santri_id, status, no_wa, pesan_terakhir, pesan_terakhir_at, masuk_terakhir_id, masuk_terakhir_at, keluar_terakhir_at, belum_dibaca, draf, draf_untuk_pesan_id, draf_at, draf_error, updated_at, analisis_diminta, analisis_gagal_at, analisis_error FROM sapa_percakapan
 WHERE status = 'perlu_dibalas' AND masuk_terakhir_id IS NOT NULL
   AND (draf_untuk_pesan_id IS NULL OR draf_untuk_pesan_id <> masuk_terakhir_id)
   AND (draf_error = '' OR draf_at IS NULL OR draf_at < ?)
@@ -402,6 +411,9 @@ func (q *Queries) NextSapaPerluDraf(ctx context.Context, drafAt sql.NullTime) (S
 		&i.DrafAt,
 		&i.DrafError,
 		&i.UpdatedAt,
+		&i.AnalisisDiminta,
+		&i.AnalisisGagalAt,
+		&i.AnalisisError,
 	)
 	return i, err
 }
