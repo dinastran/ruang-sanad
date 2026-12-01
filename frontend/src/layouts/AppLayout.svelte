@@ -30,6 +30,7 @@
 		Award,
 		Boxes,
 		HeartHandshake,
+		MessageCircleHeart,
 		History,
 		ClipboardCheck,
 		Bot,
@@ -116,6 +117,7 @@
 		{ href: "/app/kelas", label: "Kelas", group: "kelas", category: "Akademik", show: isAdminKelas, icon: BookOpen },
 		{ href: "/app/kelas/tindak-lanjut-alpa", label: "Tindak Lanjut Alpa", group: "tindak-lanjut-alpa", category: "Akademik", show: isAdminKelas, icon: PhoneCall, badge: jumlahAlpa },
 		{ href: "/app/jadwal-penawaran", label: "Jadwal Penawaran", group: "jadwal-penawaran", category: "Akademik", show: isCS || isAdminKelas, icon: CalendarClock },
+		{ href: "/app/sapa-mahasantri", label: "Sapa Mahasantri", group: "sapa-mahasantri", category: "Akademik", show: isAdminKelas, icon: MessageCircleHeart },
 		// CRM: satu dropdown, dikelompokkan per section (judul kecil di menu).
 		{ href: "/app/leads", label: "Ringkasan CRM", group: "leads", category: "CRM", section: "Lead", show: canLeads, icon: LayoutDashboard },
 		{ href: "/app/leads?view=list", label: "Daftar Lead", group: "leads-daftar", category: "CRM", section: "Lead", show: canLeads, icon: List },
@@ -209,6 +211,7 @@
 		if (path.startsWith("/app/kelas/tindak-lanjut-alpa")) return "tindak-lanjut-alpa";
 		if (path.startsWith("/app/kelas")) return "kelas";
 		if (path.startsWith("/app/jadwal-penawaran")) return "jadwal-penawaran";
+		if (path.startsWith("/app/sapa-mahasantri")) return "sapa-mahasantri";
 		if (path.startsWith("/app/laporan/keuangan")) return "laporan-keuangan";
 		if (path.startsWith("/app/keuangan/tagihan")) return "tagihan";
 		if (path.startsWith("/app/keuangan/ujroh")) return "ujroh";

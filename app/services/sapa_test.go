@@ -1,0 +1,302 @@
+package services
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"io"
+	"math/rand"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/maulanashalihin/laju-go/app/models"
+	"github.com/maulanashalihin/laju-go/app/queries"
+	"github.com/pressly/goose/v3"
+	"github.com/stretchr/testify/require"
+	_ "modernc.org/sqlite"
+)
+
+type fakeSapaSender struct {
+	sent []struct{ device, phone, text string }
+	err  error
+}
+
+func (f *fakeSapaSender) SendText(_ context.Context, device, phone, text string) (string, error) {
+	if f.err != nil {
+		return "", f.err
+	}
+	f.sent = append(f.sent, struct{ device, phone, text string }{device, phone, text})
+	return "MSG" + phone, nil
+}
+
+type sapaFixture struct {
+	svc    *SapaService
+	db     *sql.DB
+	q      *queries.Querier
+	sender *fakeSapaSender
+	clock  time.Time
+}
+
+func setupSapa(t *testing.T) *sapaFixture {
+	t.Helper()
+	db, err := sql.Open("sqlite", ":memory:")
+	require.NoError(t, err)
+	db.SetMaxOpenConns(1)
+	t.Cleanup(func() { _ = db.Close() })
+	require.NoError(t, goose.SetDialect("sqlite"))
+	require.NoError(t, goose.Up(db, filepath.Join("..", "..", "migrations")))
+	q := queries.NewQuerier(db)
+	f := &sapaFixture{db: db, q: q, sender: &fakeSapaSender{},
+		clock: time.Date(2026, 12, 1, 10, 0, 0, 0, wib)} // Tuesday 10:00 WIB
+	f.svc = NewSapaService(q, NewRiayahSantriService(q), f.sender)
+	f.svc.now = func() time.Time { return f.clock }
+	f.svc.rnd = rand.New(rand.NewSource(1))
+	for _, st := range []string{
+		`INSERT INTO users (id,email,name,password,role) VALUES (1,'ak@x.id','Admin Kelas','x','admin_kelas')`,
+		`INSERT INTO guru (id,nama,is_aktif) VALUES (1,'Ustadz Ali',1)`,
+		`INSERT INTO kelas (id,kunci_kelas,angkatan,tipe,jenis_kelamin,level,frekuensi,nama_kelas,guru_id,kapasitas,is_aktif,jadwal) VALUES
+		 (1,'A','40','Reguler','L','I','1x/pekan','Kelas A',1,10,1,'Sabtu 19.30')`,
+		// 1 baru (10 hari), 2 lama tanpa kontak, 3 dikontak 5 hari lalu (dilewati),
+		// 4 dikontak 60 hari lalu, 5 nomor kosong, 6 cuti, 7 momen 3 bulan.
+		`INSERT INTO santri (id,nama,no_wa,status,kelas_id,tanggal_daftar) VALUES
+		 (1,'Ahmad Baru','0812-1111-1111','aktif',1,'2026-11-21'),
+		 (2,'Budi Lama','081222222222','aktif',1,'2025-01-10'),
+		 (3,'Citra Dekat','081233333333','aktif',1,'2025-02-10'),
+		 (4,'Dewi Jauh','081244444444','aktif',1,'2025-03-10'),
+		 (5,'Eko Tanpa Nomor','','aktif',1,'2025-03-10'),
+		 (6,'Fajar Cuti','081266666666','cuti',1,'2025-03-10'),
+		 (7,'Gita Momen','081277777777','aktif',1,'2026-09-02')`,
+		`INSERT INTO riayah_kontak (santri_id,tanggal,media,jenis) VALUES (3,'2026-11-26','wa','sapa'),(4,'2026-10-02','wa','sapa'),(7,'2026-10-20','wa','sapa')`,
+		`UPDATE sapa_pengaturan SET kuota_harian = 3, jeda_min_detik = 60, jeda_max_detik = 60`,
+	} {
+		_, err := db.Exec(st)
+		require.NoError(t, err, st)
+	}
+	return f
+}
+
+func (f *sapaFixture) antrean(t *testing.T, tanggal string) []queries.ListSapaAntreanTanggalRow {
+	t.Helper()
+	rows, err := f.q.ListSapaAntreanTanggal(context.Background(), tanggal)
+	require.NoError(t, err)
+	return rows
+}
+
+func (f *sapaFixture) setAktif(t *testing.T) {
+	t.Helper()
+	_, err := f.db.Exec(`UPDATE sapa_pengaturan SET aktif = 1`)
+	require.NoError(t, err)
+}
+
+func TestSapaRankOrderAndExclusions(t *testing.T) {
+	f := setupSapa(t)
+	rows, err := f.q.ListSapaKandidat(context.Background())
+	require.NoError(t, err)
+	penanda := map[int64][]models.RiayahPenanda{4: {{Kode: models.PenandaKehadiran, Alasan: "alpa 3x berturut"}}}
+	ranked := rankKandidat(rows, penanda, f.clock, 14, nil)
+	var ids []int64
+	for _, c := range ranked {
+		ids = append(ids, c.row.ID)
+	}
+	// baru → penanda → momen → paling lama; Citra (5 hari), Eko (tanpa nomor),
+	// Fajar (cuti) tidak masuk.
+	require.Equal(t, []int64{1, 4, 7, 2}, ids)
+	require.Equal(t, SapaPrioritasBaru, ranked[0].prioritas)
+	require.Equal(t, "62812111111111"[:13], ranked[0].phone[:13])
+	require.Equal(t, SapaPrioritasPerhatian, ranked[1].prioritas)
+	require.Contains(t, ranked[1].alasan, "alpa 3x")
+	require.Equal(t, SapaPrioritasMomen, ranked[2].prioritas)
+	require.Contains(t, ranked[2].alasan, "3 bulan")
+	require.Equal(t, "Belum pernah dikontak", ranked[3].alasan)
+}
+
+func TestSapaRenderFillsAndFallsBack(t *testing.T) {
+	hari := time.Date(2026, 12, 1, 0, 0, 0, 0, wib)
+	out := sapaRender("Halo {panggilan}, {lama_belajar} bersama {guru} di {kelas} jam {jadwal}. {pengirim}",
+		sapaSantriData{Nama: "(Tahsin) Gusti Putra", Mulai: time.Date(2026, 9, 1, 0, 0, 0, 0, wib), MulaiValid: true}, "Admin", hari)
+	require.Equal(t, "Halo Kak Tahsin, 3 bulan bersama guru kelas di kelas Kakak jam yang sudah dipilih. Admin", out)
+	require.Error(t, sapaCekVariabel("Halo {nama} {umur}"))
+	require.NoError(t, sapaCekVariabel("Halo {nama} dari {pengirim}"))
+}
+
+func TestSapaTickOffBuildsTomorrowOnly(t *testing.T) {
+	f := setupSapa(t)
+	res, err := f.svc.Tick(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, "Sapa Mahasantri dimatikan", res.Note)
+	require.Empty(t, f.antrean(t, "2026-12-01"))
+	require.Len(t, f.antrean(t, "2026-12-02"), 3)
+	require.Empty(t, f.sender.sent)
+}
+
+func TestSapaTickSendsWithGapQuotaAndLogsRiayah(t *testing.T) {
+	f := setupSapa(t)
+	f.setAktif(t)
+	ctx := context.Background()
+
+	res, err := f.svc.Tick(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 1, res.Sent)
+	require.Len(t, f.sender.sent, 1)
+	require.Equal(t, "admin-kelas", f.sender.sent[0].device)
+	require.True(t, strings.HasPrefix(f.sender.sent[0].text, "Assalamu'alaikum Kak Ahmad"), f.sender.sent[0].text)
+
+	var jenis string
+	require.NoError(t, f.db.QueryRow(`SELECT jenis FROM riayah_kontak WHERE santri_id = 1`).Scan(&jenis))
+	require.Equal(t, SapaJenisKontak, jenis)
+
+	// Gap not yet passed.
+	res, err = f.svc.Tick(ctx)
+	require.NoError(t, err)
+	require.Equal(t, "menunggu jeda antar pesan", res.Note)
+
+	for i := 0; i < 5; i++ {
+		f.clock = f.clock.Add(2 * time.Minute)
+		_, err = f.svc.Tick(ctx)
+		require.NoError(t, err)
+	}
+	require.Len(t, f.sender.sent, 3, "daily quota is 3")
+	res, err = f.svc.Tick(ctx)
+	require.NoError(t, err)
+	require.Equal(t, "kuota harian tercapai", res.Note)
+
+	// Tomorrow's queue never repeats santri greeted today or waiting today.
+	tomorrow := f.antrean(t, "2026-12-02")
+	today := map[int64]bool{}
+	for _, r := range f.antrean(t, "2026-12-01") {
+		today[r.SantriID] = true
+	}
+	for _, r := range tomorrow {
+		require.False(t, today[r.SantriID], "santri %d scheduled twice", r.SantriID)
+	}
+}
+
+func TestSapaAutoGreetingDoesNotCloseAlpaFollowup(t *testing.T) {
+	f := setupSapa(t)
+	f.setAktif(t)
+	_, err := f.svc.Tick(context.Background())
+	require.NoError(t, err)
+	rows, err := f.q.ListKontakTindakLanjutTerakhir(context.Background(), sql.NullInt64{})
+	require.NoError(t, err)
+	for _, r := range rows {
+		require.NotEqual(t, SapaJenisKontak, r.Jenis)
+	}
+}
+
+func TestSapaUjiModeSkipAndRetry(t *testing.T) {
+	f := setupSapa(t)
+	f.setAktif(t)
+	ctx := context.Background()
+	_, err := f.db.Exec(`UPDATE sapa_pengaturan SET no_uji = '0899-0000-000'`)
+	require.NoError(t, err)
+
+	_, err = f.svc.Tick(ctx)
+	require.NoError(t, err)
+	require.Equal(t, "628990000000", f.sender.sent[0].phone)
+	var n int
+	require.NoError(t, f.db.QueryRow(`SELECT COUNT(*) FROM riayah_kontak WHERE jenis = ?`, SapaJenisKontak).Scan(&n))
+	require.Zero(t, n, "test sends are not santri contacts")
+
+	// Santri contacted by Admin after the queue was built is skipped at send time.
+	queue := f.antrean(t, "2026-12-01")
+	var next int64
+	for _, r := range queue {
+		if r.Status == "antre" {
+			next = r.SantriID
+			break
+		}
+	}
+	_, err = f.db.Exec(`INSERT INTO riayah_kontak (santri_id,tanggal,media,jenis) VALUES (?, '2026-12-01','telepon','sapa')`, next)
+	require.NoError(t, err)
+	f.clock = f.clock.Add(2 * time.Minute)
+	res, err := f.svc.Tick(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 1, res.Skipped)
+
+	// GOWA errors retry, then fail for good after 3 attempts.
+	f.sender.err = errors.New("GOWA HTTP 500: device not connected")
+	for i := 0; i < 4; i++ {
+		f.clock = f.clock.Add(6 * time.Minute)
+		_, err = f.svc.Tick(ctx)
+		require.NoError(t, err)
+	}
+	var gagal int
+	require.NoError(t, f.db.QueryRow(`SELECT COUNT(*) FROM sapa_antrean WHERE status = 'gagal' AND percobaan = 3`).Scan(&gagal))
+	require.Equal(t, 1, gagal)
+}
+
+func TestSapaAdminActions(t *testing.T) {
+	f := setupSapa(t)
+	ctx := context.Background()
+	_, err := f.svc.Tick(ctx) // builds tomorrow
+	require.NoError(t, err)
+	besok := f.antrean(t, "2026-12-02")
+	require.Len(t, besok, 3)
+
+	// Cancel frees the slot and the next candidate fills it.
+	require.NoError(t, f.svc.Batalkan(ctx, besok[0].ID))
+	var aktif int
+	require.NoError(t, f.db.QueryRow(`SELECT COUNT(*) FROM sapa_antrean WHERE tanggal='2026-12-02' AND status='antre'`).Scan(&aktif))
+	require.Equal(t, 3, aktif)
+
+	require.NoError(t, f.svc.UbahPesan(ctx, besok[1].ID, "Assalamu'alaikum Kak, pesan khusus dari Admin."))
+	require.Error(t, f.svc.UbahPesan(ctx, besok[1].ID, "Halo {nama} belum jadi"))
+
+	require.NoError(t, f.svc.Optout(ctx, 1, besok[2].SantriID, "minta tidak dihubungi"))
+	got, err := f.q.GetSapaAntrean(ctx, besok[2].ID)
+	require.NoError(t, err)
+	require.Equal(t, "batal", got.Status)
+	require.Error(t, f.svc.TambahManual(ctx, 1, besok[2].SantriID, "2026-12-03"))
+
+	require.Error(t, f.svc.TambahManual(ctx, 1, 6, "2026-12-03"), "santri cuti")
+	require.NoError(t, f.svc.TambahManual(ctx, 1, 3, "2026-12-03"))
+
+	require.Error(t, f.svc.BuatTemplate(ctx, models.SapaTemplateInput{Tema: "rutin", Nama: "X", Isi: "Halo {nama}, apa kabar {hobi}?", IsAktif: true}))
+	require.NoError(t, f.svc.BuatTemplate(ctx, models.SapaTemplateInput{Tema: "rutin", Nama: "X", Isi: "Halo {panggilan}, apa kabar hari ini?", IsAktif: true}))
+
+	require.Error(t, f.svc.SimpanPengaturan(ctx, 1, models.SapaPengaturan{KuotaHarian: 10, JamMulai: "20:00", JamSelesai: "09:00", JedaMinDetik: 180, JedaMaxDetik: 600, NamaPengirim: "Admin"}))
+	require.NoError(t, f.svc.SimpanPengaturan(ctx, 1, models.SapaPengaturan{Aktif: true, KuotaHarian: 10, JamMulai: "09:00", JamSelesai: "20:00", JedaMinDetik: 180, JedaMaxDetik: 600, LewatiHari: 14, NamaPengirim: "Admin Kelas"}))
+
+	page, err := f.svc.Halaman(ctx)
+	require.NoError(t, err)
+	require.EqualValues(t, 5, page.Ringkasan.SantriAktif) // 6 aktif - 1 optout
+	require.Equal(t, "admin-kelas", page.Ringkasan.Perangkat)
+	require.Len(t, page.Optout, 1)
+}
+
+func TestGowaSenderRequest(t *testing.T) {
+	var got struct {
+		device, auth string
+		body         map[string]any
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "/send/message", r.URL.Path)
+		got.device = r.Header.Get("X-Device-Id")
+		u, p, _ := r.BasicAuth()
+		got.auth = u + ":" + p
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &got.body)
+		_, _ = io.WriteString(w, `{"code":"SUCCESS","results":{"message_id":"3EB0ABC"}}`)
+	}))
+	defer srv.Close()
+	id, err := NewGowaSender(srv.URL+"/", "u", "p").SendText(context.Background(), "admin-kelas", "6281211112222", "halo")
+	require.NoError(t, err)
+	require.Equal(t, "3EB0ABC", id)
+	require.Equal(t, "admin-kelas", got.device)
+	require.Equal(t, "u:p", got.auth)
+	require.Equal(t, "6281211112222@s.whatsapp.net", got.body["phone"])
+
+	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = io.WriteString(w, `{"code":"ERROR","message":"device not logged in"}`)
+	}))
+	defer bad.Close()
+	_, err = NewGowaSender(bad.URL, "u", "p").SendText(context.Background(), "x", "62", "x")
+	require.ErrorContains(t, err, "device not logged in")
+	require.Nil(t, NewGowaSender("", "u", "p"))
+}

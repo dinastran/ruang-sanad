@@ -71,6 +71,7 @@ type Handlers struct {
 	LeadFollowups               *handlers.LeadFollowupHandler
 	IntegrasiWhatsApp           *handlers.IntegrasiWhatsAppHandler
 	JadwalPenawaran             *handlers.JadwalPenawaranHandler
+	Sapa                        *handlers.SapaHandler
 	PWA                         *handlers.PWAHandler
 }
 
@@ -347,6 +348,21 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 		protected.Put("/jadwal-penawaran/:id", akRole, h.JadwalPenawaran.Update)
 		protected.Post("/jadwal-penawaran/:id/periode-baru", akRole, h.JadwalPenawaran.ResetPeriode)
 		protected.Delete("/jadwal-penawaran/:id", akRole, h.JadwalPenawaran.Delete)
+	}
+	// Sapa Mahasantri: sapaan otomatis Admin Kelas lewat GOWA.
+	if h.Sapa != nil {
+		protected.Get("/sapa-mahasantri", akRole, h.Sapa.Index)
+		protected.Get("/sapa-mahasantri/cari-santri", akRole, h.Sapa.CariSantri)
+		protected.Put("/sapa-mahasantri/pengaturan", akRole, h.Sapa.SimpanPengaturan)
+		protected.Post("/sapa-mahasantri/template", akRole, h.Sapa.BuatTemplate)
+		protected.Put("/sapa-mahasantri/template/:id", akRole, h.Sapa.UbahTemplate)
+		protected.Post("/sapa-mahasantri/antrean", akRole, h.Sapa.TambahAntrean)
+		protected.Post("/sapa-mahasantri/antrean/:id/batal", akRole, h.Sapa.Batalkan)
+		protected.Post("/sapa-mahasantri/antrean/:id/tunda", akRole, h.Sapa.Tunda)
+		protected.Put("/sapa-mahasantri/antrean/:id/pesan", akRole, h.Sapa.UbahPesan)
+		protected.Post("/sapa-mahasantri/antrean/:id/kirim-ulang", akRole, h.Sapa.KirimUlang)
+		protected.Post("/sapa-mahasantri/optout", akRole, h.Sapa.Optout)
+		protected.Delete("/sapa-mahasantri/optout/:sid", akRole, h.Sapa.HapusOptout)
 	}
 
 	// Produk, stok opname, dan CRM Mahasantri (admin_kelas + super_admin)
