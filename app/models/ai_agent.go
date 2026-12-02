@@ -28,14 +28,14 @@ type AIToken struct {
 // an MCP request. Role is read from users on every request so a role change
 // or demotion takes effect immediately.
 type AITokenAuth struct {
-	TokenID    int64
-	UserID     int64
-	UserName   string
-	Role       string
-	ExpiresAt  time.Time
-	RevokedAt  *time.Time
-	LastUsedAt *time.Time
-	CanWrite   bool
+	TokenID        int64
+	UserID         int64
+	UserName       string
+	Role           string
+	ExpiresAt      time.Time
+	RevokedAt      *time.Time
+	LastUsedAt     *time.Time
+	CanWrite       bool
 	CanReadContact bool
 }
 
@@ -102,8 +102,10 @@ type AISantriProfil struct {
 	TanggalDaftar string `json:"tanggal_daftar"`
 	MulaiBelajar  string `json:"mulai_belajar"`
 	StatusAlasan  string `json:"status_alasan"`
-	CutiMulai     string `json:"cuti_mulai"`
-	CutiSelesai   string `json:"cuti_selesai"`
+	// StatusAlasanKategori: kode alasan nonaktif baku; kosong untuk status lain dan data lama.
+	StatusAlasanKategori string `json:"status_alasan_kategori"`
+	CutiMulai            string `json:"cuti_mulai"`
+	CutiSelesai          string `json:"cuti_selesai"`
 	// Nil for roles that cannot open the santri page (koordinator_guru).
 	Nominal        *int64 `json:"nominal_spp,omitempty"`
 	IsLengkap      bool   `json:"data_lengkap"`
@@ -115,10 +117,27 @@ type AISantriProfil struct {
 }
 
 type AIStatusLog struct {
-	Tanggal    string `json:"tanggal"`
-	StatusLama string `json:"status_lama"`
-	StatusBaru string `json:"status_baru"`
-	Alasan     string `json:"alasan"`
+	Tanggal        string `json:"tanggal"`
+	StatusLama     string `json:"status_lama"`
+	StatusBaru     string `json:"status_baru"`
+	Alasan         string `json:"alasan"`
+	AlasanKategori string `json:"alasan_kategori"`
+}
+
+// AINonaktifLog is one transition to nonaktif, for rekap_alasan_nonaktif.
+type AINonaktifLog struct {
+	SantriID       int64
+	SantriNama     string
+	Tanggal        string
+	Kategori       string
+	Alasan         string
+	KelasID        int64
+	NamaKelas      string
+	GuruID         int64
+	GuruNama       string
+	Level          string
+	Tipe           string
+	StatusSekarang string
 }
 
 type AITagihanSantri struct {
@@ -239,6 +258,7 @@ type AIKunjunganRingkas struct {
 // definitions exactly.
 type AISantriDaftarFilter struct {
 	Status          string
+	AlasanKategori  string
 	KelasID         int64
 	GuruID          int64
 	Level           string
@@ -263,6 +283,9 @@ type AISantriDaftar struct {
 	MulaiBelajar  string `json:"mulai_belajar"`
 	KelasAktif    bool   `json:"kelas_aktif"`
 	DataLengkap   bool   `json:"data_lengkap"`
+	StatusAlasan  string `json:"status_alasan,omitempty"`
+	// StatusAlasanKategori: kode alasan nonaktif baku (kosong = belum dikategorikan).
+	StatusAlasanKategori string `json:"status_alasan_kategori,omitempty"`
 }
 
 type AITagihanDaftarFilter struct {

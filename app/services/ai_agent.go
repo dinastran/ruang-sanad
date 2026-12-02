@@ -245,6 +245,7 @@ func (s *AIAgentService) Instructions(p *models.AIPrincipal) string {
 
 Istilah:
 - Santri/mahasantri: peserta belajar. Status: aktif, cuti, nonaktif, tidak_lanjut (berhenti).
+- Alasan nonaktif: kategori baku (status_alasan_kategori): jadwal, biaya, menunggu_kelas, guru, materi_sulit, materi_mudah, sibuk, kesehatan_keluarga, kendala_teknis, pindah_lembaga, tidak_ada_kabar, selesai, lainnya. Data sebelum kategori dipakai hanya punya teks bebas (belum_dikategorikan). Rekap: rekap_alasan_nonaktif.
 - Kelas: kelompok belajar dengan level (jenjang), tipe (mis. reguler/private), frekuensi (pertemuan per pekan), angkatan, dan guru.
 - Pertemuan: sesi kelas. "berlangsung" yang lewat hari berarti belum ditutup guru. Badal = digantikan guru lain. Reschedule = dipindah jadwal.
 - Absensi: hadir, telat, izin, sakit, alpa. Kehadiran dihitung dari hadir + telat.

@@ -110,11 +110,12 @@ func TestAIAgentToolsRunReadOnlyWithoutContactData(t *testing.T) {
 		"performa_iklan":             `{"level":"iklan"}`,
 		"atribusi_iklan":             `{}`,
 		"status_meta_capi":           `{}`,
+		"rekap_alasan_nonaktif":      `{}`,
 	}
 	for _, dim := range []string{"level", "tipe", "frekuensi", "angkatan", "produk"} {
 		calls["tren_program/"+dim] = `{"dimensi":"` + dim + `","bulan":3}`
 	}
-	require.Len(t, s.Tools("super_admin"), 27)
+	require.Len(t, s.Tools("super_admin"), 28)
 
 	var before, after int64
 	require.NoError(t, db.QueryRow(`SELECT total_changes()`).Scan(&before))
