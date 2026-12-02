@@ -101,12 +101,12 @@ func (q *Queries) AIGetSantriProfil(ctx context.Context, id int64) (*models.AISa
 	var tglDaftar, mulai, created, updated sql.NullString
 	var lengkap, nominal int64
 	row := q.db.QueryRowContext(ctx, `SELECT `+aiSantriRingkasCols+`,
-	 s.jenis_kelamin, s.usia, CAST(s.tanggal_daftar AS TEXT), CAST(s.mulai_belajar AS TEXT), s.status_alasan, s.cuti_mulai, s.cuti_selesai,
+	 s.jenis_kelamin, s.usia, CAST(s.tanggal_daftar AS TEXT), CAST(s.mulai_belajar AS TEXT), s.status_alasan, s.status_alasan_kategori, s.cuti_mulai, s.cuti_selesai,
 	 s.nominal, s.is_lengkap, s.keterangan_tidak_lanjut, s.jadwal_catatan, s.pertemuan_awal,
 	 CAST(s.created_at AS TEXT), CAST(s.updated_at AS TEXT)
 	 FROM santri s LEFT JOIN kelas k ON k.id = s.kelas_id LEFT JOIN guru g ON g.id = k.guru_id
 	 WHERE s.id = ?`, id)
-	err := scanAISantriRingkas(row, &p.AISantriRingkas, &p.JenisKelamin, &usia, &tglDaftar, &mulai, &p.StatusAlasan,
+	err := scanAISantriRingkas(row, &p.AISantriRingkas, &p.JenisKelamin, &usia, &tglDaftar, &mulai, &p.StatusAlasan, &p.StatusAlasanKategori,
 		&p.CutiMulai, &p.CutiSelesai, &nominal, &lengkap, &p.KeteranganTL, &p.JadwalCatatan, &p.PertemuanAwal, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -121,7 +121,7 @@ func (q *Queries) AIGetSantriProfil(ctx context.Context, id int64) (*models.AISa
 }
 
 func (q *Queries) AIListSantriStatusLog(ctx context.Context, santriID, limit int64) ([]models.AIStatusLog, error) {
-	rows, err := q.db.QueryContext(ctx, `SELECT CAST(created_at AS TEXT), status_lama, status_baru, alasan
+	rows, err := q.db.QueryContext(ctx, `SELECT CAST(created_at AS TEXT), status_lama, status_baru, alasan, alasan_kategori
 	 FROM santri_status_log WHERE santri_id = ? ORDER BY created_at DESC, id DESC LIMIT ?`, santriID, limit)
 	if err != nil {
 		return nil, err
@@ -131,7 +131,7 @@ func (q *Queries) AIListSantriStatusLog(ctx context.Context, santriID, limit int
 	for rows.Next() {
 		var r models.AIStatusLog
 		var tgl sql.NullString
-		if err := rows.Scan(&tgl, &r.StatusLama, &r.StatusBaru, &r.Alasan); err != nil {
+		if err := rows.Scan(&tgl, &r.StatusLama, &r.StatusBaru, &r.Alasan, &r.AlasanKategori); err != nil {
 			return nil, err
 		}
 		r.Tanggal = aiDate(tgl)
@@ -562,6 +562,11 @@ func (q *Queries) AIDaftarSantri(ctx context.Context, f models.AISantriDaftarFil
 	if f.Status != "" {
 		add("s.status = ?", f.Status)
 	}
+	if f.AlasanKategori == "belum_dikategorikan" {
+		add("s.status = 'nonaktif' AND s.status_alasan_kategori = ''")
+	} else if f.AlasanKategori != "" {
+		add("s.status_alasan_kategori = ?", f.AlasanKategori)
+	}
 	if f.KelasID > 0 {
 		add("s.kelas_id = ?", f.KelasID)
 	}
@@ -611,7 +616,7 @@ func (q *Queries) AIDaftarSantri(ctx context.Context, f models.AISantriDaftarFil
 	}
 	rows, err := q.db.QueryContext(ctx, `SELECT `+aiSantriRingkasCols+`, s.jenis_kelamin,
 	 COALESCE(substr(s.tanggal_daftar, 1, 10), ''), COALESCE(substr(s.mulai_belajar, 1, 10), ''),
-	 COALESCE(k.is_aktif, 0), s.is_lengkap`+from+`
+	 COALESCE(k.is_aktif, 0), s.is_lengkap, s.status_alasan, s.status_alasan_kategori`+from+`
 	 ORDER BY s.nama COLLATE NOCASE, s.id LIMIT ? OFFSET ?`, append(args, f.Limit, f.Offset)...)
 	if err != nil {
 		return nil, 0, err
@@ -621,7 +626,7 @@ func (q *Queries) AIDaftarSantri(ctx context.Context, f models.AISantriDaftarFil
 	for rows.Next() {
 		var r models.AISantriDaftar
 		var aktif, lengkap int64
-		if err := scanAISantriRingkas(rows, &r.AISantriRingkas, &r.JenisKelamin, &r.TanggalDaftar, &r.MulaiBelajar, &aktif, &lengkap); err != nil {
+		if err := scanAISantriRingkas(rows, &r.AISantriRingkas, &r.JenisKelamin, &r.TanggalDaftar, &r.MulaiBelajar, &aktif, &lengkap, &r.StatusAlasan, &r.StatusAlasanKategori); err != nil {
 			return nil, 0, err
 		}
 		r.KelasAktif, r.DataLengkap = aktif == 1, lengkap == 1

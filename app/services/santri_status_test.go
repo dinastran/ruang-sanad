@@ -2,7 +2,9 @@ package services
 
 import (
 	"database/sql"
+	"os"
 	"path/filepath"
+	"regexp"
 	"testing"
 	"time"
 
@@ -102,11 +104,31 @@ func TestUbahStatusCutiMemegangKursiDanTercatat(t *testing.T) {
 	require.Equal(t, "Admin Kelas", riwayat[0].DibuatOlehNama)
 }
 
+func TestUbahStatusNonaktifKategoriAlasan(t *testing.T) {
+	f := setupSantriStatus(t, 20)
+	require.NoError(t, f.service.UbahStatus(f.kelasID, f.santriID, f.adminID, models.UpdateSantriStatusRequest{Status: "nonaktif", AlasanKategori: "jadwal"}))
+	s := f.santriRow(t)
+	require.Equal(t, "Jadwal tidak cocok", s.StatusAlasan)
+	require.Equal(t, "jadwal", s.StatusAlasanKategori)
+	riwayat, err := f.service.ListRiwayatKelas(f.kelasID)
+	require.NoError(t, err)
+	require.Equal(t, "jadwal", riwayat[0].AlasanKategori)
+
+	// Kembali aktif mengosongkan kategori.
+	require.NoError(t, f.service.UbahStatus(f.kelasID, f.santriID, f.adminID, models.UpdateSantriStatusRequest{Status: "aktif"}))
+	require.Empty(t, f.santriRow(t).StatusAlasanKategori)
+
+	require.NoError(t, f.service.UbahStatus(f.kelasID, f.santriID, f.adminID, models.UpdateSantriStatusRequest{Status: "nonaktif", AlasanKategori: "materi_sulit", Alasan: "belum lancar makharij"}))
+	require.Equal(t, "Materi terlalu sulit: belum lancar makharij", f.santriRow(t).StatusAlasan)
+}
+
 func TestUbahStatusNonaktifMelepasKursi(t *testing.T) {
 	f := setupSantriStatus(t, 20)
-	require.NoError(t, f.service.UbahStatus(f.kelasID, f.santriID, f.adminID, models.UpdateSantriStatusRequest{Status: "nonaktif", Alasan: "Pindah kota", CutiMulai: "2026-09-01", CutiSelesai: "2026-09-30"}))
+	require.NoError(t, f.service.UbahStatus(f.kelasID, f.santriID, f.adminID, models.UpdateSantriStatusRequest{Status: "nonaktif", AlasanKategori: "lainnya", Alasan: "Pindah kota", CutiMulai: "2026-09-01", CutiSelesai: "2026-09-30"}))
 	s := f.santriRow(t)
 	require.Equal(t, "nonaktif", s.Status)
+	require.Equal(t, "Lainnya: Pindah kota", s.StatusAlasan)
+	require.Equal(t, "lainnya", s.StatusAlasanKategori)
 	require.Empty(t, s.CutiMulai, "tanggal cuti diabaikan untuk nonaktif")
 	require.Equal(t, int64(0), f.jumlahSantri(t))
 
@@ -124,6 +146,9 @@ func TestUbahStatusValidasi(t *testing.T) {
 	}{
 		{"status tidak dikenal", models.UpdateSantriStatusRequest{Status: "tidak_lanjut", Alasan: "x"}},
 		{"nonaktif tanpa alasan", models.UpdateSantriStatusRequest{Status: "nonaktif"}},
+		{"nonaktif hanya teks bebas", models.UpdateSantriStatusRequest{Status: "nonaktif", Alasan: "Pindah kota"}},
+		{"nonaktif kategori tidak dikenal", models.UpdateSantriStatusRequest{Status: "nonaktif", AlasanKategori: "bosan"}},
+		{"nonaktif lainnya tanpa keterangan", models.UpdateSantriStatusRequest{Status: "nonaktif", AlasanKategori: "lainnya", Alasan: "  "}},
 		{"cuti tanpa alasan", models.UpdateSantriStatusRequest{Status: "cuti", CutiMulai: "2026-09-22", CutiSelesai: "2026-09-30"}},
 		{"cuti tanpa tanggal", models.UpdateSantriStatusRequest{Status: "cuti", Alasan: "x"}},
 		{"selesai sebelum mulai", cutiReq("2026-09-30", "2026-09-25")},
@@ -149,7 +174,7 @@ func TestUbahStatusDitolakUntukTidakLanjutDanKelasLain(t *testing.T) {
 
 func TestAktifkanDariNonaktifDitolakSaatKelasPenuh(t *testing.T) {
 	f := setupSantriStatus(t, 2)
-	require.NoError(t, f.service.UbahStatus(f.kelasID, f.santriID, f.adminID, models.UpdateSantriStatusRequest{Status: "nonaktif", Alasan: "x"}))
+	require.NoError(t, f.service.UbahStatus(f.kelasID, f.santriID, f.adminID, models.UpdateSantriStatusRequest{Status: "nonaktif", AlasanKategori: "lainnya", Alasan: "x"}))
 	f.insertSantri(t, "Budi", "aktif")
 	f.insertSantri(t, "Umar", "cuti")
 	err := f.service.UbahStatus(f.kelasID, f.santriID, f.adminID, models.UpdateSantriStatusRequest{Status: "aktif"})
@@ -290,11 +315,11 @@ func TestUbahStatusSantriDariDataSantriMengikutiAturanKelas(t *testing.T) {
 	f := setupSantriStatus(t, 2)
 	_, err := f.db.Exec(`INSERT INTO pertemuan (kelas_id, pertemuan_ke, tanggal, status) VALUES (?, 1, '2026-09-22', 'berlangsung')`, f.kelasID)
 	require.NoError(t, err)
-	require.ErrorIs(t, f.service.UbahStatusSantri(f.santriID, f.adminID, models.UpdateSantriStatusRequest{Status: "nonaktif", Alasan: "x"}), ErrRosterPertemuanBerlangsung)
+	require.ErrorIs(t, f.service.UbahStatusSantri(f.santriID, f.adminID, models.UpdateSantriStatusRequest{Status: "nonaktif", AlasanKategori: "lainnya", Alasan: "x"}), ErrRosterPertemuanBerlangsung)
 	_, err = f.db.Exec(`UPDATE pertemuan SET status = 'selesai'`)
 	require.NoError(t, err)
 
-	require.NoError(t, f.service.UbahStatusSantri(f.santriID, f.adminID, models.UpdateSantriStatusRequest{Status: "nonaktif", Alasan: "Mengundurkan diri"}))
+	require.NoError(t, f.service.UbahStatusSantri(f.santriID, f.adminID, models.UpdateSantriStatusRequest{Status: "nonaktif", AlasanKategori: "lainnya", Alasan: "Mengundurkan diri"}))
 	require.Equal(t, "nonaktif", f.santriRow(t).Status)
 
 	f.insertSantri(t, "Budi", "aktif")
@@ -311,7 +336,7 @@ func TestUbahStatusSantriTanpaKelas(t *testing.T) {
 	_, err := f.db.Exec(`UPDATE santri SET kelas_id = NULL WHERE id = ?`, f.santriID)
 	require.NoError(t, err)
 
-	require.NoError(t, f.service.UbahStatusSantri(f.santriID, f.adminID, models.UpdateSantriStatusRequest{Status: "nonaktif", Alasan: "Belum siap"}))
+	require.NoError(t, f.service.UbahStatusSantri(f.santriID, f.adminID, models.UpdateSantriStatusRequest{Status: "nonaktif", AlasanKategori: "lainnya", Alasan: "Belum siap"}))
 	require.NoError(t, f.service.UbahStatusSantri(f.santriID, f.adminID, cutiReq("2026-09-22", "2026-09-30")))
 	s := f.santriRow(t)
 	require.Equal(t, "cuti", s.Status)
@@ -343,10 +368,10 @@ func TestUbahStatusOlehKeuanganBisaMembukaTidakLanjut(t *testing.T) {
 	f.insertSantri(t, "Umar", "aktif")
 	require.ErrorContains(t, f.service.UbahStatusOlehKeuangan(f.santriID, f.adminID, cutiReq("2026-09-22", "2026-09-30")), "penuh")
 
-	require.NoError(t, f.service.UbahStatusOlehKeuangan(f.santriID, f.adminID, models.UpdateSantriStatusRequest{Status: "nonaktif", Alasan: "Mengundurkan diri"}))
+	require.NoError(t, f.service.UbahStatusOlehKeuangan(f.santriID, f.adminID, models.UpdateSantriStatusRequest{Status: "nonaktif", AlasanKategori: "lainnya", Alasan: "Mengundurkan diri"}))
 	s := f.santriRow(t)
 	require.Equal(t, "nonaktif", s.Status)
-	require.Equal(t, "Mengundurkan diri", s.StatusAlasan)
+	require.Equal(t, "Lainnya: Mengundurkan diri", s.StatusAlasan)
 	require.Empty(t, s.KeteranganTidakLanjut)
 	require.Equal(t, "Juli 2026", s.InfaqTerakhir)
 
@@ -354,4 +379,20 @@ func TestUbahStatusOlehKeuanganBisaMembukaTidakLanjut(t *testing.T) {
 	require.NoError(t, f.db.QueryRow(`SELECT status_lama, status_baru FROM santri_status_log WHERE santri_id = ? ORDER BY id DESC LIMIT 1`, f.santriID).Scan(&lama, &baru))
 	require.Equal(t, "tidak_lanjut", lama)
 	require.Equal(t, "nonaktif", baru)
+}
+
+// The modal's category list must match the server's validation list.
+func TestKategoriAlasanNonaktifSamaDenganFrontend(t *testing.T) {
+	src, err := os.ReadFile("../../frontend/src/lib/alasanNonaktif.ts")
+	require.NoError(t, err)
+	re := regexp.MustCompile(`\{ kode: "([a-z_]+)", label: "([^"]+)" \}`)
+	var fe [][2]string
+	for _, m := range re.FindAllStringSubmatch(string(src), -1) {
+		fe = append(fe, [2]string{m[1], m[2]})
+	}
+	var be [][2]string
+	for _, k := range KategoriAlasanNonaktif {
+		be = append(be, [2]string{k.Kode, k.Label})
+	}
+	require.Equal(t, be, fe)
 }

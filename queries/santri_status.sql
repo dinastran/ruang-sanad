@@ -1,16 +1,16 @@
 -- name: UpdateSantriStatusDetail :exec
 UPDATE santri
-SET status = ?, status_alasan = ?, cuti_mulai = ?, cuti_selesai = ?, updated_at = ?
+SET status = ?, status_alasan = ?, status_alasan_kategori = ?, cuti_mulai = ?, cuti_selesai = ?, updated_at = ?
 WHERE id = ?;
 
 -- name: CreateSantriStatusLog :exec
 INSERT INTO santri_status_log (
-    santri_id, kelas_id, status_lama, status_baru, alasan, cuti_mulai, cuti_selesai, dibuat_oleh
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+    santri_id, kelas_id, status_lama, status_baru, alasan, alasan_kategori, cuti_mulai, cuti_selesai, dibuat_oleh
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: ListSantriStatusLogByKelas :many
 SELECT l.id, l.santri_id, s.nama AS santri_nama, l.status_lama, l.status_baru,
-       l.alasan, l.cuti_mulai, l.cuti_selesai, COALESCE(u.name, '') AS dibuat_oleh_nama,
+       l.alasan, l.alasan_kategori, l.cuti_mulai, l.cuti_selesai, COALESCE(u.name, '') AS dibuat_oleh_nama,
        l.created_at
 FROM santri_status_log l
 JOIN santri s ON s.id = l.santri_id

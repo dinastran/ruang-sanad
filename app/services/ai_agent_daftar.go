@@ -58,11 +58,12 @@ func (s *AIAgentService) daftarTools() []AITool {
 		{
 			Name:  "daftar_santri",
 			Title: "Daftar santri",
-			Description: "Daftar lengkap santri (nama, ID, status, kelas, guru, level, tipe, angkatan, tanggal daftar) dengan filter bebas. " +
+			Description: "Daftar lengkap santri (nama, ID, status, kelas, guru, level, tipe, angkatan, tanggal daftar, alasan status) dengan filter bebas. " +
 				"Pakai ini untuk menjawab \"siapa saja\" di balik angka ringkasan, mis. tanpa_kelas_aktif=true (santri aktif belum punya kelas aktif) " +
 				"atau belum_lengkap=true (data belum lengkap). Hasil berhalaman; ikuti ada_halaman_berikut.",
 			InputSchema: aiSchema(aiWithPaging(map[string]any{
 				"status":            aiEnumProp("Status santri. Kosong = semua status.", "aktif", "cuti", "nonaktif", "tidak_lanjut"),
+				"alasan_kategori":   aiEnumProp("Kategori alasan nonaktif baku (status_alasan_kategori). belum_dikategorikan = santri nonaktif tanpa kategori (data lama).", append(aiKodeAlasanNonaktif(), aiAlasanBelumDikategorikan)...),
 				"tanpa_kelas_aktif": aiProp("boolean", "true = hanya santri yang tidak punya kelas atau kelasnya nonaktif (definisi dashboard: pakai bersama status=aktif)."),
 				"belum_lengkap":     aiProp("boolean", "true = hanya santri yang datanya belum lengkap (definisi dashboard: pakai bersama status=aktif)."),
 				"kelas_id":          aiIntProp("Hanya santri di kelas ini.", 1, math.MaxInt32),
@@ -127,6 +128,9 @@ func (s *AIAgentService) toolDaftarSantri(ctx context.Context, p *models.AIPrinc
 	var f models.AISantriDaftarFilter
 	var err error
 	if f.Status, err = a.enum("status", "", "aktif", "cuti", "nonaktif", "tidak_lanjut"); err != nil {
+		return nil, err
+	}
+	if f.AlasanKategori, err = a.enum("alasan_kategori", "", append(aiKodeAlasanNonaktif(), aiAlasanBelumDikategorikan)...); err != nil {
 		return nil, err
 	}
 	if f.KelasID, err = a.int("kelas_id", 0, 0, math.MaxInt32); err != nil {

@@ -69,9 +69,39 @@ func NewSantriStatusService(querier *queries.Querier) *SantriStatusService {
 	return &SantriStatusService{querier: querier, now: time.Now}
 }
 
+// KategoriAlasanNonaktif lists the standard nonaktif reasons (code, label) in
+// display order. Keep in sync with frontend/src/lib/alasanNonaktif.ts.
+var KategoriAlasanNonaktif = []struct{ Kode, Label string }{
+	{"jadwal", "Jadwal tidak cocok"},
+	{"biaya", "Biaya"},
+	{"menunggu_kelas", "Menunggu kelas terlalu lama"},
+	{"guru", "Guru"},
+	{"materi_sulit", "Materi terlalu sulit"},
+	{"materi_mudah", "Materi terlalu mudah"},
+	{"sibuk", "Sibuk / prioritas lain"},
+	{"kesehatan_keluarga", "Kesehatan / keluarga"},
+	{"kendala_teknis", "Kendala teknis"},
+	{"pindah_lembaga", "Pindah ke lembaga lain"},
+	{"tidak_ada_kabar", "Tidak ada kabar"},
+	{"selesai", "Selesai program / khatam"},
+	{"lainnya", "Lainnya"},
+}
+
+const kategoriAlasanLainnya = "lainnya"
+
+func labelKategoriAlasanNonaktif(kode string) (string, bool) {
+	for _, k := range KategoriAlasanNonaktif {
+		if k.Kode == kode {
+			return k.Label, true
+		}
+	}
+	return "", false
+}
+
 type statusSantriBaru struct {
 	status      string
 	alasan      string
+	kategori    string
 	cutiMulai   string
 	cutiSelesai string
 }
@@ -83,8 +113,24 @@ func (s *SantriStatusService) validasi(req models.UpdateSantriStatusRequest) (st
 		baru.alasan = ""
 		return baru, nil
 	case StatusSantriNonaktif:
-		if baru.alasan == "" {
-			return baru, errors.New("alasan nonaktif wajib diisi")
+		kode := strings.TrimSpace(req.AlasanKategori)
+		if kode == "" {
+			return baru, errors.New("pilih alasan nonaktif")
+		}
+		label, ok := labelKategoriAlasanNonaktif(kode)
+		if !ok {
+			return baru, errors.New("alasan nonaktif tidak dikenal")
+		}
+		if kode == kategoriAlasanLainnya && baru.alasan == "" {
+			return baru, errors.New("keterangan wajib diisi bila alasan Lainnya")
+		}
+		// status_alasan stays readable everywhere it is already shown;
+		// the code is stored separately for reporting.
+		baru.kategori = kode
+		if baru.alasan != "" {
+			baru.alasan = label + ": " + baru.alasan
+		} else {
+			baru.alasan = label
 		}
 		return baru, nil
 	case StatusSantriCuti:
@@ -226,24 +272,26 @@ func (s *SantriStatusService) simpan(ctx context.Context, q *queries.Querier, sa
 // status in the history (used for scheduled cuti, which stays aktif for now).
 func (s *SantriStatusService) simpanDenganLabel(ctx context.Context, q *queries.Querier, santri queries.Santri, baru statusSantriBaru, logStatus string, actor sql.NullInt64) error {
 	if err := q.UpdateSantriStatusDetail(ctx, queries.UpdateSantriStatusDetailParams{
-		Status:       baru.status,
-		StatusAlasan: baru.alasan,
-		CutiMulai:    baru.cutiMulai,
-		CutiSelesai:  baru.cutiSelesai,
-		UpdatedAt:    s.now(),
-		ID:           santri.ID,
+		Status:               baru.status,
+		StatusAlasan:         baru.alasan,
+		StatusAlasanKategori: baru.kategori,
+		CutiMulai:            baru.cutiMulai,
+		CutiSelesai:          baru.cutiSelesai,
+		UpdatedAt:            s.now(),
+		ID:                   santri.ID,
 	}); err != nil {
 		return err
 	}
 	return q.CreateSantriStatusLog(ctx, queries.CreateSantriStatusLogParams{
-		SantriID:    santri.ID,
-		KelasID:     santri.KelasID,
-		StatusLama:  santri.Status,
-		StatusBaru:  logStatus,
-		Alasan:      baru.alasan,
-		CutiMulai:   baru.cutiMulai,
-		CutiSelesai: baru.cutiSelesai,
-		DibuatOleh:  actor,
+		SantriID:       santri.ID,
+		KelasID:        santri.KelasID,
+		StatusLama:     santri.Status,
+		StatusBaru:     logStatus,
+		Alasan:         baru.alasan,
+		AlasanKategori: baru.kategori,
+		CutiMulai:      baru.cutiMulai,
+		CutiSelesai:    baru.cutiSelesai,
+		DibuatOleh:     actor,
 	})
 }
 
@@ -393,6 +441,7 @@ func (s *SantriStatusService) ListRiwayatKelas(kelasID int64) ([]models.SantriSt
 			StatusLama:     r.StatusLama,
 			StatusBaru:     r.StatusBaru,
 			Alasan:         r.Alasan,
+			AlasanKategori: r.AlasanKategori,
 			CutiMulai:      r.CutiMulai,
 			CutiSelesai:    r.CutiSelesai,
 			DibuatOlehNama: r.DibuatOlehNama,

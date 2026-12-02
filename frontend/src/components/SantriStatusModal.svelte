@@ -4,6 +4,7 @@
 	import StatusBadge from "@components/StatusBadge.svelte";
 	import type { Flash } from "@lib/types";
 	import { Toast } from "@lib/notifications/toast";
+	import { KATEGORI_ALASAN_NONAKTIF, KATEGORI_ALASAN_LAINNYA } from "@lib/alasanNonaktif";
 
 	interface SantriStatusTarget {
 		id: number;
@@ -47,12 +48,16 @@
 	let cutiMulai = $state(santri.cuti_mulai ? santri.cuti_mulai : hariIni());
 	// svelte-ignore state_referenced_locally
 	let cutiSelesai = $state(santri.cuti_selesai);
+	// Nonaktif: kategori baku wajib; keterangan opsional kecuali "Lainnya".
+	let alasanKategori = $state("");
+	let keteranganNonaktif = $state("");
 	let isLoading = $state(false);
 
 	let formValid = $derived.by(() => {
 		// aktif -> aktif is allowed only to cancel a scheduled cuti.
 		if (statusBaru === santri.status && statusBaru !== "cuti" && !(statusBaru === "aktif" && santri.cuti_mulai)) return false;
 		if (statusBaru === "aktif") return true;
+		if (statusBaru === "nonaktif") return !!alasanKategori && (alasanKategori !== KATEGORI_ALASAN_LAINNYA || !!keteranganNonaktif.trim());
 		if (!statusAlasan.trim()) return false;
 		if (statusBaru === "cuti") return !!cutiMulai && !!cutiSelesai && cutiSelesai >= cutiMulai;
 		return true;
@@ -63,7 +68,8 @@
 		isLoading = true;
 		router.put(action, {
 			status: statusBaru,
-			alasan: statusBaru === "aktif" ? "" : statusAlasan.trim(),
+			alasan_kategori: statusBaru === "nonaktif" ? alasanKategori : "",
+			alasan: statusBaru === "nonaktif" ? keteranganNonaktif.trim() : statusBaru === "cuti" ? statusAlasan.trim() : "",
 			cuti_mulai: statusBaru === "cuti" ? cutiMulai : "",
 			cuti_selesai: statusBaru === "cuti" ? cutiSelesai : "",
 		}, {
@@ -133,10 +139,28 @@
 			</div>
 		{/if}
 
-		{#if statusBaru !== "aktif"}
+		{#if statusBaru === "nonaktif"}
+			<fieldset class="mb-4">
+				<legend class="text-xs font-semibold uppercase tracking-wider text-neutral-500 mb-2">Alasan utama <span class="text-red-500">*</span></legend>
+				<div class="grid grid-cols-2 gap-1.5">
+					{#each KATEGORI_ALASAN_NONAKTIF as k (k.kode)}
+						<label class="flex cursor-pointer items-center rounded-lg border px-2.5 py-2 text-xs font-medium leading-snug transition-colors {alasanKategori === k.kode ? 'border-brand-500 bg-brand-400/10 text-brand-700 dark:text-brand-300' : 'border-neutral-300 dark:border-neutral-700/80 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'} {k.kode === KATEGORI_ALASAN_LAINNYA ? 'col-span-2' : ''}">
+							<input type="radio" class="sr-only" name="alasan_kategori" value={k.kode} bind:group={alasanKategori} />
+							{k.label}
+						</label>
+					{/each}
+				</div>
+			</fieldset>
+			<label class="block mb-4">
+				<span class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Keterangan {#if alasanKategori === KATEGORI_ALASAN_LAINNYA}<span class="text-red-500">*</span>{:else}<span class="normal-case tracking-normal font-normal">(opsional)</span>{/if}</span>
+				<textarea bind:value={keteranganNonaktif} rows="2" maxlength="300" placeholder={alasanKategori === KATEGORI_ALASAN_LAINNYA ? "Tuliskan alasannya" : "Detail tambahan, contoh: bentrok jam kerja shift"} class="mt-1 w-full px-3 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white outline-none text-sm"></textarea>
+			</label>
+		{/if}
+
+		{#if statusBaru === "cuti"}
 			<label class="block mb-4">
 				<span class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Alasan <span class="text-red-500">*</span></span>
-				<textarea bind:value={statusAlasan} rows="3" placeholder={statusBaru === "cuti" ? "Contoh: sakit, safar, melahirkan" : "Contoh: mengundurkan diri, pindah domisili"} class="mt-1 w-full px-3 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white outline-none text-sm"></textarea>
+				<textarea bind:value={statusAlasan} rows="3" placeholder="Contoh: sakit, safar, melahirkan" class="mt-1 w-full px-3 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white outline-none text-sm"></textarea>
 			</label>
 		{/if}
 
