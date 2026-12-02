@@ -177,6 +177,7 @@ func (s *SapaService) device(ctx context.Context) (string, error) {
 
 type sapaSantriData struct {
 	Nama, Kelas, Guru, Jadwal string
+	GuruJenisKelamin          string // "L", "P", atau kosong
 	Mulai                     time.Time
 	MulaiValid                bool
 }
@@ -191,6 +192,50 @@ func sapaPanggilan(nama string) string {
 	}
 	return "Kak"
 }
+
+// sapaGuruPrefiks are titles that may already sit in a guru's name or right
+// before {guru} in a template; they are dropped so the title is never doubled.
+var sapaGuruPrefiks = []string{"ustadzah", "ustadz", "ustazah", "ustaz", "ust."}
+
+// sapaGuru renders a guru as "Ustadz <nama depan>" (L) or "Ustadzah <nama
+// depan>" (P). With unknown gender only the first name is used, so a santri
+// is never greeted with the wrong title.
+func sapaGuru(nama, jenisKelamin string) string {
+	var depan string
+	for _, w := range strings.Fields(nama) {
+		if sapaAdalahGelarGuru(w) {
+			continue
+		}
+		if strings.TrimFunc(w, func(r rune) bool { return !unicode.IsLetter(r) }) != "" {
+			depan = strings.TrimRight(w, ",.")
+			break
+		}
+	}
+	if depan == "" {
+		return ""
+	}
+	switch strings.ToUpper(strings.TrimSpace(jenisKelamin)) {
+	case "L":
+		return "Ustadz " + depan
+	case "P":
+		return "Ustadzah " + depan
+	}
+	return depan
+}
+
+func sapaAdalahGelarGuru(w string) bool {
+	w = strings.ToLower(w)
+	for _, p := range sapaGuruPrefiks {
+		if w == p {
+			return true
+		}
+	}
+	return false
+}
+
+// sapaGuruTitelRe matches a title typed right before {guru} in a template
+// ("Ustadzah {guru}"), which {guru} now supplies itself.
+var sapaGuruTitelRe = regexp.MustCompile(`(?i)\b(?:ustadzah|ustadz|ustazah|ustaz|ust\.)\s*(?:/\s*ah\s*)?\{guru\}`)
 
 // sapaLamaBelajar formats the time since start in words.
 func sapaLamaBelajar(mulai, hari time.Time) string {
@@ -229,11 +274,12 @@ func sapaRender(isi string, d sapaSantriData, pengirim string, hari time.Time) s
 	if d.MulaiValid {
 		lama = sapaLamaBelajar(d.Mulai, hari)
 	}
+	isi = sapaGuruTitelRe.ReplaceAllString(isi, "{guru}")
 	r := strings.NewReplacer(
 		"{panggilan}", sapaPanggilan(d.Nama),
 		"{nama}", or(d.Nama, "Kakak"),
 		"{kelas}", or(d.Kelas, "kelas Kakak"),
-		"{guru}", or(d.Guru, "guru kelas"),
+		"{guru}", or(sapaGuru(d.Guru, d.GuruJenisKelamin), "guru kelas"),
 		"{jadwal}", or(d.Jadwal, "yang sudah dipilih"),
 		"{lama_belajar}", lama,
 		"{pengirim}", or(pengirim, "Admin Kelas Ruang Sanad"),
@@ -472,7 +518,7 @@ func (s *SapaService) IsiAntrean(ctx context.Context, tanggal string) (int, erro
 			break
 		}
 		mulai, okMulai := sapaMulai(c.row)
-		pesan := sapaRender(t.Isi, sapaSantriData{Nama: c.row.Nama, Kelas: c.row.NamaKelas, Guru: c.row.GuruNama, Jadwal: c.row.Jadwal, Mulai: mulai, MulaiValid: okMulai}, set.NamaPengirim, hari)
+		pesan := sapaRender(t.Isi, sapaSantriData{Nama: c.row.Nama, Kelas: c.row.NamaKelas, Guru: c.row.GuruNama, GuruJenisKelamin: c.row.GuruJenisKelamin, Jadwal: c.row.Jadwal, Mulai: mulai, MulaiValid: okMulai}, set.NamaPengirim, hari)
 		urutan++
 		if _, err := s.querier.CreateSapaAntrean(ctx, queries.CreateSapaAntreanParams{
 			SantriID: c.row.ID, Tanggal: tanggal, Urutan: urutan, Prioritas: c.prioritas, Alasan: c.alasan,
@@ -757,6 +803,9 @@ func (s *SapaService) Halaman(ctx context.Context) (models.SapaHalaman, error) {
 	}
 	for _, t := range tpl {
 		out.Template = append(out.Template, models.SapaTemplate{ID: t.ID, Tema: t.Tema, Nama: t.Nama, Isi: t.Isi, IsAktif: t.IsAktif == 1})
+	}
+	if out.GuruTanpaJenisKelamin, err = s.querier.ListGuruSapaTanpaJenisKelamin(ctx); err != nil {
+		return out, err
 	}
 	opt, err := s.querier.ListSapaOptout(ctx)
 	if err != nil {
@@ -1048,7 +1097,7 @@ func (s *SapaService) TambahManual(ctx context.Context, actorID, santriID int64,
 	for _, r := range rows {
 		if r.ID == santriID {
 			mulai, okMulai := sapaMulai(r)
-			data = sapaSantriData{Nama: r.Nama, Kelas: r.NamaKelas, Guru: r.GuruNama, Jadwal: r.Jadwal, Mulai: mulai, MulaiValid: okMulai}
+			data = sapaSantriData{Nama: r.Nama, Kelas: r.NamaKelas, Guru: r.GuruNama, GuruJenisKelamin: r.GuruJenisKelamin, Jadwal: r.Jadwal, Mulai: mulai, MulaiValid: okMulai}
 		}
 	}
 	if data.Nama == "" {

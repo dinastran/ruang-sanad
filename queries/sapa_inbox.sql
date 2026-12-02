@@ -82,7 +82,8 @@ SELECT COUNT(*) FROM riayah_kontak WHERE santri_id = ? AND tanggal = ? AND jenis
 
 -- name: GetSantriKonteksSapa :one
 SELECT s.id, s.nama, s.no_wa, s.status, s.tanggal_daftar, s.mulai_belajar,
-    COALESCE(k.nama_kelas, '') AS nama_kelas, COALESCE(k.jadwal, '') AS jadwal, COALESCE(g.nama, '') AS guru_nama
+    COALESCE(k.nama_kelas, '') AS nama_kelas, COALESCE(k.jadwal, '') AS jadwal, COALESCE(g.nama, '') AS guru_nama,
+    COALESCE(g.jenis_kelamin, '') AS guru_jenis_kelamin
 FROM santri s
 LEFT JOIN kelas k ON k.id = s.kelas_id
 LEFT JOIN guru g ON g.id = k.guru_id

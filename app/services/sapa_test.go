@@ -126,6 +126,30 @@ func TestSapaRenderFillsAndFallsBack(t *testing.T) {
 	require.NoError(t, sapaCekVariabel("Halo {nama} dari {pengirim}"))
 }
 
+func TestSapaGuruSapaan(t *testing.T) {
+	cases := []struct{ nama, jk, want string }{
+		{"Ahmad Rif'an Najih", "L", "Ustadz Ahmad"},
+		{"Lufi Vidiasari S.Ak", "P", "Ustadzah Lufi"},
+		{"Ustadzah Hana", "p", "Ustadzah Hana"},
+		{"Ustadz Ali", "L", "Ustadz Ali"},
+		{"Kasmawati", "", "Kasmawati"},
+		{"Ust. Ali", "", "Ali"},
+		{"", "L", ""},
+	}
+	for _, c := range cases {
+		require.Equal(t, c.want, sapaGuru(c.nama, c.jk), c.nama)
+	}
+	hari := time.Date(2026, 12, 1, 0, 0, 0, 0, wib)
+	d := sapaSantriData{Nama: "Aisyah", Guru: "Niken Ayu Dinda Sari", GuruJenisKelamin: "P"}
+	require.Equal(t, "belajar bersama Ustadzah Niken", sapaRender("belajar bersama {guru}", d, "", hari))
+	// A title typed before {guru} in an older template is not doubled.
+	require.Equal(t, "bersama Ustadzah Niken, Ustadzah Niken", sapaRender("bersama Ustadzah {guru}, ustadz/ah {guru}", d, "", hari))
+	d.GuruJenisKelamin = ""
+	require.Equal(t, "bersama Niken", sapaRender("bersama Ustadzah {guru}", d, "", hari))
+	require.Equal(t, "Niken Ayu Dinda Sari (sebut: Ustadzah Niken)", sapaGuruKonteks("Niken Ayu Dinda Sari", "P"))
+	require.Equal(t, "Kasmawati", sapaGuruKonteks("Kasmawati", ""))
+}
+
 func TestSapaTickOffBuildsTomorrowOnly(t *testing.T) {
 	f := setupSapa(t)
 	res, err := f.svc.Tick(context.Background())
@@ -269,6 +293,12 @@ func TestSapaAdminActions(t *testing.T) {
 	require.EqualValues(t, 5, page.Ringkasan.SantriAktif) // 6 aktif - 1 optout
 	require.Equal(t, "admin-kelas", page.Ringkasan.Perangkat)
 	require.Len(t, page.Optout, 1)
+	require.Equal(t, []string{"Ustadz Ali"}, page.GuruTanpaJenisKelamin)
+	_, err = f.db.Exec(`UPDATE guru SET jenis_kelamin = 'L' WHERE id = 1`)
+	require.NoError(t, err)
+	page, err = f.svc.Halaman(ctx)
+	require.NoError(t, err)
+	require.Empty(t, page.GuruTanpaJenisKelamin)
 }
 
 func TestGowaSenderRequest(t *testing.T) {

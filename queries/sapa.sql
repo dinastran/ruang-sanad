@@ -29,7 +29,7 @@ UPDATE sapa_template SET tema = ?, nama = ?, isi = ?, is_aktif = ?, updated_at =
 -- terakhir dihitung dari riayah_kontak (semua jenis kecuali tutup_alpa).
 SELECT s.id, s.nama, s.no_wa, s.jenis_kelamin, s.tanggal_daftar, s.mulai_belajar,
     COALESCE(k.nama_kelas, '') AS nama_kelas, COALESCE(k.jadwal, '') AS jadwal,
-    COALESCE(g.nama, '') AS guru_nama,
+    COALESCE(g.nama, '') AS guru_nama, COALESCE(g.jenis_kelamin, '') AS guru_jenis_kelamin,
     CAST(COALESCE((SELECT MAX(rk.tanggal) FROM riayah_kontak rk
         WHERE rk.santri_id = s.id AND rk.jenis <> 'tutup_alpa'), '') AS TEXT) AS kontak_terakhir,
     CAST(COALESCE((SELECT MAX(sa.tanggal) FROM sapa_antrean sa
@@ -159,3 +159,13 @@ WHERE sa.status = 'terkirim' AND sa.uji = 0 AND s.status = 'aktif' AND sa.tangga
 -- name: BatalkanSapaSantri :exec
 UPDATE sapa_antrean SET status = 'batal', last_error = 'santri tidak ingin disapa otomatis', updated_at = ?
 WHERE santri_id = ? AND status = 'antre';
+
+-- name: ListGuruSapaTanpaJenisKelamin :many
+-- Guru aktif yang mengajar santri aktif tetapi jenis kelaminnya belum diisi,
+-- sehingga {guru} tidak bisa diberi sapaan Ustadz/Ustadzah.
+SELECT DISTINCT g.nama
+FROM guru g
+JOIN kelas k ON k.guru_id = g.id
+JOIN santri s ON s.kelas_id = k.id AND s.status = 'aktif'
+WHERE g.is_aktif = 1 AND g.jenis_kelamin NOT IN ('L', 'P')
+ORDER BY g.nama;

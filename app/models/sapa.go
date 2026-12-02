@@ -89,6 +89,9 @@ type SapaHalaman struct {
 	Template     []SapaTemplate    `json:"template"`
 	Optout       []SapaOptout      `json:"optout"`
 	Variabel     []string          `json:"variabel"`
+	// GuruTanpaJenisKelamin: guru aktif yang jenis kelaminnya kosong, sehingga
+	// {guru} tampil tanpa Ustadz/Ustadzah.
+	GuruTanpaJenisKelamin []string `json:"guru_tanpa_jenis_kelamin"`
 }
 
 type SapaPercakapan struct {
