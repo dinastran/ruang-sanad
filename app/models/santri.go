@@ -125,10 +125,14 @@ type SantriListResponse struct {
 // UpdateSantriStatusRequest is submitted by Admin Kelas from the class detail
 // page. CutiMulai/CutiSelesai (YYYY-MM-DD) are required only for status cuti.
 type UpdateSantriStatusRequest struct {
-	Status      string `json:"status"`
-	Alasan      string `json:"alasan"`
-	CutiMulai   string `json:"cuti_mulai"`
-	CutiSelesai string `json:"cuti_selesai"`
+	Status string `json:"status"`
+	// AlasanKategori is required for status nonaktif: one of the standard
+	// codes in services.KategoriAlasanNonaktif. Alasan is then the optional
+	// keterangan (required for "lainnya").
+	AlasanKategori string `json:"alasan_kategori"`
+	Alasan         string `json:"alasan"`
+	CutiMulai      string `json:"cuti_mulai"`
+	CutiSelesai    string `json:"cuti_selesai"`
 }
 
 type SantriStatusLogResponse struct {
@@ -138,23 +142,23 @@ type SantriStatusLogResponse struct {
 	StatusLama     string `json:"status_lama"`
 	StatusBaru     string `json:"status_baru"`
 	Alasan         string `json:"alasan"`
+	AlasanKategori string `json:"alasan_kategori"`
 	CutiMulai      string `json:"cuti_mulai"`
 	CutiSelesai    string `json:"cuti_selesai"`
 	DibuatOlehNama string `json:"dibuat_oleh_nama"`
 	CreatedAt      string `json:"created_at"`
 }
 
-
 type SantriAdminNoteRequest struct {
 	Catatan string `json:"catatan"`
 }
 
 type SantriAdminNoteResponse struct {
-	ID               int64  `json:"id"`
-	SantriID         int64  `json:"santri_id"`
-	Catatan          string `json:"catatan"`
-	AuthorName       string `json:"author_name"`
-	UpdatedByName    string `json:"updated_by_name"`
-	CreatedAt        string `json:"created_at"`
-	UpdatedAt        string `json:"updated_at"`
+	ID            int64  `json:"id"`
+	SantriID      int64  `json:"santri_id"`
+	Catatan       string `json:"catatan"`
+	AuthorName    string `json:"author_name"`
+	UpdatedByName string `json:"updated_by_name"`
+	CreatedAt     string `json:"created_at"`
+	UpdatedAt     string `json:"updated_at"`
 }

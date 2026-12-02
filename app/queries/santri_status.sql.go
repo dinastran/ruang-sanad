@@ -13,19 +13,20 @@ import (
 
 const createSantriStatusLog = `-- name: CreateSantriStatusLog :exec
 INSERT INTO santri_status_log (
-    santri_id, kelas_id, status_lama, status_baru, alasan, cuti_mulai, cuti_selesai, dibuat_oleh
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    santri_id, kelas_id, status_lama, status_baru, alasan, alasan_kategori, cuti_mulai, cuti_selesai, dibuat_oleh
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type CreateSantriStatusLogParams struct {
-	SantriID    int64
-	KelasID     sql.NullInt64
-	StatusLama  string
-	StatusBaru  string
-	Alasan      string
-	CutiMulai   string
-	CutiSelesai string
-	DibuatOleh  sql.NullInt64
+	SantriID       int64
+	KelasID        sql.NullInt64
+	StatusLama     string
+	StatusBaru     string
+	Alasan         string
+	AlasanKategori string
+	CutiMulai      string
+	CutiSelesai    string
+	DibuatOleh     sql.NullInt64
 }
 
 func (q *Queries) CreateSantriStatusLog(ctx context.Context, arg CreateSantriStatusLogParams) error {
@@ -35,6 +36,7 @@ func (q *Queries) CreateSantriStatusLog(ctx context.Context, arg CreateSantriSta
 		arg.StatusLama,
 		arg.StatusBaru,
 		arg.Alasan,
+		arg.AlasanKategori,
 		arg.CutiMulai,
 		arg.CutiSelesai,
 		arg.DibuatOleh,
@@ -43,7 +45,7 @@ func (q *Queries) CreateSantriStatusLog(ctx context.Context, arg CreateSantriSta
 }
 
 const getSantriRosterByKelasID = `-- name: GetSantriRosterByKelasID :many
-SELECT id, id_mahasantri, kelas_kode, nama, jenis_kelamin, nominal, tanggal_daftar, angkatan, usia, domisili, fu, tanggal_vn, hasil_vn, masuk_grup, mulai_belajar, jumlah, level, jadwal, guru, jadwal_catatan, infaq_terakhir, keterangan_tidak_lanjut, tipe, frekuensi, is_lengkap, kelas_id, status, created_by, created_at, updated_at, no_wa, voice_note_url, keterangan_vn, email, pertemuan_awal, angkatan_kelas, status_alasan, cuti_mulai, cuti_selesai FROM santri
+SELECT id, id_mahasantri, kelas_kode, nama, jenis_kelamin, nominal, tanggal_daftar, angkatan, usia, domisili, fu, tanggal_vn, hasil_vn, masuk_grup, mulai_belajar, jumlah, level, jadwal, guru, jadwal_catatan, infaq_terakhir, keterangan_tidak_lanjut, tipe, frekuensi, is_lengkap, kelas_id, status, created_by, created_at, updated_at, no_wa, voice_note_url, keterangan_vn, email, pertemuan_awal, angkatan_kelas, status_alasan, cuti_mulai, cuti_selesai, status_alasan_kategori FROM santri
 WHERE kelas_id = ?
 ORDER BY nama
 `
@@ -98,6 +100,7 @@ func (q *Queries) GetSantriRosterByKelasID(ctx context.Context, kelasID sql.Null
 			&i.StatusAlasan,
 			&i.CutiMulai,
 			&i.CutiSelesai,
+			&i.StatusAlasanKategori,
 		); err != nil {
 			return nil, err
 		}
@@ -113,7 +116,7 @@ func (q *Queries) GetSantriRosterByKelasID(ctx context.Context, kelasID sql.Null
 }
 
 const listSantriCutiBerakhir = `-- name: ListSantriCutiBerakhir :many
-SELECT id, id_mahasantri, kelas_kode, nama, jenis_kelamin, nominal, tanggal_daftar, angkatan, usia, domisili, fu, tanggal_vn, hasil_vn, masuk_grup, mulai_belajar, jumlah, level, jadwal, guru, jadwal_catatan, infaq_terakhir, keterangan_tidak_lanjut, tipe, frekuensi, is_lengkap, kelas_id, status, created_by, created_at, updated_at, no_wa, voice_note_url, keterangan_vn, email, pertemuan_awal, angkatan_kelas, status_alasan, cuti_mulai, cuti_selesai FROM santri
+SELECT id, id_mahasantri, kelas_kode, nama, jenis_kelamin, nominal, tanggal_daftar, angkatan, usia, domisili, fu, tanggal_vn, hasil_vn, masuk_grup, mulai_belajar, jumlah, level, jadwal, guru, jadwal_catatan, infaq_terakhir, keterangan_tidak_lanjut, tipe, frekuensi, is_lengkap, kelas_id, status, created_by, created_at, updated_at, no_wa, voice_note_url, keterangan_vn, email, pertemuan_awal, angkatan_kelas, status_alasan, cuti_mulai, cuti_selesai, status_alasan_kategori FROM santri
 WHERE status = 'cuti' AND cuti_selesai != '' AND cuti_selesai < CAST(?1 AS TEXT)
 ORDER BY id
 `
@@ -168,6 +171,7 @@ func (q *Queries) ListSantriCutiBerakhir(ctx context.Context, hariIni string) ([
 			&i.StatusAlasan,
 			&i.CutiMulai,
 			&i.CutiSelesai,
+			&i.StatusAlasanKategori,
 		); err != nil {
 			return nil, err
 		}
@@ -183,7 +187,7 @@ func (q *Queries) ListSantriCutiBerakhir(ctx context.Context, hariIni string) ([
 }
 
 const listSantriCutiTerjadwal = `-- name: ListSantriCutiTerjadwal :many
-SELECT id, id_mahasantri, kelas_kode, nama, jenis_kelamin, nominal, tanggal_daftar, angkatan, usia, domisili, fu, tanggal_vn, hasil_vn, masuk_grup, mulai_belajar, jumlah, level, jadwal, guru, jadwal_catatan, infaq_terakhir, keterangan_tidak_lanjut, tipe, frekuensi, is_lengkap, kelas_id, status, created_by, created_at, updated_at, no_wa, voice_note_url, keterangan_vn, email, pertemuan_awal, angkatan_kelas, status_alasan, cuti_mulai, cuti_selesai FROM santri
+SELECT id, id_mahasantri, kelas_kode, nama, jenis_kelamin, nominal, tanggal_daftar, angkatan, usia, domisili, fu, tanggal_vn, hasil_vn, masuk_grup, mulai_belajar, jumlah, level, jadwal, guru, jadwal_catatan, infaq_terakhir, keterangan_tidak_lanjut, tipe, frekuensi, is_lengkap, kelas_id, status, created_by, created_at, updated_at, no_wa, voice_note_url, keterangan_vn, email, pertemuan_awal, angkatan_kelas, status_alasan, cuti_mulai, cuti_selesai, status_alasan_kategori FROM santri
 WHERE status = 'aktif' AND cuti_mulai != '' AND cuti_mulai <= CAST(?1 AS TEXT)
 ORDER BY id
 `
@@ -238,6 +242,7 @@ func (q *Queries) ListSantriCutiTerjadwal(ctx context.Context, hariIni string) (
 			&i.StatusAlasan,
 			&i.CutiMulai,
 			&i.CutiSelesai,
+			&i.StatusAlasanKategori,
 		); err != nil {
 			return nil, err
 		}
@@ -254,7 +259,7 @@ func (q *Queries) ListSantriCutiTerjadwal(ctx context.Context, hariIni string) (
 
 const listSantriStatusLogByKelas = `-- name: ListSantriStatusLogByKelas :many
 SELECT l.id, l.santri_id, s.nama AS santri_nama, l.status_lama, l.status_baru,
-       l.alasan, l.cuti_mulai, l.cuti_selesai, COALESCE(u.name, '') AS dibuat_oleh_nama,
+       l.alasan, l.alasan_kategori, l.cuti_mulai, l.cuti_selesai, COALESCE(u.name, '') AS dibuat_oleh_nama,
        l.created_at
 FROM santri_status_log l
 JOIN santri s ON s.id = l.santri_id
@@ -271,6 +276,7 @@ type ListSantriStatusLogByKelasRow struct {
 	StatusLama     string
 	StatusBaru     string
 	Alasan         string
+	AlasanKategori string
 	CutiMulai      string
 	CutiSelesai    string
 	DibuatOlehNama string
@@ -293,6 +299,7 @@ func (q *Queries) ListSantriStatusLogByKelas(ctx context.Context, kelasID sql.Nu
 			&i.StatusLama,
 			&i.StatusBaru,
 			&i.Alasan,
+			&i.AlasanKategori,
 			&i.CutiMulai,
 			&i.CutiSelesai,
 			&i.DibuatOlehNama,
@@ -313,23 +320,25 @@ func (q *Queries) ListSantriStatusLogByKelas(ctx context.Context, kelasID sql.Nu
 
 const updateSantriStatusDetail = `-- name: UpdateSantriStatusDetail :exec
 UPDATE santri
-SET status = ?, status_alasan = ?, cuti_mulai = ?, cuti_selesai = ?, updated_at = ?
+SET status = ?, status_alasan = ?, status_alasan_kategori = ?, cuti_mulai = ?, cuti_selesai = ?, updated_at = ?
 WHERE id = ?
 `
 
 type UpdateSantriStatusDetailParams struct {
-	Status       string
-	StatusAlasan string
-	CutiMulai    string
-	CutiSelesai  string
-	UpdatedAt    time.Time
-	ID           int64
+	Status               string
+	StatusAlasan         string
+	StatusAlasanKategori string
+	CutiMulai            string
+	CutiSelesai          string
+	UpdatedAt            time.Time
+	ID                   int64
 }
 
 func (q *Queries) UpdateSantriStatusDetail(ctx context.Context, arg UpdateSantriStatusDetailParams) error {
 	_, err := q.db.ExecContext(ctx, updateSantriStatusDetail,
 		arg.Status,
 		arg.StatusAlasan,
+		arg.StatusAlasanKategori,
 		arg.CutiMulai,
 		arg.CutiSelesai,
 		arg.UpdatedAt,

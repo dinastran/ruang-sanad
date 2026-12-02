@@ -1137,6 +1137,7 @@ type Santri struct {
 	StatusAlasan          string
 	CutiMulai             string
 	CutiSelesai           string
+	StatusAlasanKategori  string
 }
 
 type SantriAdminNote struct {
@@ -1191,16 +1192,17 @@ type SantriScheduleAlternativeEvent struct {
 }
 
 type SantriStatusLog struct {
-	ID          int64
-	SantriID    int64
-	KelasID     sql.NullInt64
-	StatusLama  string
-	StatusBaru  string
-	Alasan      string
-	CutiMulai   string
-	CutiSelesai string
-	DibuatOleh  sql.NullInt64
-	CreatedAt   time.Time
+	ID             int64
+	SantriID       int64
+	KelasID        sql.NullInt64
+	StatusLama     string
+	StatusBaru     string
+	Alasan         string
+	CutiMulai      string
+	CutiSelesai    string
+	DibuatOleh     sql.NullInt64
+	CreatedAt      time.Time
+	AlasanKategori string
 }
 
 type SapaAnalisi struct {
