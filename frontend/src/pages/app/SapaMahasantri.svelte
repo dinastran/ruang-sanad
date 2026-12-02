@@ -80,6 +80,7 @@
 		template: Template[] | null;
 		optout: Optout[] | null;
 		variabel: string[];
+		guru_tanpa_jenis_kelamin: string[] | null;
 	}
 	interface Props {
 		user?: User;
@@ -289,7 +290,8 @@
 		"{panggilan}": "Kak Aisyah", "{nama}": "Aisyah Rahma", "{kelas}": "P | R 1X | Sabtu 19.30", "{guru}": "Ustadzah Fatimah",
 		"{jadwal}": "Sabtu, jam 19.30 WIB", "{lama_belajar}": "3 bulan",
 	};
-	let pratinjau = $derived(tplForm.isi.replace(/\{[a-z_]+\}/g, (v) => (v === "{pengirim}" ? p.pengaturan.nama_pengirim : (CONTOH[v] ?? v))));
+	// Sama dengan server: sapaan yang diketik sebelum {guru} tidak digandakan.
+	let pratinjau = $derived(tplForm.isi.replace(/\b(?:ustadzah|ustadz|ustazah|ustaz|ust\.)\s*(?:\/\s*ah\s*)?\{guru\}/gi, "{guru}").replace(/\{[a-z_]+\}/g, (v) => (v === "{pengirim}" ? p.pengaturan.nama_pengirim : (CONTOH[v] ?? v))));
 	function simpanTemplate(e: Event) {
 		e.preventDefault();
 		if (editTpl === 0) post("/app/sapa-mahasantri/template", tplForm, () => (editTpl = null));
@@ -996,6 +998,17 @@
 				<p class="max-w-2xl text-xs text-neutral-500">Satu template aktif dipilih acak untuk setiap santri, supaya pesan tidak identik. Pesan identik berulang adalah pemicu utama nomor diblokir WhatsApp.</p>
 				<button type="button" class={btnGhost} disabled={editTpl !== null} onclick={() => mulaiTemplate()}><Plus class="h-4 w-4" />Template baru</button>
 			</div>
+			{#if p.guru_tanpa_jenis_kelamin?.length}
+				{@const daftarGuru = p.guru_tanpa_jenis_kelamin}
+				<div class="flex gap-3 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-neutral-800 dark:text-neutral-200">
+					<TriangleAlert class="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+					<p>
+						<span class="font-semibold">{daftarGuru.length} guru belum diisi jenis kelaminnya,</span> jadi {"{guru}"} tampil tanpa Ustadz/Ustadzah untuk santri mereka:
+						{daftarGuru.slice(0, 8).join(", ")}{daftarGuru.length > 8 ? `, dan ${daftarGuru.length - 8} lainnya` : ""}.
+						Minta Koordinator Guru melengkapinya di menu Data Guru.
+					</p>
+				</div>
+			{/if}
 			{#if editTpl !== null}
 				<form class="{card} grid gap-4 p-4 lg:grid-cols-2" onsubmit={simpanTemplate}>
 					<div class="space-y-3">
@@ -1016,6 +1029,7 @@
 								<button type="button" class="rounded-md border border-neutral-300 px-2 py-1 font-mono text-[11px] text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800" onclick={() => sisipkan(v)}>{v}</button>
 							{/each}
 						</div>
+						<p class="text-xs text-neutral-500">{"{guru}"} sudah termasuk sapaan: <span class="font-medium text-neutral-700 dark:text-neutral-300">Ustadz</span> untuk guru ikhwan, <span class="font-medium text-neutral-700 dark:text-neutral-300">Ustadzah</span> untuk guru akhwat, diikuti nama depan. Tidak perlu menulis "Ustadz" sendiri.</p>
 						<label class="flex items-center gap-2 text-sm text-neutral-800 dark:text-neutral-200"><input type="checkbox" bind:checked={tplForm.is_aktif} /> Aktif dipakai</label>
 						<div class="flex justify-end gap-2">
 							<button type="button" class={btnGhost} onclick={() => (editTpl = null)}>Batal</button>

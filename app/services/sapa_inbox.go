@@ -594,7 +594,7 @@ func (s *SapaService) drafPrompt(ctx context.Context, santriID int64) (string, e
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Data santri (dari dashboard):\n- Panggilan: %s\n- Status: %s\n- Kelas: %s\n- Guru: %s\n- Jadwal: %s\n",
-		sapaPanggilan(info.Nama), info.Status, orStrip(info.NamaKelas), orStrip(info.GuruNama), orStrip(info.Jadwal))
+		sapaPanggilan(info.Nama), info.Status, orStrip(info.NamaKelas), orStrip(sapaGuruKonteks(info.GuruNama, info.GuruJenisKelamin)), orStrip(info.Jadwal))
 	if mulai, ok := sapaMulaiKonteks(info); ok {
 		fmt.Fprintf(&b, "- Lama belajar: %s\n", sapaLamaBelajar(mulai, s.now()))
 	}
@@ -649,4 +649,14 @@ func (s *SapaService) TickDraf(ctx context.Context) (bool, error) {
 	return true, s.querier.SimpanSapaDraf(ctx, queries.SimpanSapaDrafParams{
 		Draf: sapaPotong(draf, sapaPesanMaksRune), DrafUntukPesanID: p.MasukTerakhirID, DrafAt: sql.NullTime{Time: now, Valid: true}, SantriID: p.SantriID,
 	})
+}
+
+// sapaGuruKonteks shows the AI how to address the guru ("Ustadzah Lufi") next
+// to the full name, so drafted replies use the same title as the templates.
+func sapaGuruKonteks(nama, jenisKelamin string) string {
+	sapaan := sapaGuru(nama, jenisKelamin)
+	if strings.TrimSpace(nama) == "" || sapaan == "" || sapaan == strings.TrimSpace(nama) {
+		return nama
+	}
+	return fmt.Sprintf("%s (sebut: %s)", strings.TrimSpace(nama), sapaan)
 }

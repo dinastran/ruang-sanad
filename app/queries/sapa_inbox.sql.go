@@ -100,7 +100,8 @@ func (q *Queries) GagalSapaDraf(ctx context.Context, arg GagalSapaDrafParams) er
 
 const getSantriKonteksSapa = `-- name: GetSantriKonteksSapa :one
 SELECT s.id, s.nama, s.no_wa, s.status, s.tanggal_daftar, s.mulai_belajar,
-    COALESCE(k.nama_kelas, '') AS nama_kelas, COALESCE(k.jadwal, '') AS jadwal, COALESCE(g.nama, '') AS guru_nama
+    COALESCE(k.nama_kelas, '') AS nama_kelas, COALESCE(k.jadwal, '') AS jadwal, COALESCE(g.nama, '') AS guru_nama,
+    COALESCE(g.jenis_kelamin, '') AS guru_jenis_kelamin
 FROM santri s
 LEFT JOIN kelas k ON k.id = s.kelas_id
 LEFT JOIN guru g ON g.id = k.guru_id
@@ -108,15 +109,16 @@ WHERE s.id = ?
 `
 
 type GetSantriKonteksSapaRow struct {
-	ID            int64
-	Nama          string
-	NoWa          string
-	Status        string
-	TanggalDaftar sql.NullTime
-	MulaiBelajar  sql.NullTime
-	NamaKelas     string
-	Jadwal        string
-	GuruNama      string
+	ID               int64
+	Nama             string
+	NoWa             string
+	Status           string
+	TanggalDaftar    sql.NullTime
+	MulaiBelajar     sql.NullTime
+	NamaKelas        string
+	Jadwal           string
+	GuruNama         string
+	GuruJenisKelamin string
 }
 
 func (q *Queries) GetSantriKonteksSapa(ctx context.Context, id int64) (GetSantriKonteksSapaRow, error) {
@@ -132,6 +134,7 @@ func (q *Queries) GetSantriKonteksSapa(ctx context.Context, id int64) (GetSantri
 		&i.NamaKelas,
 		&i.Jadwal,
 		&i.GuruNama,
+		&i.GuruJenisKelamin,
 	)
 	return i, err
 }

@@ -383,6 +383,40 @@ func (q *Queries) LastSapaTerkirim(ctx context.Context) (LastSapaTerkirimRow, er
 	return i, err
 }
 
+const listGuruSapaTanpaJenisKelamin = `-- name: ListGuruSapaTanpaJenisKelamin :many
+SELECT DISTINCT g.nama
+FROM guru g
+JOIN kelas k ON k.guru_id = g.id
+JOIN santri s ON s.kelas_id = k.id AND s.status = 'aktif'
+WHERE g.is_aktif = 1 AND g.jenis_kelamin NOT IN ('L', 'P')
+ORDER BY g.nama
+`
+
+// Guru aktif yang mengajar santri aktif tetapi jenis kelaminnya belum diisi,
+// sehingga {guru} tidak bisa diberi sapaan Ustadz/Ustadzah.
+func (q *Queries) ListGuruSapaTanpaJenisKelamin(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listGuruSapaTanpaJenisKelamin)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var nama string
+		if err := rows.Scan(&nama); err != nil {
+			return nil, err
+		}
+		items = append(items, nama)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSapaAntreanTanggal = `-- name: ListSapaAntreanTanggal :many
 SELECT sa.id, sa.santri_id, sa.tanggal, sa.urutan, sa.prioritas, sa.alasan, sa.tema, sa.template_id, sa.pesan, sa.no_wa, sa.status, sa.percobaan, sa.kirim_setelah, sa.last_error, sa.wa_message_id, sa.uji, sa.terkirim_at, sa.riayah_kontak_id, sa.dibuat_oleh, sa.created_at, sa.updated_at, s.nama AS santri_nama, s.id_mahasantri, COALESCE(k.nama_kelas, '') AS nama_kelas
 FROM sapa_antrean sa
@@ -471,7 +505,7 @@ func (q *Queries) ListSapaAntreanTanggal(ctx context.Context, tanggal string) ([
 const listSapaKandidat = `-- name: ListSapaKandidat :many
 SELECT s.id, s.nama, s.no_wa, s.jenis_kelamin, s.tanggal_daftar, s.mulai_belajar,
     COALESCE(k.nama_kelas, '') AS nama_kelas, COALESCE(k.jadwal, '') AS jadwal,
-    COALESCE(g.nama, '') AS guru_nama,
+    COALESCE(g.nama, '') AS guru_nama, COALESCE(g.jenis_kelamin, '') AS guru_jenis_kelamin,
     CAST(COALESCE((SELECT MAX(rk.tanggal) FROM riayah_kontak rk
         WHERE rk.santri_id = s.id AND rk.jenis <> 'tutup_alpa'), '') AS TEXT) AS kontak_terakhir,
     CAST(COALESCE((SELECT MAX(sa.tanggal) FROM sapa_antrean sa
@@ -485,17 +519,18 @@ ORDER BY s.id
 `
 
 type ListSapaKandidatRow struct {
-	ID             int64
-	Nama           string
-	NoWa           string
-	JenisKelamin   string
-	TanggalDaftar  sql.NullTime
-	MulaiBelajar   sql.NullTime
-	NamaKelas      string
-	Jadwal         string
-	GuruNama       string
-	KontakTerakhir string
-	SapaTerakhir   string
+	ID               int64
+	Nama             string
+	NoWa             string
+	JenisKelamin     string
+	TanggalDaftar    sql.NullTime
+	MulaiBelajar     sql.NullTime
+	NamaKelas        string
+	Jadwal           string
+	GuruNama         string
+	GuruJenisKelamin string
+	KontakTerakhir   string
+	SapaTerakhir     string
 }
 
 // Santri aktif dengan data untuk memilih dan menyusun sapaan. Kontak
@@ -519,6 +554,7 @@ func (q *Queries) ListSapaKandidat(ctx context.Context) ([]ListSapaKandidatRow, 
 			&i.NamaKelas,
 			&i.Jadwal,
 			&i.GuruNama,
+			&i.GuruJenisKelamin,
 			&i.KontakTerakhir,
 			&i.SapaTerakhir,
 		); err != nil {
