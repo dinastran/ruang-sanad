@@ -368,6 +368,29 @@ type JadwalPertemuan struct {
 	AlasanSusulan      string
 }
 
+type JadwalUsulan struct {
+	ID             int64
+	Hari           string
+	JamMulai       string
+	Level          string
+	Gender         string
+	Status         string
+	JadwalKode     string
+	CatatanAdmin   string
+	DiputuskanOleh sql.NullInt64
+	DiputuskanAt   sql.NullTime
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type JadwalUsulanLead struct {
+	ID         int64
+	UsulanID   int64
+	LeadID     int64
+	Keterangan string
+	CreatedAt  time.Time
+}
+
 type KalamBersanad struct {
 	ID         int64
 	Tanggal    time.Time

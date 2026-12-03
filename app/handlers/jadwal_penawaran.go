@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"strconv"
 
 	"github.com/gofiber/fiber/v2"
@@ -29,9 +30,14 @@ func (h *JadwalPenawaranHandler) Index(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	usulan, err := h.jadwal.ListUsulan(c.UserContext())
+	if err != nil {
+		return err
+	}
 	return h.inertiaService.Render(c, "app/JadwalPenawaran", fiber.Map{
 		"user":   sessionUser(sess),
 		"jadwal": list,
+		"usulan": usulan,
 	})
 }
 
@@ -80,4 +86,31 @@ func (h *JadwalPenawaranHandler) Delete(c *fiber.Ctx) error {
 		return h.done(c, services.ErrJadwalNotFound, "")
 	}
 	return h.done(c, h.jadwal.Delete(c.UserContext(), id), "Jadwal dihapus")
+}
+
+// BukaUsulan opens a CS AI schedule proposal as a new offered schedule.
+func (h *JadwalPenawaranHandler) BukaUsulan(c *fiber.Ctx) error {
+	id, ok := jadwalID(c)
+	var req models.JadwalUsulanBukaRequest
+	if !ok || c.BodyParser(&req) != nil {
+		return h.done(c, fiber.NewError(fiber.StatusBadRequest, "data jadwal tidak valid"), "")
+	}
+	sess, _ := h.store.Get(c)
+	n, err := h.jadwal.BukaUsulan(c.UserContext(), id, sessionUser(sess).ID, req)
+	msg := "Jadwal dibuka dari usulan"
+	if n > 0 {
+		msg = fmt.Sprintf("Jadwal dibuka dari usulan; %d lead peminat otomatis memilih jadwal ini", n)
+	}
+	return h.done(c, err, msg)
+}
+
+// TolakUsulan closes a CS AI schedule proposal.
+func (h *JadwalPenawaranHandler) TolakUsulan(c *fiber.Ctx) error {
+	id, ok := jadwalID(c)
+	var req models.JadwalUsulanTolakRequest
+	if !ok || c.BodyParser(&req) != nil {
+		return h.done(c, fiber.NewError(fiber.StatusBadRequest, "data usulan tidak valid"), "")
+	}
+	sess, _ := h.store.Get(c)
+	return h.done(c, h.jadwal.TolakUsulan(c.UserContext(), id, sessionUser(sess).ID, req), "Usulan jadwal ditolak")
 }

@@ -113,7 +113,8 @@ func (s *AIAgentService) onboardingTools() []AITool {
 			Title: "Jadwal penawaran & sisa kuota",
 			Description: "Jadwal kelas yang ditawarkan CS ke calon santri: hari, jam, level, untuk ikhwan/akhwat, kuota per gender, kursi terisi, sisa, " +
 				"dan status buka/penuh. Kursi terisi = lead terverifikasi bayar sejak periode_mulai + sesi bayar online aktif. " +
-				"Untuk Admin, juga jumlah santri onboarding yang memilih jadwal itu dan belum masuk kelas (beserta hari tertua menuju batas H14).",
+				"Untuk Admin, juga jumlah santri onboarding yang memilih jadwal itu dan belum masuk kelas (beserta hari tertua menuju batas H14). " +
+				"Juga usulan jadwal baru dari CS AI (waktu yang diminta calon santri tetapi belum ada jadwalnya) beserta jumlah peminat; Admin Kelas yang membuka atau menolaknya.",
 			InputSchema: aiSchema(map[string]any{
 				"gender":     aiEnumProp("L = ikhwan, P = akhwat. Kosong = semua.", "L", "P"),
 				"hanya_buka": aiProp("boolean", "true = hanya jadwal yang sedang dibuka untuk ditawarkan."),
@@ -654,6 +655,28 @@ func (s *AIAgentService) toolJadwalPenawaran(ctx context.Context, p *models.AIPr
 		"jadwal": rows,
 		"link":   aiLink(p, "/app/jadwal-penawaran"),
 	}
+	usulan, err := s.jadwal.ListUsulan(ctx)
+	if err != nil {
+		return nil, err
+	}
+	usulanRows := make([]map[string]any, 0, len(usulan))
+	for _, u := range usulan {
+		if u.Status != JadwalUsulanStatusUsulan || (gender != "" && u.Gender != "" && u.Gender != gender) {
+			continue
+		}
+		// Lead refs only, no names: the CRM tools give details to roles that may see them.
+		refs := make([]string, 0, len(u.Peminat))
+		for _, pm := range u.Peminat {
+			refs = append(refs, pm.LeadRef)
+		}
+		usulanRows = append(usulanRows, map[string]any{
+			"usulan_id": u.ID, "waktu": u.Label, "level": u.Level, "untuk": u.Untuk,
+			"peminat_aktif": u.PeminatAktif, "peminat_total": u.PeminatTotal, "lead_ref": refs,
+			"diusulkan": aiWIBString(u.DiusulkanAt), "terakhir_diminta": aiWIBString(u.TerakhirDiminta),
+		})
+	}
+	out["usulan_jadwal_baru"] = usulanRows
+	out["keterangan_usulan"] = "Usulan dibuat otomatis oleh CS AI saat calon santri meminta waktu yang belum ada jadwalnya; permintaan sama (hari, jam mulai, level, gender) digabung. Jam selesai dan kuota ditentukan Admin Kelas saat membuka."
 	if withOnboarding {
 		info := map[string]any{
 			"aturan":                     aiOnboardingAturan,

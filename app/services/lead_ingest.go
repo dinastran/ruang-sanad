@@ -22,6 +22,7 @@ var leadIngestTypes = map[string]bool{
 	"message.in": true, "message.out": true, "form.sent": true, "payment_info.sent": true,
 	"proof.received": true, "handoff": true, "ai.paused": true, "ai.resumed": true,
 	"conversation.stage": true, "schedule.selected": true,
+	"schedule.requested": true, "gender.detected": true,
 }
 
 // errLeadSchema marks an event the bridge must not resend (bad schema).
@@ -43,6 +44,13 @@ type leadEventData struct {
 	Summary     string `json:"summary"`
 	Until       string `json:"until"`
 	JadwalKode  string `json:"jadwal_kode"`
+	// schedule.requested: a time the calon santri can attend that no open
+	// schedule offers. gender.detected: the gender stated in the chat.
+	Hari       string `json:"hari"`
+	JamMulai   string `json:"jam_mulai"`
+	Level      string `json:"level"`
+	Gender     string `json:"gender"`
+	Keterangan string `json:"keterangan"`
 }
 
 // IngestEvents applies a batch of bridge events (PRD 7.1). Each event runs in
@@ -104,6 +112,28 @@ func validateLeadIngestEvent(ev models.LeadIngestEvent) (time.Time, leadEventDat
 		data.JadwalKode = strings.ToLower(strings.TrimSpace(data.JadwalKode))
 		if !jadwalKodeRe.MatchString(data.JadwalKode) {
 			return time.Time{}, data, errLeadSchema{"schedule.selected memerlukan jadwal_kode valid"}
+		}
+	}
+	if ev.Type == "schedule.requested" {
+		days, err := parseHari(data.Hari)
+		if err != nil {
+			return time.Time{}, data, errLeadSchema{"schedule.requested: " + err.Error()}
+		}
+		data.Hari = joinHari(days)
+		data.JamMulai = strings.TrimSpace(data.JamMulai)
+		if !jamRe.MatchString(data.JamMulai) {
+			return time.Time{}, data, errLeadSchema{"schedule.requested memerlukan jam_mulai HH:MM"}
+		}
+		data.Level = strings.TrimSpace(data.Level)
+		if data.Level != "" && data.Level != "1" && data.Level != "2" {
+			return time.Time{}, data, errLeadSchema{"schedule.requested: level harus kosong, 1, atau 2"}
+		}
+		data.Keterangan = truncateRunes(strings.TrimSpace(data.Keterangan), 300)
+	}
+	if ev.Type == "gender.detected" {
+		data.Gender = strings.ToUpper(strings.TrimSpace(data.Gender))
+		if data.Gender != "L" && data.Gender != "P" {
+			return time.Time{}, data, errLeadSchema{"gender.detected memerlukan gender L atau P"}
 		}
 	}
 	if len(data.Body) > maxLeadMessageBody {
@@ -305,6 +335,38 @@ func (s *LeadService) applyLeadEvent(ctx context.Context, q *queries.Querier, le
 			}
 		}
 
+	case "gender.detected":
+		// The CS AI fills an empty gender only. A different gender from an
+		// earlier source (usually the form) is kept and the lead goes to
+		// review, since one of the two is wrong.
+		payload["gender"] = data.Gender
+		switch lead.JenisKelamin {
+		case "":
+			lead.JenisKelamin = data.Gender
+			payload["diisi"] = true
+			if lead.JadwalKode != "" {
+				j, _, ok, err := jadwalLabelByKode(ctx, q, lead.JadwalKode)
+				if err != nil {
+					return nil, err
+				}
+				if ok && jadwalGenderMismatch(j, lead.JenisKelamin) {
+					payload["jadwal_gender_mismatch"] = true
+					lead.NeedsReview = 1
+				}
+			}
+		case data.Gender:
+			payload["ignored"] = "gender sudah sama"
+		default:
+			payload["gender_tercatat"] = lead.JenisKelamin
+			payload["gender_berbeda"] = true
+			lead.NeedsReview = 1
+		}
+
+	case "schedule.requested":
+		if err := s.applyScheduleRequested(ctx, q, lead, data, now, payload); err != nil {
+			return nil, err
+		}
+
 	case "ai.paused", "ai.resumed":
 		payload["occurred_at"] = occurred.Format(time.RFC3339)
 		payload["until"] = data.Until
@@ -463,4 +525,47 @@ func truncateRunes(s string, max int) string {
 		return string(r)
 	}
 	return string(r[:max])
+}
+
+// applyScheduleRequested records a time the calon santri can attend that no
+// open schedule offers, as a proposal (jadwal_usulan) for Admin Kelas.
+// Requests for the same days, time, level, and gender share one proposal, so
+// the page shows how many leads are waiting for it.
+func (s *LeadService) applyScheduleRequested(ctx context.Context, q *queries.Querier, lead *queries.Lead, data leadEventData, now time.Time, payload map[string]any) error {
+	gender := lead.JenisKelamin
+	payload["hari"], payload["jam_mulai"], payload["level"] = data.Hari, data.JamMulai, data.Level
+	payload["label"] = JadwalUsulanLabel(data.Hari, data.JamMulai)
+	if lead.VerifiedAt.Valid {
+		// A paid lead already holds a seat in a schedule; staff move it.
+		payload["ignored"] = "pembayaran sudah diverifikasi; ubah jadwal manual"
+		return nil
+	}
+	key := queries.GetJadwalUsulanTerbukaParams{Hari: data.Hari, JamMulai: data.JamMulai, Level: data.Level, Gender: gender}
+	u, err := q.GetJadwalUsulanTerbuka(ctx, key)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		u, err = q.CreateJadwalUsulan(ctx, queries.CreateJadwalUsulanParams{
+			Hari: data.Hari, JamMulai: data.JamMulai, Level: data.Level, Gender: gender, CreatedAt: now, UpdatedAt: now,
+		})
+		if err != nil {
+			return err
+		}
+		payload["usulan_baru"] = true
+	case err != nil:
+		return err
+	default:
+		if err := q.TouchJadwalUsulan(ctx, queries.TouchJadwalUsulanParams{UpdatedAt: now, ID: u.ID}); err != nil {
+			return err
+		}
+	}
+	payload["usulan_id"] = u.ID
+	if _, err := q.AddJadwalUsulanLead(ctx, queries.AddJadwalUsulanLeadParams{
+		UsulanID: u.ID, LeadID: lead.ID, Keterangan: data.Keterangan, CreatedAt: now,
+	}); err != nil {
+		return err
+	}
+	if lead.WaktuBelajar == "" && data.Keterangan != "" {
+		lead.WaktuBelajar = truncateRunes(data.Keterangan, 200)
+	}
+	return nil
 }

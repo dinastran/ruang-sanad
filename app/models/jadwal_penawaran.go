@@ -46,3 +46,51 @@ type JadwalPenawaranResponse struct {
 	// single-gender schedule (not in quota; a human should move them).
 	TidakSesuai int64 `json:"tidak_sesuai"`
 }
+
+// JadwalUsulanResponse is a new class time proposed by the CS AI because
+// calon santri asked for it and no open schedule fits.
+type JadwalUsulanResponse struct {
+	ID       int64  `json:"id"`
+	Hari     string `json:"hari"`
+	JamMulai string `json:"jam_mulai"`
+	Label    string `json:"label"`
+	Level    string `json:"level"`
+	Gender   string `json:"gender"`
+	Untuk    string `json:"untuk"`
+	Status   string `json:"status"` // usulan, dibuka, ditolak
+	// PeminatAktif counts leads still open (or already santri); the others
+	// were lost or stopped replying.
+	PeminatAktif       int64                 `json:"peminat_aktif"`
+	PeminatTotal       int64                 `json:"peminat_total"`
+	JadwalKode         string                `json:"jadwal_kode"`
+	CatatanAdmin       string                `json:"catatan_admin"`
+	DiputuskanOlehNama string                `json:"diputuskan_oleh_nama"`
+	DiputuskanAt       string                `json:"diputuskan_at"`
+	DiusulkanAt        string                `json:"diusulkan_at"`
+	TerakhirDiminta    string                `json:"terakhir_diminta"`
+	Peminat            []JadwalUsulanPeminat `json:"peminat"`
+}
+
+// JadwalUsulanPeminat is one lead waiting for a proposed schedule (no contact).
+type JadwalUsulanPeminat struct {
+	LeadID        int64  `json:"lead_id"`
+	LeadRef       string `json:"lead_ref"`
+	Nama          string `json:"nama"`
+	Status        string `json:"status"`
+	Stage         string `json:"stage"`
+	Keterangan    string `json:"keterangan"`
+	JadwalKode    string `json:"jadwal_kode"`
+	Terverifikasi bool   `json:"terverifikasi"`
+	DimintaAt     string `json:"diminta_at"`
+}
+
+// JadwalUsulanBukaRequest opens a proposal as a new schedule. The schedule
+// fields are prefilled from the proposal and may be adjusted.
+type JadwalUsulanBukaRequest struct {
+	JadwalPenawaranRequest
+	CatatanAdmin string `json:"catatan_admin"`
+}
+
+type JadwalUsulanTolakRequest struct {
+	CatatanAdmin string `json:"catatan_admin"`
+}
