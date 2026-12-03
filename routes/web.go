@@ -353,6 +353,8 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 		protected.Put("/jadwal-penawaran/:id", akRole, h.JadwalPenawaran.Update)
 		protected.Post("/jadwal-penawaran/:id/periode-baru", akRole, h.JadwalPenawaran.ResetPeriode)
 		protected.Delete("/jadwal-penawaran/:id", akRole, h.JadwalPenawaran.Delete)
+		protected.Post("/jadwal-penawaran/usulan/:id/buka", akRole, h.JadwalPenawaran.BukaUsulan)
+		protected.Post("/jadwal-penawaran/usulan/:id/tolak", akRole, h.JadwalPenawaran.TolakUsulan)
 	}
 	// Sapa Mahasantri: sapaan otomatis Admin Kelas lewat GOWA.
 	if h.Sapa != nil {

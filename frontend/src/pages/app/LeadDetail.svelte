@@ -390,6 +390,10 @@
 		"payment_confirmation.sent": "Konfirmasi pembayaran terkirim",
 		"outbox.failed": "Gagal kirim WA",
 		"outbox.retried": "Kirim WA dicoba lagi",
+		"schedule.selected": "Jadwal dipilih CS AI",
+		"schedule.requested": "Minta jadwal baru (usulan ke Admin Kelas)",
+		"schedule.assigned": "Jadwal usulan dibuka & dipasang",
+		"gender.detected": "Jenis kelamin dikenali CS AI",
 	};
 	// Message events are already visible in the transcript.
 	let timeline = $derived(lead.events.filter((e) => e.type !== "message.in" && e.type !== "message.out"));
@@ -406,6 +410,10 @@
 		if (e.type === "payment.verified") parts.push(`${formatRupiah(Number(p.amount))} · ${p.date}${p.note ? ` · ${p.note}` : ""}`);
 		if (e.type === "payment_info.sent" && p.nominal) parts.push(`Paket ${p.paket_kode} · ${formatRupiah(Number(p.nominal))}`);
 		if (Array.isArray(p.fields) && p.fields.length) parts.push((p.fields as string[]).map((f) => FIELD_LABELS[f] ?? f).join(", "));
+		if ((e.type === "schedule.assigned" || e.type === "schedule.selected") && p.jadwal_label) parts.push(String(p.jadwal_label));
+		if (e.type === "gender.detected" && p.gender) parts.push(`${p.gender === "L" ? "Ikhwan" : "Akhwat"}${p.gender_berbeda ? " · berbeda dari data, perlu dicek" : ""}`);
+		if (e.type === "schedule.requested" && p.keterangan) parts.push(String(p.keterangan));
+		if ((e.type.startsWith("schedule.") || e.type === "gender.detected") && p.ignored) parts.push(`diabaikan: ${p.ignored}`);
 		if (e.type === "message.in" && p.contacted_again) parts.push("menghubungi lagi");
 		return parts.join(" · ");
 	}

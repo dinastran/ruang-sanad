@@ -74,6 +74,11 @@ func joinHari(days []int) string {
 
 // JadwalLabel is the human text, e.g. "Rabu & Sabtu 19.30–21.00 WIB".
 func JadwalLabel(hari, mulai, selesai string) string {
+	return fmt.Sprintf("%s %s–%s WIB", hariLabel(hari), strings.ReplaceAll(mulai, ":", "."), strings.ReplaceAll(selesai, ":", "."))
+}
+
+// hariLabel is e.g. "Rabu & Sabtu" for "3,6".
+func hariLabel(hari string) string {
 	days, _ := parseHari(hari)
 	names := make([]string, 0, len(days))
 	for _, d := range days {
@@ -88,7 +93,7 @@ func JadwalLabel(hari, mulai, selesai string) string {
 	default:
 		h = strings.Join(names[:len(names)-1], ", ") + " & " + names[len(names)-1]
 	}
-	return fmt.Sprintf("%s %s–%s WIB", h, strings.ReplaceAll(mulai, ":", "."), strings.ReplaceAll(selesai, ":", "."))
+	return h
 }
 
 func normalizeJadwalInput(req *models.JadwalPenawaranRequest) error {
@@ -219,25 +224,29 @@ func (s *JadwalPenawaranService) Open(ctx context.Context, gender string) ([]mod
 }
 
 func (s *JadwalPenawaranService) Create(ctx context.Context, req models.JadwalPenawaranRequest) error {
+	_, err := s.create(ctx, s.querier, req)
+	return err
+}
+
+func (s *JadwalPenawaranService) create(ctx context.Context, q *queries.Querier, req models.JadwalPenawaranRequest) (queries.JadwalPenawaran, error) {
 	req.Kode = strings.ToLower(strings.TrimSpace(req.Kode))
 	if !jadwalKodeRe.MatchString(req.Kode) {
-		return errors.New("kode 2–40 karakter: huruf kecil, angka, tanda minus (mis. selasa-malam)")
+		return queries.JadwalPenawaran{}, errors.New("kode 2–40 karakter: huruf kecil, angka, tanda minus (mis. selasa-malam)")
 	}
 	if err := normalizeJadwalInput(&req); err != nil {
-		return err
+		return queries.JadwalPenawaran{}, err
 	}
-	if _, err := s.querier.GetJadwalPenawaranByKode(ctx, req.Kode); err == nil {
-		return fmt.Errorf("kode %q sudah dipakai", req.Kode)
+	if _, err := q.GetJadwalPenawaranByKode(ctx, req.Kode); err == nil {
+		return queries.JadwalPenawaran{}, fmt.Errorf("kode %q sudah dipakai", req.Kode)
 	} else if !errors.Is(err, sql.ErrNoRows) {
-		return err
+		return queries.JadwalPenawaran{}, err
 	}
 	now := s.now().UTC().Truncate(time.Second)
-	_, err := s.querier.CreateJadwalPenawaran(ctx, queries.CreateJadwalPenawaranParams{
+	return q.CreateJadwalPenawaran(ctx, queries.CreateJadwalPenawaranParams{
 		Kode: req.Kode, Hari: req.Hari, JamMulai: req.JamMulai, JamSelesai: req.JamSelesai, Level: req.Level, Gender: req.Gender,
 		KuotaPerGender: req.KuotaPerGender, IsBuka: boolInt(req.IsBuka), Urutan: req.Urutan, Catatan: req.Catatan,
 		PeriodeMulai: now, CreatedAt: now, UpdatedAt: now,
 	})
-	return err
 }
 
 // Update changes everything but the kode (leads refer to it).
