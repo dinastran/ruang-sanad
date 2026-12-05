@@ -83,3 +83,14 @@ SELECT * FROM wa_outbox WHERE id = ?;
 UPDATE wa_outbox SET status = 'cancelled', last_error = sqlc.arg(alasan), updated_at = sqlc.arg(now)
 WHERE channel = 'gowa_admin_kelas' AND status = 'queued'
   AND reference_type = sqlc.arg(reference_type) AND reference_id = sqlc.arg(reference_id);
+
+-- name: ReviveCancelledAdminKelas :execrows
+-- A row cancelled while still queued (never claimed) comes back when the same
+-- key is enqueued again, e.g. a meeting moved away and then back.
+UPDATE wa_outbox SET status = 'queued', to_chat_id = sqlc.arg(to_chat_id), body = sqlc.arg(body),
+    not_before = sqlc.arg(not_before), prioritas = sqlc.arg(prioritas), kirim_paling_lambat = sqlc.narg(kirim_paling_lambat),
+    last_error = '', updated_at = sqlc.arg(now)
+WHERE idempotency_key = sqlc.arg(idempotency_key) AND channel = 'gowa_admin_kelas' AND status = 'cancelled' AND attempts = 0;
+
+-- name: SetWaOutboxBody :exec
+UPDATE wa_outbox SET body = sqlc.arg(body), updated_at = sqlc.arg(now) WHERE id = sqlc.arg(id);

@@ -39,6 +39,7 @@ const (
 	SapaPurposeBalas    = "balasan_admin"
 	sapaPrioritasKirim  = 60
 	balasPrioritasKirim = 10
+	balasTundaWorker    = 2 * time.Minute
 	sapaDeviceRole      = "admin_kelas"
 	sapaBaruHari        = 30
 	sapaMomenToleransi  = 3

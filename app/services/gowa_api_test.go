@@ -54,12 +54,14 @@ func TestGowaAPISendUncertain202(t *testing.T) {
 	require.Equal(t, "r2", res.RequestID)
 }
 
-func TestGowaAPIPermanent409(t *testing.T) {
+// A key conflict is not a definite refusal: the first body may have been
+// delivered, so the engine records it as uncertain.
+func TestGowaAPIConflict409NotPermanent(t *testing.T) {
 	c := gowaTestServer(t, 409, `{"error":"IDEMPOTENCY_CONFLICT"}`, nil)
 	_, err := c.Send(context.Background(), GowaSendRequest{DeviceID: "d", Phone: "628123456789", Text: "x", IdempotencyKey: "key-00001"})
 	var apiErr *GowaAPIError
 	require.True(t, errors.As(err, &apiErr))
-	require.True(t, apiErr.Permanent)
+	require.False(t, apiErr.Permanent)
 	require.False(t, apiErr.Retryable)
 	require.Equal(t, "IDEMPOTENCY_CONFLICT", apiErr.Code)
 }

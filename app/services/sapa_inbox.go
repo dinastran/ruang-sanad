@@ -510,7 +510,10 @@ func (s *SapaService) Balas(ctx context.Context, actorID, santriID int64, teks s
 	}
 	id, _, err := s.outbox.Enqueue(ctx, nil, AKEnqueue{
 		Purpose: SapaPurposeBalas, ToPhone: phone, Body: teks, RefType: "santri", RefID: santriID, SantriID: santriID,
-		DibuatOleh: actorID, IdempotencyKey: "balas:" + hex.EncodeToString(acak), Prioritas: balasPrioritasKirim, NotBefore: s.now(),
+		DibuatOleh: actorID, IdempotencyKey: "balas:" + hex.EncodeToString(acak), Prioritas: balasPrioritasKirim,
+		// KirimSekarang sends it now; the delay only keeps the worker from
+		// claiming it first while the device is being checked.
+		NotBefore: s.now().Add(balasTundaWorker),
 	})
 	if err != nil {
 		return err
@@ -534,6 +537,8 @@ func (s *SapaService) Balas(ctx context.Context, actorID, santriID int64, teks s
 		return nil
 	case "queued":
 		return sapaInputErr("pesan belum pasti terkirim: GOWA belum menjawab, dicoba ulang otomatis dengan kunci yang sama")
+	case "failed", "cancelled":
+		return sapaInputErr("pesan tidak terkirim: %s", sapaPotong(row.LastError, 200))
 	default:
 		return sapaInputErr("pesan belum pasti terkirim: %s", sapaPotong(row.LastError, 200))
 	}

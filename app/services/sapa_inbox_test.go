@@ -245,3 +245,13 @@ func TestSapaTickDraf(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, ok)
 }
+
+// The worker must not be able to claim Admin's reply before KirimSekarang does.
+func TestBalasTidakDiambilWorkerDulu(t *testing.T) {
+	f := setupSapa(t)
+	ctx := context.Background()
+	require.NoError(t, f.svc.Balas(ctx, 1, 2, "Baik Kak"))
+	var notBefore, created time.Time
+	require.NoError(t, f.db.QueryRow(`SELECT not_before, created_at FROM wa_outbox WHERE body = ?`, "Baik Kak").Scan(&notBefore, &created))
+	require.True(t, notBefore.After(created), "not_before %v created %v", notBefore, created)
+}

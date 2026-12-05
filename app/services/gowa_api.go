@@ -97,13 +97,18 @@ func (c *GowaAPIClient) do(ctx context.Context, method, path string, body []byte
 
 func gowaAPIErr(status int, out gowaAPIBody) error {
 	e := &GowaAPIError{Status: status, Code: out.Error, Msg: out.Note}
+	// Only answers that say nothing was sent are Retryable or Permanent. Any
+	// other 5xx (RECONCILIATION_REQUIRED, a proxy's 502/504) may follow a
+	// delivered message, so it is left ambiguous and replayed with the same key.
 	switch {
-	case status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable:
+	case status == http.StatusTooManyRequests:
 		e.Retryable = true
+	case status == http.StatusServiceUnavailable && (out.State == "FAILED" || out.Error == "DEVICE_NOT_CONNECTED" || out.Error == "KEY_STORE_UNAVAILABLE"):
+		e.Retryable = true
+	case status == http.StatusConflict && out.Error == "IDEMPOTENCY_CONFLICT":
+		// handled by the caller as uncertain
 	case status >= 400 && status < 500:
 		e.Permanent = true
-	default:
-		e.Retryable = true
 	}
 	return e
 }

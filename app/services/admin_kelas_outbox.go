@@ -23,10 +23,14 @@ import (
 const ChannelAdminKelas = "gowa_admin_kelas"
 
 const (
-	akMaksPercobaan    = 5
-	akJedaUlang        = 2 * time.Minute
-	akBatasMacet       = 10 * time.Minute
-	akCacheDevice      = 60 * time.Second
+	akMaksPercobaan = 5
+	akJedaUlang     = 2 * time.Minute
+	akBatasMacet    = 10 * time.Minute
+	akCacheDevice   = 60 * time.Second
+	// akBelumPasti marks a requeue after an attempt that may have reached
+	// WhatsApp. Such a row is replayed with the same key and body, and never
+	// becomes expired: past its deadline it becomes uncertain.
+	akBelumPasti       = "belum pasti: "
 	akPrioritasPenting = 20
 )
 
@@ -67,6 +71,7 @@ type AdminKelasOutboxService struct {
 	mu       sync.Mutex
 	handlers map[string]AKHandler
 
+	devMu       sync.Mutex // guards the device cache below; held across DeviceReady
 	deviceCekAt time.Time
 	deviceOK    bool
 	deviceNote  string
@@ -132,11 +137,18 @@ func (s *AdminKelasOutboxService) Enqueue(ctx context.Context, q *queries.Querie
 		DibuatOleh: akNullInt(in.DibuatOleh), Now: s.t(),
 	})
 	if errors.Is(err, sql.ErrNoRows) {
+		n, err := q.ReviveCancelledAdminKelas(ctx, queries.ReviveCancelledAdminKelasParams{
+			ToChatID: phone, Body: in.Body, NotBefore: notBefore.UTC(), Prioritas: in.Prioritas,
+			KirimPalingLambat: batas, Now: s.t(), IdempotencyKey: key,
+		})
+		if err != nil {
+			return 0, false, err
+		}
 		row, err := q.GetWaOutboxByIdem(ctx, key)
 		if err != nil {
 			return 0, false, err
 		}
-		return row.ID, false, nil
+		return row.ID, n > 0, nil
 	}
 	if err != nil {
 		return 0, false, err
@@ -171,6 +183,8 @@ func (s *AdminKelasOutboxService) siap(ctx context.Context, set queries.SapaPeng
 		return "", "device GOWA Admin Kelas belum diatur", nil
 	}
 	now := s.t()
+	s.devMu.Lock()
+	defer s.devMu.Unlock()
 	if s.deviceCekAt.IsZero() || now.Sub(s.deviceCekAt) >= akCacheDevice {
 		ok, err := s.gw.DeviceReady(ctx, dev)
 		s.deviceCekAt, s.deviceOK, s.deviceNote = now, ok && err == nil, ""
@@ -217,7 +231,7 @@ func (s *AdminKelasOutboxService) Tick(ctx context.Context) (AKTickResult, error
 		return res, err
 	}
 	for _, row := range macet {
-		if err := s.q.RequeueWaOutbox(ctx, queries.RequeueWaOutboxParams{NotBefore: now, LastError: "terputus saat mengirim; diulang dengan key sama", Now: now, ID: row.ID}); err != nil {
+		if err := s.q.RequeueWaOutbox(ctx, queries.RequeueWaOutboxParams{NotBefore: now, LastError: akBelumPasti + "terputus saat mengirim; diulang dengan key sama", Now: now, ID: row.ID}); err != nil {
 			return res, err
 		}
 	}
@@ -227,6 +241,13 @@ func (s *AdminKelasOutboxService) Tick(ctx context.Context) (AKTickResult, error
 		return res, err
 	}
 	for _, row := range lewat {
+		if row.Attempts > 0 && strings.HasPrefix(row.LastError, akBelumPasti) {
+			// The last attempt may have been delivered: do not report it as unsent.
+			if err := s.setStatus(ctx, row, "uncertain", "lewat batas waktu setelah percobaan yang belum pasti; "+strings.TrimPrefix(row.LastError, akBelumPasti)); err != nil {
+				return res, err
+			}
+			continue
+		}
 		if err := s.setStatus(ctx, row, "expired", "lewat batas waktu kirim"); err != nil {
 			return res, err
 		}
@@ -368,8 +389,16 @@ func (s *AdminKelasOutboxService) kirim(ctx context.Context, row queries.WaOutbo
 			row.Status = "cancelled"
 			return row, true, s.setStatus(ctx, row, "cancelled", cek.Alasan)
 		}
-		if cek.Body != "" {
+		// A replay after an uncertain attempt must send the same body, or GOWA
+		// rejects the key as a conflict. Otherwise use the fresh render and
+		// store it first, so a later replay has it.
+		replay := row.Attempts > 1 && strings.HasPrefix(row.LastError, akBelumPasti)
+		if cek.Body != "" && cek.Body != row.Body && !replay {
 			row.Body = cek.Body
+			if err := s.q.SetWaOutboxBody(ctx, queries.SetWaOutboxBodyParams{Body: row.Body, Now: now, ID: row.ID}); err != nil {
+				_ = s.q.RequeueWaOutbox(ctx, queries.RequeueWaOutboxParams{NotBefore: now.Add(akJedaUlang), LastError: "simpan isi gagal: " + err.Error(), Now: now, ID: row.ID})
+				return row, true, err
+			}
 		}
 	}
 
@@ -401,8 +430,17 @@ func (s *AdminKelasOutboxService) kirim(ctx context.Context, row queries.WaOutbo
 	case sendErr == nil && hasil.State == "UNCERTAIN":
 		row.RequestID = hasil.RequestID
 		return s.final(ctx, row, "uncertain", "GOWA tidak bisa memastikan pesan terkirim; tidak dikirim ulang otomatis", hasil.RequestID, uji)
+	case errors.As(sendErr, &apiErr) && apiErr.Code == "IDEMPOTENCY_CONFLICT":
+		return s.final(ctx, row, "uncertain", "GOWA menolak kunci yang sama dengan isi berbeda; pesan pertama mungkin sudah terkirim", "", uji)
 	case errors.As(sendErr, &apiErr) && apiErr.Permanent:
 		return s.final(ctx, row, "failed", apiErr.Error(), "", uji)
+	case errors.As(sendErr, &apiErr) && apiErr.Retryable && apiErr.Code == "DEVICE_NOT_CONNECTED" && !langsung:
+		s.devMu.Lock()
+		s.deviceOK, s.deviceCekAt, s.deviceNote = false, now, "GOWA: device tidak terhubung"
+		s.devMu.Unlock()
+		err := s.q.RequeueWaOutbox(ctx, queries.RequeueWaOutboxParams{NotBefore: now.Add(akJedaUlang), LastError: apiErr.Error(), Now: now, ID: row.ID})
+		row.Status = "queued"
+		return row, true, err
 	case errors.As(sendErr, &apiErr) && apiErr.Retryable && langsung:
 		row2, _, err := s.final(ctx, row, "cancelled", "tidak terkirim: "+apiErr.Error(), "", uji)
 		if err != nil {
@@ -414,17 +452,20 @@ func (s *AdminKelasOutboxService) kirim(ctx context.Context, row queries.WaOutbo
 		row.Status = "queued"
 		return row, true, err
 	default:
-		// Network error, timeout or GOWA still PENDING: the message may have
-		// gone out. Retry with the same key; GOWA replays a delivered key.
+		// Network error, timeout, an ambiguous 5xx or GOWA still PENDING: the
+		// message may have gone out. Retry with the same key and body; GOWA
+		// replays a delivered key instead of sending again.
 		alasan := "GOWA masih memproses"
-		if sendErr != nil {
+		if errors.As(sendErr, &apiErr) {
+			alasan = "GOWA: " + apiErr.Error()
+		} else if sendErr != nil {
 			alasan = "jaringan: " + sendErr.Error()
 		}
 		if row.Attempts >= akMaksPercobaan {
 			return s.final(ctx, row, "uncertain", alasan+"; berhenti setelah "+fmt.Sprint(akMaksPercobaan)+" percobaan", hasil.RequestID, uji)
 		}
-		err := s.q.RequeueWaOutbox(ctx, queries.RequeueWaOutboxParams{NotBefore: now.Add(akJedaUlang), LastError: alasan, Now: now, ID: row.ID})
-		row.Status = "queued"
+		err := s.q.RequeueWaOutbox(ctx, queries.RequeueWaOutboxParams{NotBefore: now.Add(akJedaUlang), LastError: akBelumPasti + alasan, Now: now, ID: row.ID})
+		row.Status, row.LastError = "queued", akBelumPasti+alasan
 		return row, true, err
 	}
 }
@@ -483,7 +524,9 @@ func (s *AdminKelasOutboxService) Status(ctx context.Context) (models.AdminKelas
 	if err != nil {
 		return st, err
 	}
+	s.devMu.Lock()
 	st.NomorDicek = s.gw != nil && !s.deviceCekAt.IsZero()
+	s.devMu.Unlock()
 	st.NomorTerhubung = note == ""
 	st.Catatan = note
 	if !st.KirimAktif {

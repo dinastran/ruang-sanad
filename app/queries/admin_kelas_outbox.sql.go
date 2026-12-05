@@ -543,6 +543,56 @@ func (q *Queries) RequeueWaOutbox(ctx context.Context, arg RequeueWaOutboxParams
 	return err
 }
 
+const reviveCancelledAdminKelas = `-- name: ReviveCancelledAdminKelas :execrows
+UPDATE wa_outbox SET status = 'queued', to_chat_id = ?1, body = ?2,
+    not_before = ?3, prioritas = ?4, kirim_paling_lambat = ?5,
+    last_error = '', updated_at = ?6
+WHERE idempotency_key = ?7 AND channel = 'gowa_admin_kelas' AND status = 'cancelled' AND attempts = 0
+`
+
+type ReviveCancelledAdminKelasParams struct {
+	ToChatID          string
+	Body              string
+	NotBefore         time.Time
+	Prioritas         int64
+	KirimPalingLambat sql.NullTime
+	Now               time.Time
+	IdempotencyKey    string
+}
+
+// A row cancelled while still queued (never claimed) comes back when the same
+// key is enqueued again, e.g. a meeting moved away and then back.
+func (q *Queries) ReviveCancelledAdminKelas(ctx context.Context, arg ReviveCancelledAdminKelasParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, reviveCancelledAdminKelas,
+		arg.ToChatID,
+		arg.Body,
+		arg.NotBefore,
+		arg.Prioritas,
+		arg.KirimPalingLambat,
+		arg.Now,
+		arg.IdempotencyKey,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setWaOutboxBody = `-- name: SetWaOutboxBody :exec
+UPDATE wa_outbox SET body = ?1, updated_at = ?2 WHERE id = ?3
+`
+
+type SetWaOutboxBodyParams struct {
+	Body string
+	Now  time.Time
+	ID   int64
+}
+
+func (q *Queries) SetWaOutboxBody(ctx context.Context, arg SetWaOutboxBodyParams) error {
+	_, err := q.db.ExecContext(ctx, setWaOutboxBody, arg.Body, arg.Now, arg.ID)
+	return err
+}
+
 const setWaOutboxStatus = `-- name: SetWaOutboxStatus :exec
 UPDATE wa_outbox SET status = ?1, last_error = ?2, updated_at = ?3
 WHERE id = ?4
