@@ -359,7 +359,7 @@ Branch: fase 1–2 `claude/blissful-fermat-158zg7` (dan GOWA `ruangsanadindonesi
 - ✅ F-11 saklar darurat
 - ✅ F-12 mode uji per jenis (sapa/pengingat/rapor), satu `no_uji`
 - ✅ F-13 Sapa menulis ke `wa_outbox`
-- 🟡 F-14 tanggal kedaluwarsa API key disimpan dan dihitung, tetapi **peringatan 14 hari dan peringatan saat GOWA membalas 401 belum tampil di Todo**
+- ✅ F-14 tanggal kedaluwarsa API key; peringatan di Todo/Sapa 14 hari sebelum kedaluwarsa; GOWA membalas 401 → pesan tetap antre (tidak ada yang terkirim), antrean ditahan, peringatan "key ditolak" tampil sampai pengecekan berikut lulus (penutup). Catatan: F-06 menyebut 401 sebagai gagal permanen; diputuskan ditahan karena 401 berarti pesan pasti belum terkirim
 - ✅ W-01 (GOWA) kegagalan sebelum pesan diserahkan → `state: FAILED`, key idempotensi dibebaskan
 
 ### Pengingat pertemuan (fase 2, penutup)

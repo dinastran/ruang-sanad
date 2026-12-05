@@ -304,6 +304,8 @@ type AdminKelasKirimStatus struct {
 	TidakPasti         int64  `json:"tidak_pasti"`
 	Antre              int64  `json:"antre"`
 	KeyKedaluwarsaHari *int64 `json:"key_kedaluwarsa_hari"`
+	// F-14: key expiring within 14 days, expired, or rejected by GOWA (401).
+	PeringatanKey string `json:"peringatan_key"`
 }
 
 // PengingatDataKurang is a class whose reminders lack data (no Zoom link or

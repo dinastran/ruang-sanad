@@ -498,6 +498,13 @@ Kontak riayah sekarang: sapaan otomatis, rapor, dan balasan Admin (jenis `percak
 per hari). Penanda "lama tidak dikontak" memakai batas **45 hari**. *Cakupan kontak* (santri aktif yang
 dikontak dalam 45 hari) tampil di Todo, Sapa Mahasantri, dan `ringkasan_kondisi` MCP.
 
+### Rotasi API key GOWA Admin Kelas (F-14)
+
+Isi tanggal kedaluwarsa key di pengaturan; Todo dan Sapa menampilkan peringatan mulai 14 hari sebelumnya.
+Bila GOWA membalas 401 (key salah/dicabut), pesan tidak dibuang: antrean ditahan dan muncul peringatan
+"API key ... ditolak". Rotasi: aktifkan saklar darurat → tunggu tidak ada pesan `sending` → ganti
+`GOWA_ADMIN_KELAS_API_KEY` dan tanggal kedaluwarsa → mulai ulang aplikasi → nyalakan saklar lagi.
+
 ### Opt-out pengingat (migrasi 0173)
 
 Profil santri (`/app/riayah/santri/:id`) punya centang *Kirim pengingat pertemuan*. Bila dimatikan
