@@ -275,3 +275,20 @@ type SapaDashboard struct {
 	Risiko             map[string]int64     `json:"risiko"`
 	Sekarang           SapaSekarang         `json:"sekarang"`
 }
+
+// AdminKelasKirimStatus summarises the shared Admin Kelas send engine.
+type AdminKelasKirimStatus struct {
+	KirimAktif         bool   `json:"kirim_aktif"`
+	NomorTerhubung     bool   `json:"nomor_terhubung"`
+	NomorDicek         bool   `json:"nomor_dicek"`
+	Catatan            string `json:"catatan"`
+	TerkirimHariIni    int64  `json:"terkirim_hari_ini"`
+	TerkirimJamIni     int64  `json:"terkirim_jam_ini"`
+	KuotaPerJam        int64  `json:"kuota_per_jam"`
+	KuotaHarianTotal   int64  `json:"kuota_harian_total"`
+	KuotaHarianKeras   int64  `json:"kuota_harian_keras"`
+	Gagal              int64  `json:"gagal"`
+	TidakPasti         int64  `json:"tidak_pasti"`
+	Antre              int64  `json:"antre"`
+	KeyKedaluwarsaHari *int64 `json:"key_kedaluwarsa_hari"`
+}
