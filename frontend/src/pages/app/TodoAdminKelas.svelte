@@ -34,7 +34,7 @@
 	}
 	interface Halaman {
 		bagian: Bagian[];
-		ringkasan: { total: number; per_jenis: Record<string, number>; tertua_menit: number; tertua_judul: string };
+		ringkasan: { total: number; per_jenis: Record<string, number>; tertua_menit: number; tertua_judul: string; kontak_tercakup: number; santri_aktif: number; cakupan_kontak_persen: number; cakupan_kontak_hari: number };
 		status: StatusKirim;
 	}
 	interface Props {
@@ -135,6 +135,7 @@
 			</div>
 			<dl class="flex gap-5 text-sm">
 				<div><dt class="text-xs text-neutral-500">Tugas terbuka</dt><dd class="text-2xl font-semibold tabular-nums text-neutral-900 dark:text-white">{data.ringkasan.total}</dd></div>
+				<div title="Santri aktif yang dikontak (sapaan, rapor, atau percakapan Admin) dalam {data.ringkasan.cakupan_kontak_hari} hari terakhir"><dt class="text-xs text-neutral-500">Cakupan kontak</dt><dd class="text-2xl font-semibold tabular-nums text-neutral-900 dark:text-white">{Math.round(data.ringkasan.cakupan_kontak_persen)}%</dd><dd class="text-xs tabular-nums text-neutral-500">{data.ringkasan.kontak_tercakup}/{data.ringkasan.santri_aktif} santri · {data.ringkasan.cakupan_kontak_hari} hari</dd></div>
 				{#if data.ringkasan.tertua_menit > 0}
 					<div class="max-w-56"><dt class="text-xs text-neutral-500">Tertua</dt><dd class="font-semibold tabular-nums text-neutral-900 dark:text-white">{umur(data.ringkasan.tertua_menit)}</dd><dd class="truncate text-xs text-neutral-500">{data.ringkasan.tertua_judul}</dd></div>
 				{/if}

@@ -368,6 +368,8 @@ func akUji(purpose string, set queries.SapaPengaturan) bool {
 		return set.UjiSapa == 1
 	case "pengingat_kelas":
 		return set.UjiPengingat == 1
+	case "rapor":
+		return set.UjiRapor == 1
 	}
 	return false
 }

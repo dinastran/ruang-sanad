@@ -1,0 +1,260 @@
+package services
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/maulanashalihin/laju-go/app/models"
+	"github.com/stretchr/testify/require"
+)
+
+// setupRapor: the pengingat fixture with November 2026 meetings for kelas 1.
+// Santri 1 and 2 attended; santri 3 registered on 25 November (after the
+// 20th); santri 5 had no meeting. The clock is 1 December 2026 09:30 WIB.
+func setupRapor(t *testing.T) (*pengingatFixture, *RaporService) {
+	t.Helper()
+	f := setupPengingat(t, "19:30")
+	f.clock = time.Date(2026, 12, 1, 9, 30, 0, 0, wib)
+	for _, st := range []string{
+		`INSERT INTO pertemuan (id, kelas_id, pertemuan_ke, tanggal, jam_mulai, status, materi) VALUES
+		 (101, 1, 1, '2026-11-07', '19:30', 'selesai', 'Makharijul huruf'),
+		 (102, 1, 2, '2026-11-14', '19:30', 'selesai', 'Sifatul huruf'),
+		 (103, 1, 3, '2026-10-31', '19:30', 'selesai', 'Bulan lalu')`,
+		`INSERT INTO absensi (pertemuan_id, santri_id, status, batas_materi) VALUES
+		 (101, 1, 'hadir', 'Al-Baqarah 5'), (102, 1, 'alpa', ''),
+		 (101, 2, 'telat', ''), (102, 2, 'hadir', ''),
+		 (101, 3, 'hadir', ''), (103, 5, 'hadir', '')`,
+		`UPDATE santri SET tanggal_daftar = '2026-11-25' WHERE id = 3`,
+		`UPDATE sapa_pengaturan SET rapor_mode = 'aktif', pengingat_mode = 'mati'`,
+	} {
+		_, err := f.db.Exec(st)
+		require.NoError(t, err, st)
+	}
+	r := NewRaporService(f.q, NewRiayahSantriService(f.q), f.outbox)
+	r.now = func() time.Time { return f.clock }
+	r.SetPencatat(f.sapa)
+	return f, r
+}
+
+func (f *pengingatFixture) raporKeys(t *testing.T) map[string]string {
+	t.Helper()
+	rows, err := f.db.Query(`SELECT idempotency_key, status FROM wa_outbox WHERE purpose = 'rapor'`)
+	require.NoError(t, err)
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var k, st string
+		require.NoError(t, rows.Scan(&k, &st))
+		out[k] = st
+	}
+	return out
+}
+
+func TestRaporRencanakanSantriLayak(t *testing.T) {
+	f, r := setupRapor(t)
+	res, err := r.Rencanakan(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, 2, res.Dibuat)
+	require.Equal(t, map[string]string{"rapor:1:2026-11": "queued", "rapor:2:2026-11": "queued"}, f.raporKeys(t))
+	var body string
+	var prio int64
+	require.NoError(t, f.db.QueryRow(`SELECT body, prioritas FROM wa_outbox WHERE idempotency_key = 'rapor:1:2026-11'`).Scan(&body, &prio))
+	require.Equal(t, int64(50), prio)
+	require.Contains(t, body, "November 2026")
+	require.Contains(t, body, "Hadir: 1, telat: 0, izin: 0, sakit: 0, alpa: 1")
+	require.Contains(t, body, "Kehadiran: 50%")
+	require.Contains(t, body, "sampai Al-Baqarah 5")
+	require.Contains(t, body, "Kak Ahmad")
+}
+
+func TestRaporLewatiOptOutDanDiluarJam(t *testing.T) {
+	f, r := setupRapor(t)
+	_, err := f.db.Exec(`UPDATE santri SET rapor_opt_out = 1 WHERE id = 2`)
+	require.NoError(t, err)
+	f.clock = time.Date(2026, 12, 1, 7, 0, 0, 0, wib)
+	res, err := r.Rencanakan(context.Background())
+	require.NoError(t, err)
+	require.Zero(t, res.Dibuat)
+	f.clock = time.Date(2026, 12, 1, 9, 30, 0, 0, wib)
+	_, err = r.Rencanakan(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"rapor:1:2026-11": "queued"}, f.raporKeys(t))
+
+	_, err = f.db.Exec(`UPDATE sapa_pengaturan SET rapor_mode = 'mati'`)
+	require.NoError(t, err)
+	_, err = f.db.Exec(`UPDATE santri SET rapor_opt_out = 0 WHERE id = 2`)
+	require.NoError(t, err)
+	res, err = r.Rencanakan(context.Background())
+	require.NoError(t, err)
+	require.Zero(t, res.Dibuat)
+}
+
+func TestRaporKuotaHarianBergeserKeHariBerikut(t *testing.T) {
+	f, r := setupRapor(t)
+	_, err := f.db.Exec(`UPDATE sapa_pengaturan SET kuota_rapor_harian = 1`)
+	require.NoError(t, err)
+	ctx := context.Background()
+	res, err := r.Rencanakan(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 1, res.Dibuat)
+	f.kirimSemua(t)
+	res, err = r.Rencanakan(ctx)
+	require.NoError(t, err)
+	require.Zero(t, res.Dibuat, "same day: quota used by the sent report")
+	f.clock = time.Date(2026, 12, 2, 9, 30, 0, 0, wib)
+	res, err = r.Rencanakan(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 1, res.Dibuat)
+	require.Len(t, f.raporKeys(t), 2)
+}
+
+func TestRaporTerkirimMencatatKontak(t *testing.T) {
+	f, r := setupRapor(t)
+	ctx := context.Background()
+	_, err := r.Rencanakan(ctx)
+	require.NoError(t, err)
+	f.kirimSemua(t)
+	require.Equal(t, map[string]string{"rapor:1:2026-11": "sent", "rapor:2:2026-11": "sent"}, f.raporKeys(t))
+	var jenis, periode string
+	var author any
+	require.NoError(t, f.db.QueryRow(`SELECT jenis, periode, author_user_id FROM riayah_kontak WHERE santri_id = 1`).Scan(&jenis, &periode, &author))
+	require.Equal(t, []any{"rapor", "2026-11", nil}, []any{jenis, periode, author})
+	var otomatis int
+	require.NoError(t, f.db.QueryRow(`SELECT COUNT(*) FROM sapa_pesan WHERE santri_id = 1 AND sumber = 'sapa_otomatis'`).Scan(&otomatis))
+	require.Equal(t, 1, otomatis)
+
+	f.clock = time.Date(2026, 12, 2, 9, 30, 0, 0, wib)
+	res, err := r.Rencanakan(ctx)
+	require.NoError(t, err)
+	require.Zero(t, res.Dibuat, "one report per santri per period")
+}
+
+func TestRaporSudahDikirimGuruDibatalkan(t *testing.T) {
+	f, r := setupRapor(t)
+	ctx := context.Background()
+	_, err := r.Rencanakan(ctx)
+	require.NoError(t, err)
+	_, err = f.db.Exec(`INSERT INTO riayah_kontak (santri_id, tanggal, jenis, periode) VALUES (1, '2026-12-01', 'rapor', '2026-11')`)
+	require.NoError(t, err)
+	f.kirimSemua(t)
+	k := f.raporKeys(t)
+	require.Equal(t, "cancelled", k["rapor:1:2026-11"])
+	require.Equal(t, "sent", k["rapor:2:2026-11"])
+}
+
+func TestRaporModeUjiTidakMemblokirRaporAsli(t *testing.T) {
+	f, r := setupRapor(t)
+	ctx := context.Background()
+	_, err := f.db.Exec(`UPDATE sapa_pengaturan SET uji_rapor = 1, no_uji = '081299999999'`)
+	require.NoError(t, err)
+	_, err = r.Rencanakan(ctx)
+	require.NoError(t, err)
+	f.kirimSemua(t)
+	require.Equal(t, map[string]string{"rapor:1:2026-11:uji": "sent", "rapor:2:2026-11:uji": "sent"}, f.raporKeys(t))
+	var n int
+	require.NoError(t, f.db.QueryRow(`SELECT COUNT(*) FROM riayah_kontak WHERE jenis = 'rapor'`).Scan(&n))
+	require.Zero(t, n)
+	require.NoError(t, f.db.QueryRow(`SELECT COUNT(*) FROM wa_outbox WHERE purpose = 'rapor' AND uji = 1`).Scan(&n))
+	require.Equal(t, 2, n)
+
+	_, err = f.db.Exec(`UPDATE sapa_pengaturan SET uji_rapor = 0`)
+	require.NoError(t, err)
+	f.clock = time.Date(2026, 12, 2, 9, 30, 0, 0, wib)
+	res, err := r.Rencanakan(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 2, res.Dibuat)
+}
+
+func TestRaporUjiDibatasiPerHari(t *testing.T) {
+	f, r := setupRapor(t)
+	for i := 10; i < 20; i++ {
+		_, err := f.db.Exec(`INSERT INTO santri (id,nama,no_wa,status,kelas_id,tanggal_daftar) VALUES (?, 'Santri', '0812000000' || ?, 'aktif', 1, '2026-01-01')`, i, i)
+		require.NoError(t, err)
+		_, err = f.db.Exec(`INSERT INTO absensi (pertemuan_id, santri_id, status) VALUES (101, ?, 'hadir')`, i)
+		require.NoError(t, err)
+	}
+	_, err := f.db.Exec(`UPDATE sapa_pengaturan SET uji_rapor = 1, no_uji = '081299999999'`)
+	require.NoError(t, err)
+	res, err := r.Rencanakan(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, raporUjiPerHari, res.Dibuat)
+}
+
+func TestRaporUjiHariBerikutLanjutSantriLain(t *testing.T) {
+	f, r := setupRapor(t)
+	ctx := context.Background()
+	_, err := f.db.Exec(`UPDATE sapa_pengaturan SET uji_rapor = 1, no_uji = '081299999999', kuota_rapor_harian = 1`)
+	require.NoError(t, err)
+	_, err = r.Rencanakan(ctx)
+	require.NoError(t, err)
+	f.kirimSemua(t)
+	f.clock = time.Date(2026, 12, 2, 9, 30, 0, 0, wib)
+	res, err := r.Rencanakan(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 1, res.Dibuat)
+	require.Contains(t, f.raporKeys(t), "rapor:2:2026-11:uji")
+}
+
+// K-02: a santri contacted 30 days ago is fine; after 45 days it is flagged.
+func TestPenandaKontakEmpatPuluhLimaHari(t *testing.T) {
+	today := time.Date(2026, 12, 1, 0, 0, 0, 0, wib)
+	require.Nil(t, hitungPenandaKontak("2026-11-01", "", today))
+	require.Nil(t, hitungPenandaKontak("2026-10-17", "", today))
+	require.NotNil(t, hitungPenandaKontak("2026-10-16", "", today))
+}
+
+// K-03: cakupan kontak = santri aktif dengan kontak <= 45 hari / santri aktif.
+func TestCakupanKontakAdminKelas(t *testing.T) {
+	f, _ := setupRapor(t)
+	_, err := f.db.Exec(`INSERT INTO riayah_kontak (santri_id, tanggal, jenis) VALUES (1, '2026-11-21', 'percakapan'), (2, '2026-10-01', 'sapa_otomatis'), (3, '2026-11-30', 'tutup_alpa')`)
+	require.NoError(t, err)
+	_, rk, err := NewRiayahSantriService(f.q).ListPerhatian(models.RiayahViewer{}, time.Date(2026, 12, 1, 9, 0, 0, 0, wib))
+	require.NoError(t, err)
+	require.Equal(t, 5, rk.TotalSantri)
+	require.Equal(t, 1, rk.KontakTercakup)
+	require.InDelta(t, 20.0, rk.CakupanKontakPersen, 0.01)
+}
+
+// K-03 shown in the Todo summary and on the Sapa page.
+func TestCakupanKontakDiTodoDanSapa(t *testing.T) {
+	f, _ := setupRapor(t)
+	_, err := f.db.Exec(`INSERT INTO riayah_kontak (santri_id, tanggal, jenis) VALUES (1, '2026-11-21', 'percakapan')`)
+	require.NoError(t, err)
+	_, rk, err := f.todo().Kumpulkan(context.Background(), 1)
+	require.NoError(t, err)
+	require.InDelta(t, 20.0, rk.CakupanKontakPersen, 0.01)
+	require.Equal(t, 1, rk.KontakTercakup)
+
+	set, err := f.q.GetSapaPengaturan(context.Background())
+	require.NoError(t, err)
+	sr, err := f.sapa.ringkasan(context.Background(), set, f.clock)
+	require.NoError(t, err)
+	require.InDelta(t, 20.0, sr.CakupanKontakPersen, 0.01)
+}
+
+func TestRaporPengaturanDanTemplate(t *testing.T) {
+	f, r := setupRapor(t)
+	ctx := context.Background()
+	require.ErrorIs(t, r.SimpanPengaturan(ctx, 1, models.RaporPengaturan{Mode: "kadang", KuotaHarian: 100}), ErrSapaInput)
+	require.ErrorIs(t, r.SimpanPengaturan(ctx, 1, models.RaporPengaturan{Mode: RaporModeAktif, KuotaHarian: 0}), ErrSapaInput)
+	require.NoError(t, r.SimpanPengaturan(ctx, 1, models.RaporPengaturan{Mode: RaporModeAktif, KuotaHarian: 80, Uji: true}))
+	set, err := f.q.GetSapaPengaturan(ctx)
+	require.NoError(t, err)
+	require.Equal(t, []any{"aktif", int64(80), int64(1)}, []any{set.RaporMode, set.KuotaRaporHarian, set.UjiRapor})
+
+	require.ErrorIs(t, r.BuatTemplate(ctx, models.PengingatTemplateInput{Nama: "x", Isi: "Rapor {nama} {jam}", IsAktif: true}), ErrSapaInput, "unknown variable")
+	require.ErrorIs(t, r.BuatTemplate(ctx, models.PengingatTemplateInput{Nama: "x", Isi: "Rapor {nama}", IsAktif: true}), ErrSapaInput, "needs {periode}")
+	require.NoError(t, r.BuatTemplate(ctx, models.PengingatTemplateInput{Nama: "Singkat", Isi: "Rapor {periode}: hadir {hadir}/{total}", IsAktif: true}))
+
+	_, err = r.Rencanakan(ctx)
+	require.NoError(t, err)
+	h, err := r.Halaman(ctx)
+	require.NoError(t, err)
+	require.Equal(t, "2026-11", h.Ringkasan.Periode)
+	require.Equal(t, int64(2), h.Ringkasan.Dijadwalkan)
+	require.Len(t, h.Template, 2)
+	require.Contains(t, h.Template[1].Pratinjau, "hadir")
+	require.ErrorIs(t, r.UbahTemplate(ctx, 1, models.PengingatTemplateInput{Nama: "a", Isi: "{periode}", IsAktif: false}), nil)
+	require.ErrorIs(t, r.UbahTemplate(ctx, h.Template[1].ID, models.PengingatTemplateInput{Nama: "a", Isi: "{periode}", IsAktif: false}), ErrSapaInput, "one stays active")
+}

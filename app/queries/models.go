@@ -1101,6 +1101,15 @@ type RapatGuru struct {
 	UpdatedAt time.Time
 }
 
+type RaporTemplate struct {
+	ID        int64
+	Nama      string
+	Isi       string
+	IsAktif   int64
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type RegistrationLink struct {
 	ID                int64
 	Slug              string
@@ -1186,6 +1195,7 @@ type Santri struct {
 	CutiMulai             string
 	CutiSelesai           string
 	StatusAlasanKategori  string
+	RaporOptOut           int64
 }
 
 type SantriAdminNote struct {
@@ -1324,6 +1334,9 @@ type SapaPengaturan struct {
 	PengingatMode       string
 	PengingatJamSebelum int64
 	PengingatBatasJam   int64
+	RaporMode           string
+	UjiRapor            int64
+	KuotaRaporHarian    int64
 }
 
 type SapaPercakapan struct {

@@ -46,7 +46,7 @@ const (
 	sapaDrafUlang      = 10 * time.Minute
 	sapaPesanMaksRune  = 4000
 	sapaPetaNomorUmur  = 5 * time.Minute
-	sapaJenisKontakMan = "sapa"
+	sapaJenisKontakMan = "percakapan" // K-01: satu per santri per hari
 )
 
 var ErrSapaWebhookSignature = errors.New("tanda tangan webhook tidak valid")

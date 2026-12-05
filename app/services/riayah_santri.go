@@ -21,7 +21,7 @@ const (
 	riayahBatasPersenHadir   = 70.0
 	riayahAlpaBerturut       = 2
 	riayahProgresMacetJumlah = 4
-	riayahBelumDisapaHari    = 14
+	riayahBelumDisapaHari    = 45 // K-02: kontak Admin Kelas (sapaan, rapor, percakapan)
 	riayahPesanRaporMinimal  = 20 // karakter; pesan pribadi guru wajib di rapor
 	riayahPeriodeRaporOpsi   = 6
 )
@@ -131,7 +131,8 @@ func (s *RiayahSantriService) ListPerhatian(viewer models.RiayahViewer, today ti
 	}
 
 	items := make([]models.RiayahSantriItem, 0, len(santriRows))
-	ringkasan := models.RiayahRingkasan{TotalSantri: len(santriRows), RaporPeriode: raporPeriode}
+	ringkasan := models.RiayahRingkasan{TotalSantri: len(santriRows), RaporPeriode: raporPeriode, CakupanKontakHari: riayahBelumDisapaHari}
+
 	for _, row := range santriRows {
 		absen := absensiBySantri[row.ID]
 		r := rekapBySantri[row.ID]
@@ -196,6 +197,9 @@ func (s *RiayahSantriService) ListPerhatian(viewer models.RiayahViewer, today ti
 		} else if row.TanggalDaftar.Valid {
 			mulai = row.TanggalDaftar.Time.Format("2006-01-02")
 		}
+		if item.KontakTerakhir != "" && hitungPenandaKontak(item.KontakTerakhir, "", today) == nil {
+			ringkasan.KontakTercakup++
+		}
 		if p := hitungPenandaKontak(item.KontakTerakhir, mulai, today); p != nil {
 			item.Penanda = append(item.Penanda, *p)
 			sort.SliceStable(item.Penanda, func(i, j int) bool {
@@ -241,6 +245,9 @@ func (s *RiayahSantriService) ListPerhatian(viewer models.RiayahViewer, today ti
 		}
 		return strings.ToLower(items[i].Nama) < strings.ToLower(items[j].Nama)
 	})
+	if ringkasan.TotalSantri > 0 {
+		ringkasan.CakupanKontakPersen = float64(ringkasan.KontakTercakup) * 100 / float64(ringkasan.TotalSantri)
+	}
 	return items, ringkasan, nil
 }
 
@@ -666,6 +673,10 @@ func (s *RiayahSantriService) GetProfil(viewer models.RiayahViewer, santriID int
 			judul = "Tindak lanjut alpa ditutup dengan alasan"
 		case "tindak_lanjut_alpa":
 			judul = "Tindak lanjut alpa via " + riayahMediaKontak[k.Media]
+		case "sapa_otomatis":
+			judul = "Sapaan otomatis Admin Kelas via " + riayahMediaKontak[k.Media]
+		case "percakapan":
+			judul = "Percakapan dengan Admin Kelas via " + riayahMediaKontak[k.Media]
 		}
 		profil.Timeline = append(profil.Timeline, models.RiayahTimelineItem{
 			Jenis:     "kontak",

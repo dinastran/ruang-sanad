@@ -73,6 +73,7 @@ type Handlers struct {
 	JadwalPenawaran             *handlers.JadwalPenawaranHandler
 	Sapa                        *handlers.SapaHandler
 	Pengingat                   *handlers.PengingatHandler
+	Rapor                       *handlers.RaporHandler
 	Todo                        *handlers.TodoAdminKelasHandler
 	SapaWebhook                 *handlers.SapaWebhookHandler
 	PWA                         *handlers.PWAHandler
@@ -375,6 +376,12 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 		protected.Put("/pengingat/pengaturan", akRole, h.Pengingat.SimpanPengaturan)
 		protected.Post("/pengingat/template", akRole, h.Pengingat.BuatTemplate)
 		protected.Put("/pengingat/template/:id", akRole, h.Pengingat.UbahTemplate)
+	}
+	if h.Rapor != nil {
+		protected.Get("/rapor-otomatis", akRole, h.Rapor.Data)
+		protected.Put("/rapor-otomatis/pengaturan", akRole, h.Rapor.SimpanPengaturan)
+		protected.Post("/rapor-otomatis/template", akRole, h.Rapor.BuatTemplate)
+		protected.Put("/rapor-otomatis/template/:id", akRole, h.Rapor.UbahTemplate)
 	}
 	if h.Sapa != nil {
 		protected.Get("/sapa-mahasantri", akRole, h.Sapa.Index)

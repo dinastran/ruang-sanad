@@ -3,12 +3,13 @@
 	import type { RequestPayload } from "@inertiajs/core";
 	import AppLayout from "@layouts/AppLayout.svelte";
 	import type { Flash, User } from "@lib/types";
-	import { ArrowLeft, BellRing, Brain, CalendarClock, ChartColumn, Lightbulb, TriangleAlert, CheckCheck, HeartHandshake, Inbox, MessageCircleHeart, Plus, RefreshCw, Search, Send, Settings2, Sparkles, UserX } from "lucide-svelte";
+	import { ArrowLeft, BellRing, Brain, FileText, CalendarClock, ChartColumn, Lightbulb, TriangleAlert, CheckCheck, HeartHandshake, Inbox, MessageCircleHeart, Plus, RefreshCw, Search, Send, Settings2, Sparkles, UserX } from "lucide-svelte";
 	import { getCSRFToken } from "@lib/utils/csrf";
 	import { untrack } from "svelte";
 	import SapaDashboard from "@components/sapa/SapaDashboard.svelte";
 	import StatusKirimAdminKelas, { type StatusKirim } from "@components/sapa/StatusKirimAdminKelas.svelte";
 	import PengingatTab from "@components/sapa/PengingatTab.svelte";
+	import RaporTab from "@components/sapa/RaporTab.svelte";
 
 	interface Pengaturan {
 		aktif: boolean;
@@ -36,6 +37,9 @@
 		santri_aktif: number;
 		tersapa_siklus: number;
 		perkiraan_siklus_hari: number;
+		kontak_tercakup: number;
+		cakupan_kontak_persen: number;
+		cakupan_kontak_hari: number;
 		terkirim_7_hari: number;
 		gagal_7_hari: number;
 		status: "mati" | "terhambat" | "uji" | "menunggu" | "berjalan";
@@ -117,6 +121,7 @@
 		{ id: "temuan", label: "Temuan", icon: Lightbulb },
 		{ id: "antrean", label: "Antrean", icon: CalendarClock },
 		{ id: "pengingat", label: "Pengingat kelas", icon: BellRing },
+		{ id: "rapor", label: "Rapor bulanan", icon: FileText },
 		{ id: "template", label: "Template pesan", icon: MessageCircleHeart },
 		{ id: "pengaturan", label: "Pengaturan", icon: Settings2 },
 		{ id: "optout", label: "Tidak disapa", icon: UserX },
@@ -847,7 +852,8 @@
 					<div class="h-full rounded-full bg-brand-500 transition-[width] duration-300" style="width: {persenSiklus}%"></div>
 				</div>
 				<p class="mt-3 text-xs text-neutral-600 dark:text-neutral-400">Satu putaran ±{p.ringkasan.perkiraan_siklus_hari} hari dengan {p.ringkasan.kuota_harian} santri per hari. {#if sisaHariSiklus > 0}Sisa ±{sisaHariSiklus} hari untuk {p.ringkasan.santri_aktif - p.ringkasan.tersapa_siklus} santri.{/if}</p>
-				<dl class="mt-auto grid grid-cols-2 gap-3 border-t border-neutral-200/70 pt-3 text-sm dark:border-white/[0.06]">
+				<dl class="mt-auto grid grid-cols-3 gap-3 border-t border-neutral-200/70 pt-3 text-sm dark:border-white/[0.06]">
+					<div><dt class="text-xs text-neutral-500" title="Santri aktif yang dikontak (sapaan, rapor, atau percakapan Admin) dalam {p.ringkasan.cakupan_kontak_hari} hari terakhir">Cakupan kontak {p.ringkasan.cakupan_kontak_hari} hari</dt><dd class="font-semibold tabular-nums text-neutral-900 dark:text-white">{Math.round(p.ringkasan.cakupan_kontak_persen)}%</dd></div>
 					<div><dt class="text-xs text-neutral-500">Terkirim 7 hari</dt><dd class="font-semibold tabular-nums text-neutral-900 dark:text-white">{p.ringkasan.terkirim_7_hari}</dd></div>
 					<div><dt class="text-xs text-neutral-500">Gagal 7 hari</dt><dd class="font-semibold tabular-nums {p.ringkasan.gagal_7_hari ? 'text-error' : 'text-neutral-900 dark:text-white'}">{p.ringkasan.gagal_7_hari}</dd></div>
 				</dl>
@@ -1108,6 +1114,8 @@
 			</div>
 		{:else if tab === "pengingat"}
 			<PengingatTab />
+		{:else if tab === "rapor"}
+			<RaporTab />
 		{:else if tab === "pengaturan"}
 			<form class="{card} max-w-3xl space-y-5 p-5" onsubmit={simpanPengaturan}>
 				<div class="grid gap-4 sm:grid-cols-3">

@@ -240,11 +240,11 @@ func TestRiayahPenandaBelumDisapaDanCatatKontak(t *testing.T) {
 	require.Equal(t, "Belum pernah disapa", findItem(items, tanpaTanggal).Penanda[0].Alasan)
 	require.Equal(t, 2, ringkasan.Kontak)
 
-	// Kontak 20 hari lalu masih ditandai; kontak 3 hari lalu menghapus penanda.
-	require.NoError(t, f.service.CatatKontak(guruA, lama, models.RiayahKontakInput{Media: "wa", Tanggal: f.today.AddDate(0, 0, -20).Format("2006-01-02")}, f.today))
+	// Kontak 50 hari lalu masih ditandai (batas 45 hari); kontak 3 hari lalu menghapus penanda.
+	require.NoError(t, f.service.CatatKontak(guruA, lama, models.RiayahKontakInput{Media: "wa", Tanggal: f.today.AddDate(0, 0, -50).Format("2006-01-02")}, f.today))
 	items, _, err = f.service.ListPerhatian(guruA, f.today)
 	require.NoError(t, err)
-	require.Contains(t, findItem(items, lama).Penanda[0].Alasan, "Terakhir disapa 20 hari lalu")
+	require.Contains(t, findItem(items, lama).Penanda[0].Alasan, "Terakhir disapa 50 hari lalu")
 
 	require.NoError(t, f.service.CatatKontak(guruA, lama, models.RiayahKontakInput{Media: "telepon", Catatan: "Kabar baik"}, f.today))
 	items, _, err = f.service.ListPerhatian(guruA, f.today)
@@ -389,12 +389,12 @@ func TestRiayahPerbaikanReview(t *testing.T) {
 }
 
 func TestRiayahHariDihitungPerKalenderWIB(t *testing.T) {
-	// 03:00 WIB tanggal 25, kontak terakhir tanggal 10 = 15 hari kalender.
+	// 03:00 WIB tanggal 25 September, kontak terakhir 10 Agustus = 46 hari kalender.
 	today := time.Date(2026, 9, 25, 3, 0, 0, 0, ZonaWaktuRiayah)
-	p := hitungPenandaKontak("2026-09-10", "", today)
+	p := hitungPenandaKontak("2026-08-10", "", today)
 	require.NotNil(t, p)
-	require.Contains(t, p.Alasan, "15 hari")
-	require.Nil(t, hitungPenandaKontak("2026-09-11", "", today))
+	require.Contains(t, p.Alasan, "46 hari")
+	require.Nil(t, hitungPenandaKontak("2026-08-11", "", today))
 }
 
 
@@ -418,7 +418,7 @@ func TestRiayahMonitoringGuruUsesTeacherAttribution(t *testing.T) {
 	}, f.today))
 	require.NoError(t, f.service.CatatKontak(guruA, santriOld, models.RiayahKontakInput{
 		Media:   "telepon",
-		Tanggal: f.today.AddDate(0, 0, -20).Format("2006-01-02"),
+		Tanggal: f.today.AddDate(0, 0, -50).Format("2006-01-02"),
 		Catatan: "Follow up lama",
 	}, f.today))
 
