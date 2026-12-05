@@ -166,6 +166,8 @@ func main() {
 	startPengingatWorker(pengingatService)
 	// Monthly reports (R-01..R-06): previous month, topped up to a daily quota.
 	raporService := services.NewRaporService(querier, riayahSantriService, adminKelasOutbox)
+	todoService := services.NewTodoAdminKelasService(querier, riayahSantriService, adminKelasOutbox)
+	todoService.SetRapor(raporService)
 	raporService.SetPencatat(sapaService)
 	startRaporWorker(raporService)
 	startAdminKelasOutboxWorker(adminKelasOutbox)
@@ -316,7 +318,7 @@ func main() {
 		Sapa:                        handlers.NewSapaHandler(sapaService, sessionStore, inertiaService),
 		Pengingat:                   handlers.NewPengingatHandler(pengingatService),
 		Rapor:                       handlers.NewRaporHandler(raporService),
-		Todo:                        handlers.NewTodoAdminKelasHandler(services.NewTodoAdminKelasService(querier, riayahSantriService, adminKelasOutbox), izinService, adminKelasOutbox, sessionStore, inertiaService),
+		Todo:                        handlers.NewTodoAdminKelasHandler(todoService, izinService, adminKelasOutbox, sessionStore, inertiaService),
 		SapaWebhook:                 handlers.NewSapaWebhookHandler(sapaService, cfg.SapaGowaWebhookSecret),
 		IntegrasiWhatsApp: handlers.NewIntegrasiWhatsAppHandler(services.NewCRMIntegrationService(querier, services.CRMIntegrationConfig{
 			IngestEnabled: cfg.CSBridgeIngestToken != "",

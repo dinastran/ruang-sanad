@@ -258,8 +258,12 @@ func (q *Queries) ListRaporTemplateAktif(ctx context.Context) ([]RaporTemplate, 
 
 const listSantriRaporBelum = `-- name: ListSantriRaporBelum :many
 
-SELECT s.id, s.nama, s.no_wa
+SELECT s.id, s.nama, s.no_wa,
+       CAST(COALESCE(k.id, 0) AS INTEGER) AS kelas_id, CAST(COALESCE(k.nama_kelas, '') AS TEXT) AS nama_kelas,
+       CAST(COALESCE(g.nama, '') AS TEXT) AS guru_nama
 FROM santri s
+LEFT JOIN kelas k ON k.id = s.kelas_id
+LEFT JOIN guru g ON g.id = k.guru_id
 WHERE s.id > ?1 AND s.status = 'aktif' AND s.rapor_opt_out = 0 AND TRIM(s.no_wa) <> ''
   AND (s.tanggal_daftar IS NULL OR s.tanggal_daftar < CAST(?2 AS TEXT))
   AND EXISTS (
@@ -287,9 +291,12 @@ type ListSantriRaporBelumParams struct {
 }
 
 type ListSantriRaporBelumRow struct {
-	ID   int64
-	Nama string
-	NoWa string
+	ID        int64
+	Nama      string
+	NoWa      string
+	KelasID   int64
+	NamaKelas string
+	GuruNama  string
 }
 
 // Rapor bulanan otomatis (fase 4 PRD riayah Admin Kelas).
@@ -314,7 +321,14 @@ func (q *Queries) ListSantriRaporBelum(ctx context.Context, arg ListSantriRaporB
 	var items []ListSantriRaporBelumRow
 	for rows.Next() {
 		var i ListSantriRaporBelumRow
-		if err := rows.Scan(&i.ID, &i.Nama, &i.NoWa); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Nama,
+			&i.NoWa,
+			&i.KelasID,
+			&i.NamaKelas,
+			&i.GuruNama,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

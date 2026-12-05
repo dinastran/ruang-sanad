@@ -364,6 +364,10 @@ type RaporPengaturan struct {
 
 // RaporRingkasan counts report rows of one period.
 type RaporRingkasan struct {
+	Mode string `json:"mode"`
+	Uji  bool   `json:"uji"`
+	// Belum: santri due a report that has not been planned yet.
+	Belum       int64  `json:"belum"`
 	Periode     string `json:"periode"`
 	Dijadwalkan int64  `json:"dijadwalkan"`
 	Terkirim    int64  `json:"terkirim"`
@@ -431,4 +435,5 @@ type TodoHalaman struct {
 	Bagian    []TodoBagian          `json:"bagian"`
 	Ringkasan TodoRingkasan         `json:"ringkasan"`
 	Status    AdminKelasKirimStatus `json:"status"`
+	Rapor     *RaporRingkasan       `json:"rapor"`
 }

@@ -342,6 +342,7 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 		protected.Post("/kelas/todo/pesan/:sid/tangani", akRole, h.Todo.Tangani)
 		protected.Post("/kelas/todo/kirim/tinjau", akRole, h.Todo.TinjauKirim)
 		protected.Post("/kelas/todo/kirim/:id/ulang", akRole, h.Todo.KirimUlang)
+		protected.Post("/kelas/todo/rapor/:sid/kirim", akRole, h.Todo.KirimRapor)
 	}
 	protected.Get("/kelas/:id", akRole, h.Kelas.Show)
 	protected.Put("/kelas/:id/guru", akRole, h.Kelas.AssignGuru)

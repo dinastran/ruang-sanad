@@ -5,8 +5,12 @@
 -- Paged by id (setelah) so santri with unusable numbers cannot fill a page.
 -- A row cancelled before it ever reached GOWA (request_id empty) may be
 -- planned again: pausing reports must not drop them (R-01).
-SELECT s.id, s.nama, s.no_wa
+SELECT s.id, s.nama, s.no_wa,
+       CAST(COALESCE(k.id, 0) AS INTEGER) AS kelas_id, CAST(COALESCE(k.nama_kelas, '') AS TEXT) AS nama_kelas,
+       CAST(COALESCE(g.nama, '') AS TEXT) AS guru_nama
 FROM santri s
+LEFT JOIN kelas k ON k.id = s.kelas_id
+LEFT JOIN guru g ON g.id = k.guru_id
 WHERE s.id > sqlc.arg(setelah) AND s.status = 'aktif' AND s.rapor_opt_out = 0 AND TRIM(s.no_wa) <> ''
   AND (s.tanggal_daftar IS NULL OR s.tanggal_daftar < CAST(sqlc.arg(batas_daftar) AS TEXT))
   AND EXISTS (

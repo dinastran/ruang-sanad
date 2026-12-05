@@ -28,7 +28,7 @@ func TestTodoUrutanDanIsi(t *testing.T) {
 	for _, b := range bagian {
 		urutan = append(urutan, b.Jenis)
 	}
-	require.Equal(t, []string{TodoIzin, TodoPesan, TodoKirim, TodoAlpa, TodoTemuan, TodoDataKurang}, urutan)
+	require.Equal(t, []string{TodoIzin, TodoPesan, TodoKirim, TodoRapor, TodoAlpa, TodoTemuan, TodoDataKurang}, urutan)
 
 	require.Len(t, bagian[0].Items, 1)
 	iz := bagian[0].Items[0]
@@ -47,7 +47,7 @@ func TestTodoUrutanDanIsi(t *testing.T) {
 	require.Equal(t, int64(3), bagian[2].Items[0].SantriID)
 
 	var tanpaLink bool
-	for _, it := range bagian[5].Items {
+	for _, it := range bagian[6].Items {
 		if it.Judul == "Kelas tanpa link Zoom" {
 			tanpaLink = true
 			require.Contains(t, it.Isi, "Kelas B")

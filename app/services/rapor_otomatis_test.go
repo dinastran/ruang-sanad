@@ -375,3 +375,75 @@ func TestRaporDisebarTanggalSatuSampaiSepuluh(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 90, res.Dibuat, "after the 10th the rest goes out within the daily quota")
 }
+
+func (f *pengingatFixture) todoRapor(r *RaporService) *TodoAdminKelasService {
+	s := f.todo()
+	s.SetRapor(r)
+	return s
+}
+
+func todoBagian(t *testing.T, bagian []models.TodoBagian, jenis string) []models.TodoItem {
+	t.Helper()
+	for _, b := range bagian {
+		if b.Jenis == jenis {
+			return b.Items
+		}
+	}
+	t.Fatalf("bagian %s tidak ada", jenis)
+	return nil
+}
+
+// Todo shows the monthly report progress card.
+func TestTodoKartuProgresRapor(t *testing.T) {
+	f, r := setupRapor(t)
+	ctx := context.Background()
+	_, err := r.Rencanakan(ctx)
+	require.NoError(t, err)
+	h, err := f.todoRapor(r).Halaman(ctx, 1)
+	require.NoError(t, err)
+	require.NotNil(t, h.Rapor)
+	require.Equal(t, "2026-11", h.Rapor.Periode)
+	require.Equal(t, "aktif", h.Rapor.Mode)
+	require.Equal(t, int64(2), h.Rapor.Dijadwalkan)
+	require.Zero(t, h.Rapor.Belum)
+}
+
+// After the 1st-10th window, santri still without a report are Todo tasks
+// with a send-now action; before it the planner spreads them.
+func TestTodoRaporBelumTerkirim(t *testing.T) {
+	f, r := setupRapor(t)
+	ctx := context.Background()
+	todo := f.todoRapor(r)
+
+	f.clock = time.Date(2026, 12, 5, 9, 30, 0, 0, wib)
+	bagian, _, err := todo.Kumpulkan(ctx, 1)
+	require.NoError(t, err)
+	require.Empty(t, todoBagian(t, bagian, TodoRapor), "still within the 1st-10th window")
+	h, err := todo.Halaman(ctx, 1)
+	require.NoError(t, err)
+	require.Equal(t, int64(2), h.Rapor.Belum)
+
+	f.clock = time.Date(2026, 12, 11, 9, 30, 0, 0, wib)
+	bagian, rk, err := todo.Kumpulkan(ctx, 1)
+	require.NoError(t, err)
+	items := todoBagian(t, bagian, TodoRapor)
+	require.Len(t, items, 2)
+	require.Equal(t, int64(1), items[0].SantriID)
+	require.Equal(t, "Kelas A", items[0].NamaKelas)
+	require.Contains(t, items[0].Judul, "November 2026")
+	require.Equal(t, 2, rk.PerJenis[TodoRapor])
+
+	require.NoError(t, r.KirimSekarang(ctx, 1, 1))
+	require.Equal(t, "queued", f.raporKeys(t)["rapor:1:2026-11"])
+	require.Error(t, r.KirimSekarang(ctx, 1, 1), "already queued")
+	bagian, _, err = todo.Kumpulkan(ctx, 1)
+	require.NoError(t, err)
+	require.Len(t, todoBagian(t, bagian, TodoRapor), 1)
+
+	_, err = f.db.Exec(`UPDATE sapa_pengaturan SET rapor_mode = 'mati'`)
+	require.NoError(t, err)
+	require.Error(t, r.KirimSekarang(ctx, 1, 2))
+	bagian, _, err = todo.Kumpulkan(ctx, 1)
+	require.NoError(t, err)
+	require.Empty(t, todoBagian(t, bagian, TodoRapor), "reports switched off: no tasks")
+}

@@ -409,22 +409,139 @@ func (s *RaporService) Halaman(ctx context.Context) (models.RaporHalaman, error)
 	for _, t := range tpl {
 		h.Template = append(h.Template, models.PengingatTemplate{ID: t.ID, Nama: t.Nama, Isi: t.Isi, IsAktif: t.IsAktif == 1, Pratinjau: s.raporContoh(t.Isi, set.NamaPengirim)})
 	}
-	h.Ringkasan.Periode = periodeBulanLalu(s.now().In(wib))
-	counts, err := s.q.CountRaporStatusPeriode(ctx, "rapor:%:"+h.Ringkasan.Periode)
+	h.Ringkasan, err = s.ringkasan(ctx, set)
+	return h, err
+}
+
+// Ringkasan is the progress of last month's reports (Sapa tab, Todo card).
+func (s *RaporService) Ringkasan(ctx context.Context) (models.RaporRingkasan, error) {
+	set, err := s.q.GetSapaPengaturan(ctx)
 	if err != nil {
-		return h, err
+		return models.RaporRingkasan{}, err
+	}
+	return s.ringkasan(ctx, set)
+}
+
+func (s *RaporService) ringkasan(ctx context.Context, set queries.SapaPengaturan) (models.RaporRingkasan, error) {
+	f := s.filter(set, s.now().In(wib))
+	rk := models.RaporRingkasan{Mode: set.RaporMode, Uji: f.uji, Periode: f.periode}
+	counts, err := s.q.CountRaporStatusPeriode(ctx, "rapor:%:"+f.periode)
+	if err != nil {
+		return rk, err
 	}
 	for _, c := range counts {
 		switch c.Status {
 		case "queued", "sending":
-			h.Ringkasan.Dijadwalkan += c.Jumlah
+			rk.Dijadwalkan += c.Jumlah
 		case "sent":
-			h.Ringkasan.Terkirim += c.Jumlah
+			rk.Terkirim += c.Jumlah
 		case "cancelled", "expired":
-			h.Ringkasan.Batal += c.Jumlah
+			rk.Batal += c.Jumlah
 		default:
-			h.Ringkasan.Gagal += c.Jumlah
+			rk.Gagal += c.Jumlah
 		}
 	}
-	return h, nil
+	rk.Belum, err = s.q.CountSantriRaporBelum(ctx, queries.CountSantriRaporBelumParams{
+		BatasDaftar: f.batasDaftar, Mulai: f.mulai, Selesai: f.selesai, Periode: f.periode, Akhiran: f.akhiran,
+	})
+	return rk, err
+}
+
+// raporFilter is the period window the planner and the Todo list share.
+type raporFilter struct {
+	periode, akhiran, batasDaftar, mulai, selesai string
+	uji                                           bool
+}
+
+func (s *RaporService) filter(set queries.SapaPengaturan, now time.Time) raporFilter {
+	periode := periodeBulanLalu(now)
+	awal, _ := time.Parse("2006-01", periode)
+	f := raporFilter{periode: periode, uji: raporUji(set),
+		batasDaftar: awal.AddDate(0, 0, raporBatasDaftar).Format("2006-01-02"),
+		mulai:       awal.Format("2006-01-02"), selesai: awal.AddDate(0, 1, 0).Format("2006-01-02")}
+	if f.uji {
+		f.akhiran = ":uji"
+	}
+	return f
+}
+
+// TodoBelum lists santri still without last month's report once the 1st-10th
+// window is over and reports are on: the Todo "Rapor belum terkirim" tasks.
+// Santri without a usable number are left to Todo "data kurang".
+func (s *RaporService) TodoBelum(ctx context.Context, lim int64) ([]queries.ListSantriRaporBelumRow, string, error) {
+	set, err := s.q.GetSapaPengaturan(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	now := s.now().In(wib)
+	if set.RaporMode != RaporModeAktif || now.Day() <= raporSebarSampai {
+		return nil, "", nil
+	}
+	f := s.filter(set, now)
+	var out []queries.ListSantriRaporBelumRow
+	var setelah int64
+	for int64(len(out)) < lim {
+		rows, err := s.q.ListSantriRaporBelum(ctx, queries.ListSantriRaporBelumParams{
+			Setelah: setelah, BatasDaftar: f.batasDaftar, Mulai: f.mulai, Selesai: f.selesai,
+			Periode: f.periode, Akhiran: f.akhiran, Lim: lim,
+		})
+		if err != nil || len(rows) == 0 {
+			return out, f.periode, err
+		}
+		for _, r := range rows {
+			setelah = r.ID
+			if NormalizeLeadPhone(r.NoWa) != "" && int64(len(out)) < lim {
+				out = append(out, r)
+			}
+		}
+	}
+	return out, f.periode, nil
+}
+
+// KirimSekarang queues last month's report for one santri right away (Todo
+// "Kirim rapor sekarang"). It goes through the same checks before sending.
+func (s *RaporService) KirimSekarang(ctx context.Context, actorID, santriID int64) error {
+	set, err := s.q.GetSapaPengaturan(ctx)
+	if err != nil {
+		return err
+	}
+	if set.RaporMode != RaporModeAktif {
+		return sapaInputErr("rapor otomatis sedang dimatikan; nyalakan dulu di Sapa Mahasantri, tab Rapor bulanan")
+	}
+	tpl, err := s.q.ListRaporTemplateAktif(ctx)
+	if err != nil {
+		return err
+	}
+	if len(tpl) == 0 {
+		return sapaInputErr("belum ada template rapor aktif")
+	}
+	now := s.now().In(wib)
+	f := s.filter(set, now)
+	rows, err := s.q.ListSantriRaporBelum(ctx, queries.ListSantriRaporBelumParams{
+		Setelah: santriID - 1, BatasDaftar: f.batasDaftar, Mulai: f.mulai, Selesai: f.selesai,
+		Periode: f.periode, Akhiran: f.akhiran, Lim: 1,
+	})
+	if err != nil {
+		return err
+	}
+	if len(rows) == 0 || rows[0].ID != santriID {
+		return sapaInputErr("rapor santri ini sudah terkirim, sedang antre, atau santri tidak layak dikirimi rapor")
+	}
+	phone := NormalizeLeadPhone(rows[0].NoWa)
+	if phone == "" {
+		return sapaInputErr("nomor WA santri kosong atau tidak valid")
+	}
+	body, err := s.body(ctx, santriID, f.periode, set.NamaPengirim, tpl, now)
+	if err != nil {
+		return err
+	}
+	key := raporKey(santriID, f.periode, f.uji)
+	if err := s.q.SiapkanRaporBatalDirencanakanUlang(ctx, key); err != nil {
+		return err
+	}
+	_, _, err = s.outbox.Enqueue(ctx, nil, AKEnqueue{
+		Purpose: RaporPurpose, ToPhone: phone, Body: body, RefType: RaporRefType, RefID: santriID, SantriID: santriID,
+		IdempotencyKey: key, Prioritas: raporPrioritas, NotBefore: now, DibuatOleh: actorID,
+	})
+	return err
 }

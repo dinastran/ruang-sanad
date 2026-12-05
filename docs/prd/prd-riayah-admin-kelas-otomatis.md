@@ -389,6 +389,7 @@ Branch: fase 1–2 `claude/blissful-fermat-158zg7` (dan GOWA `ruangsanadindonesi
 - ✅ R-03 isi dari data rapor (rekap kehadiran, persentase, materi) dengan template
 - ✅ R-04 key `rapor:{santri}:{periode}`
 - ✅ R-05 terkirim → `riayah_kontak` jenis `rapor`
+- ✅ Tambahan (permintaan 5 Des): Todo Admin Kelas menampilkan kartu progres rapor periode berjalan (terkirim/antre/gagal/belum, mode) dan bagian "Rapor belum terkirim" (hanya mode aktif, lewat tgl 10, nomor WA valid) dengan tombol "Kirim rapor sekarang"
 - ✅ R-06 validator sebelum kirim
 
 ### Sapaan (fase 1)
