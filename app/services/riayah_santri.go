@@ -549,13 +549,8 @@ func (s *RiayahSantriService) EnsureCanAccessSantri(viewer models.RiayahViewer, 
 }
 
 // GetProfil menyusun profil santri beserta timeline riayah.
-func (s *RiayahSantriService) GetProfil(viewer models.RiayahViewer, santriID int64, today time.Time) (*models.RiayahSantriProfil, error) {
-	ctx := context.Background()
-	santri, err := s.EnsureCanAccessSantri(viewer, santriID)
-	if err != nil {
-		return nil, err
-	}
-
+// santriItemDasar fills the santri, class and guru names without markers.
+func (s *RiayahSantriService) santriItemDasar(ctx context.Context, santri queries.Santri) (models.RiayahSantriItem, *int64) {
 	item := models.RiayahSantriItem{
 		ID:           santri.ID,
 		Nama:         santri.Nama,
@@ -578,6 +573,17 @@ func (s *RiayahSantriService) GetProfil(viewer models.RiayahViewer, santriID int
 			}
 		}
 	}
+	return item, kelasGuruID
+}
+
+func (s *RiayahSantriService) GetProfil(viewer models.RiayahViewer, santriID int64, today time.Time) (*models.RiayahSantriProfil, error) {
+	ctx := context.Background()
+	santri, err := s.EnsureCanAccessSantri(viewer, santriID)
+	if err != nil {
+		return nil, err
+	}
+
+	item, kelasGuruID := s.santriItemDasar(ctx, santri)
 	// Penanda dihitung dari daftar yang sama agar konsisten dengan halaman riayah,
 	// dipersempit ke guru kelas santri supaya tidak memindai semua santri.
 	if santri.Status == "aktif" {
@@ -944,11 +950,31 @@ func (s *RiayahSantriService) GetRapor(viewer models.RiayahViewer, santriID int6
 	if err != nil {
 		return nil, err
 	}
-	ctx := context.Background()
+	return s.susunRapor(profil.Santri, periode, awal, today)
+}
 
+// GetRaporRingkas builds the same report without the attention markers, for
+// the automatic report (review I-4): GetProfil runs the whole ListPerhatian.
+func (s *RiayahSantriService) GetRaporRingkas(santriID int64, periode string, today time.Time) (*models.RiayahRapor, error) {
+	awal, err := time.Parse("2006-01", periode)
+	if err != nil {
+		return nil, fmt.Errorf("periode rapor tidak valid")
+	}
+	ctx := context.Background()
+	santri, err := s.querier.GetSantriByID(ctx, santriID)
+	if err != nil {
+		return nil, err
+	}
+	item, _ := s.santriItemDasar(ctx, santri)
+	return s.susunRapor(item, periode, awal, today)
+}
+
+func (s *RiayahSantriService) susunRapor(santri models.RiayahSantriItem, periode string, awal, today time.Time) (*models.RiayahRapor, error) {
+	ctx := context.Background()
+	santriID := santri.ID
 	rapor := &models.RiayahRapor{
 		Periode:      periode,
-		Santri:       profil.Santri,
+		Santri:       santri,
 		Pertemuan:    []models.RiayahTimelineItem{},
 		TerkirimPada: []string{},
 		PesanMinimal: riayahPesanRaporMinimal,

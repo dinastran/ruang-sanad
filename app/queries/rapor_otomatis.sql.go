@@ -200,23 +200,24 @@ const listSantriRaporBelum = `-- name: ListSantriRaporBelum :many
 
 SELECT s.id, s.nama, s.no_wa
 FROM santri s
-WHERE s.status = 'aktif' AND s.rapor_opt_out = 0 AND TRIM(s.no_wa) <> ''
-  AND (s.tanggal_daftar IS NULL OR s.tanggal_daftar < CAST(?1 AS TEXT))
+WHERE s.id > ?1 AND s.status = 'aktif' AND s.rapor_opt_out = 0 AND TRIM(s.no_wa) <> ''
+  AND (s.tanggal_daftar IS NULL OR s.tanggal_daftar < CAST(?2 AS TEXT))
   AND EXISTS (
       SELECT 1 FROM absensi a JOIN pertemuan p ON p.id = a.pertemuan_id
       WHERE a.santri_id = s.id AND p.status = 'selesai'
-        AND p.tanggal >= CAST(?2 AS TEXT) AND p.tanggal < CAST(?3 AS TEXT))
+        AND p.tanggal >= CAST(?3 AS TEXT) AND p.tanggal < CAST(?4 AS TEXT))
   AND NOT EXISTS (
-      SELECT 1 FROM riayah_kontak rk WHERE rk.santri_id = s.id AND rk.jenis = 'rapor' AND rk.periode = CAST(?4 AS TEXT))
+      SELECT 1 FROM riayah_kontak rk WHERE rk.santri_id = s.id AND rk.jenis = 'rapor' AND rk.periode = CAST(?5 AS TEXT))
   AND NOT EXISTS (
       SELECT 1 FROM wa_outbox o
-      WHERE o.idempotency_key = 'rapor:' || s.id || ':' || CAST(?4 AS TEXT) || CAST(?5 AS TEXT)
-        AND NOT (o.status = 'cancelled' AND o.attempts = 0))
+      WHERE o.idempotency_key = 'rapor:' || s.id || ':' || CAST(?5 AS TEXT) || CAST(?6 AS TEXT)
+        AND NOT (o.status = 'cancelled' AND (o.attempts = 0 OR o.request_id = '')))
 ORDER BY s.id
-LIMIT ?6
+LIMIT ?7
 `
 
 type ListSantriRaporBelumParams struct {
+	Setelah     int64
 	BatasDaftar string
 	Mulai       string
 	Selesai     string
@@ -233,8 +234,12 @@ type ListSantriRaporBelumRow struct {
 
 // Rapor bulanan otomatis (fase 4 PRD riayah Admin Kelas).
 // Active santri due a report for the period that have no report row yet.
+// Paged by id (setelah) so santri with unusable numbers cannot fill a page.
+// A row cancelled before it ever reached GOWA (request_id empty) may be
+// planned again: pausing reports must not drop them (R-01).
 func (q *Queries) ListSantriRaporBelum(ctx context.Context, arg ListSantriRaporBelumParams) ([]ListSantriRaporBelumRow, error) {
 	rows, err := q.db.QueryContext(ctx, listSantriRaporBelum,
+		arg.Setelah,
 		arg.BatasDaftar,
 		arg.Mulai,
 		arg.Selesai,
@@ -278,6 +283,18 @@ func (q *Queries) SetSantriRaporOptOut(ctx context.Context, arg SetSantriRaporOp
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const siapkanRaporBatalDirencanakanUlang = `-- name: SiapkanRaporBatalDirencanakanUlang :exec
+UPDATE wa_outbox SET attempts = 0
+WHERE idempotency_key = ?1 AND channel = 'gowa_admin_kelas'
+  AND status = 'cancelled' AND request_id = ''
+`
+
+// Lets the engine revive a report cancelled before it reached GOWA.
+func (q *Queries) SiapkanRaporBatalDirencanakanUlang(ctx context.Context, idempotencyKey string) error {
+	_, err := q.db.ExecContext(ctx, siapkanRaporBatalDirencanakanUlang, idempotencyKey)
+	return err
 }
 
 const updateRaporPengaturan = `-- name: UpdateRaporPengaturan :exec

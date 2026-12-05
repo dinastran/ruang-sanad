@@ -258,3 +258,87 @@ func TestRaporPengaturanDanTemplate(t *testing.T) {
 	require.ErrorIs(t, r.UbahTemplate(ctx, 1, models.PengingatTemplateInput{Nama: "a", Isi: "{periode}", IsAktif: false}), nil)
 	require.ErrorIs(t, r.UbahTemplate(ctx, h.Template[1].ID, models.PengingatTemplateInput{Nama: "a", Isi: "{periode}", IsAktif: false}), ErrSapaInput, "one stays active")
 }
+
+// Review I-1: santri whose number is unusable must not use up the planner's
+// page, or santri behind them are never planned.
+func TestRaporNomorRusakTidakMenghalangi(t *testing.T) {
+	f, r := setupRapor(t)
+	_, err := f.db.Exec(`UPDATE santri SET no_wa = '-12' WHERE id IN (1, 2)`)
+	require.NoError(t, err)
+	_, err = f.db.Exec(`INSERT INTO santri (id,nama,no_wa,status,kelas_id,tanggal_daftar) VALUES (10, 'Santri', '081200000010', 'aktif', 1, '2026-01-01')`)
+	require.NoError(t, err)
+	_, err = f.db.Exec(`INSERT INTO absensi (pertemuan_id, santri_id, status) VALUES (101, 10, 'hadir')`)
+	require.NoError(t, err)
+	_, err = f.db.Exec(`UPDATE sapa_pengaturan SET kuota_rapor_harian = 2`)
+	require.NoError(t, err)
+	res, err := r.Rencanakan(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, 1, res.Dibuat)
+	require.Equal(t, map[string]string{"rapor:10:2026-11": "queued"}, f.raporKeys(t))
+}
+
+// Review I-2: pausing reports, or switching test mode, while live reports
+// wait must not drop them: they are planned again once resumed (R-01).
+func TestRaporJedaTidakMembuangAntrean(t *testing.T) {
+	f, r := setupRapor(t)
+	ctx := context.Background()
+	_, err := r.Rencanakan(ctx)
+	require.NoError(t, err)
+	_, err = f.db.Exec(`UPDATE sapa_pengaturan SET rapor_mode = 'mati'`)
+	require.NoError(t, err)
+	f.kirimSemua(t)
+	require.Equal(t, map[string]string{"rapor:1:2026-11": "cancelled", "rapor:2:2026-11": "cancelled"}, f.raporKeys(t))
+
+	_, err = f.db.Exec(`UPDATE sapa_pengaturan SET rapor_mode = 'aktif'`)
+	require.NoError(t, err)
+	f.clock = time.Date(2026, 12, 2, 9, 30, 0, 0, wib)
+	res, err := r.Rencanakan(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 2, res.Dibuat)
+	f.kirimSemua(t)
+	require.Equal(t, map[string]string{"rapor:1:2026-11": "sent", "rapor:2:2026-11": "sent"}, f.raporKeys(t))
+}
+
+// Review I-3: resending a failed test report stays a test report.
+func TestRaporKirimUlangUjiTetapUji(t *testing.T) {
+	f, r := setupRapor(t)
+	ctx := context.Background()
+	_, err := f.db.Exec(`UPDATE sapa_pengaturan SET uji_rapor = 1, no_uji = '081299999999', kuota_rapor_harian = 1`)
+	require.NoError(t, err)
+	_, err = r.Rencanakan(ctx)
+	require.NoError(t, err)
+	f.gw.nextState = "UNCERTAIN"
+	f.kirimSemua(t)
+	require.Equal(t, map[string]string{"rapor:1:2026-11:uji": "uncertain"}, f.raporKeys(t))
+	var id int64
+	require.NoError(t, f.db.QueryRow(`SELECT id FROM wa_outbox WHERE idempotency_key = 'rapor:1:2026-11:uji'`).Scan(&id))
+	baru, err := f.outbox.KirimUlangMasalah(ctx, 0, id)
+	require.NoError(t, err)
+	var key string
+	require.NoError(t, f.db.QueryRow(`SELECT idempotency_key FROM wa_outbox WHERE id = ?`, baru).Scan(&key))
+	require.Equal(t, "rapor:1:2026-11:uji:r1", key)
+	f.kirimSemua(t)
+	var n int
+	require.NoError(t, f.db.QueryRow(`SELECT COUNT(*) FROM riayah_kontak WHERE jenis = 'rapor'`).Scan(&n))
+	require.Zero(t, n, "a test resend records no contact")
+	require.NoError(t, f.db.QueryRow(`SELECT uji FROM wa_outbox WHERE id = ?`, baru).Scan(&n))
+	require.Equal(t, 1, n)
+}
+
+// Review I-4: the planner uses a light query path; its report must match the
+// guru page report apart from the attention markers.
+func TestRaporRingkasSamaDenganRaporHalaman(t *testing.T) {
+	f, _ := setupRapor(t)
+	svc := NewRiayahSantriService(f.q)
+	penuh, err := svc.GetRapor(models.RiayahViewer{}, 1, "2026-11", f.clock)
+	require.NoError(t, err)
+	ringkas, err := svc.GetRaporRingkas(1, "2026-11", f.clock)
+	require.NoError(t, err)
+	penuh.Santri.Penanda, ringkas.Santri.Penanda = nil, nil
+	penuh.Santri.TindakLanjutAlpa, ringkas.Santri.TindakLanjutAlpa = nil, nil
+	// 30-day attention stats come from ListPerhatian; the message does not use them.
+	penuh.Santri.PersenHadir30, penuh.Santri.TotalPertemuan30, penuh.Santri.BatasMateriTerakhir = nil, 0, ""
+	require.Equal(t, penuh, ringkas)
+	require.NotEmpty(t, ringkas.Santri.NamaKelas)
+	require.NotEmpty(t, ringkas.Santri.GuruNama)
+}

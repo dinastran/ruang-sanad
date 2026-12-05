@@ -60,7 +60,11 @@ func (s *AdminKelasOutboxService) KirimUlangMasalah(ctx context.Context, actorID
 	if row.KirimPalingLambat.Valid && !row.KirimPalingLambat.Time.After(now) {
 		return 0, sapaInputErr("batas waktu kirim sudah lewat; pesan ini tidak lagi berguna")
 	}
-	asal := kirimUlangAkhiran.ReplaceAllString(strings.TrimSuffix(row.IdempotencyKey, ":uji"), "")
+	// A test report keeps its ":uji" marker so the resend is a test too.
+	asal := kirimUlangAkhiran.ReplaceAllString(row.IdempotencyKey, "")
+	if row.Purpose != RaporPurpose {
+		asal = strings.TrimSuffix(asal, ":uji")
+	}
 	var baru int64
 	err = s.withTx(ctx, func(q *queries.Querier) error {
 		k, err := q.TinjauWaOutbox(ctx, queries.TinjauWaOutboxParams{Tinjauan: "kirim_ulang", Oleh: akNullInt(actorID), Now: sql.NullTime{Time: now, Valid: true}, ID: id})

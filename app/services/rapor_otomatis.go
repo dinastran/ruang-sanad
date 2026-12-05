@@ -123,7 +123,7 @@ func raporPilihTemplate(tpl []queries.RaporTemplate, santriID int64) (queries.Ra
 }
 
 func (s *RaporService) body(ctx context.Context, santriID int64, periode, pengirim string, tpl []queries.RaporTemplate, now time.Time) (string, error) {
-	r, err := s.riayah.GetRapor(models.RiayahViewer{}, santriID, periode, now)
+	r, err := s.riayah.GetRaporRingkas(santriID, periode, now)
 	if err != nil {
 		return "", err
 	}
@@ -175,32 +175,44 @@ func (s *RaporService) Rencanakan(ctx context.Context) (RaporRencanaResult, erro
 	if uji {
 		akhiran = ":uji"
 	}
-	santri, err := s.q.ListSantriRaporBelum(ctx, queries.ListSantriRaporBelumParams{
-		BatasDaftar: awal.AddDate(0, 0, raporBatasDaftar).Format("2006-01-02"),
-		Mulai:       awal.Format("2006-01-02"), Selesai: awal.AddDate(0, 1, 0).Format("2006-01-02"),
-		Periode: periode, Akhiran: akhiran, Lim: sisa,
-	})
-	if err != nil {
-		return res, err
-	}
-	for _, st := range santri {
-		phone := NormalizeLeadPhone(st.NoWa)
-		if phone == "" {
-			continue // shown in Todo "data kurang"
-		}
-		body, err := s.body(ctx, st.ID, periode, set.NamaPengirim, tpl, now)
-		if err != nil {
-			return res, err
-		}
-		_, baru, err := s.outbox.Enqueue(ctx, nil, AKEnqueue{
-			Purpose: RaporPurpose, ToPhone: phone, Body: body, RefType: RaporRefType, RefID: st.ID, SantriID: st.ID,
-			IdempotencyKey: raporKey(st.ID, periode, uji), Prioritas: raporPrioritas, NotBefore: now,
+	var setelah int64
+	for int64(res.Dibuat) < sisa {
+		santri, err := s.q.ListSantriRaporBelum(ctx, queries.ListSantriRaporBelumParams{
+			Setelah:     setelah,
+			BatasDaftar: awal.AddDate(0, 0, raporBatasDaftar).Format("2006-01-02"),
+			Mulai:       awal.Format("2006-01-02"), Selesai: awal.AddDate(0, 1, 0).Format("2006-01-02"),
+			Periode: periode, Akhiran: akhiran, Lim: sisa - int64(res.Dibuat),
 		})
 		if err != nil {
 			return res, err
 		}
-		if baru {
-			res.Dibuat++
+		if len(santri) == 0 {
+			break
+		}
+		for _, st := range santri {
+			setelah = st.ID
+			phone := NormalizeLeadPhone(st.NoWa)
+			if phone == "" {
+				continue // shown in Todo "data kurang"
+			}
+			body, err := s.body(ctx, st.ID, periode, set.NamaPengirim, tpl, now)
+			if err != nil {
+				return res, err
+			}
+			key := raporKey(st.ID, periode, uji)
+			if err := s.q.SiapkanRaporBatalDirencanakanUlang(ctx, key); err != nil {
+				return res, err
+			}
+			_, baru, err := s.outbox.Enqueue(ctx, nil, AKEnqueue{
+				Purpose: RaporPurpose, ToPhone: phone, Body: body, RefType: RaporRefType, RefID: st.ID, SantriID: st.ID,
+				IdempotencyKey: key, Prioritas: raporPrioritas, NotBefore: now,
+			})
+			if err != nil {
+				return res, err
+			}
+			if baru {
+				res.Dibuat++
+			}
 		}
 	}
 	return res, nil
