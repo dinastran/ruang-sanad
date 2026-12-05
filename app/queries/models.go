@@ -320,6 +320,20 @@ type ImportLog struct {
 	CreatedAt  time.Time
 }
 
+type IzinUsulan struct {
+	ID                int64
+	JadwalPertemuanID int64
+	SantriID          int64
+	StatusUsulan      string
+	PesanID           sql.NullInt64
+	Kutipan           string
+	Status            string
+	Diterapkan        string
+	DiputuskanOleh    sql.NullInt64
+	DiputuskanAt      sql.NullTime
+	CreatedAt         time.Time
+}
+
 type Jadwal struct {
 	ID   int64
 	Nama string
@@ -1330,6 +1344,8 @@ type SapaPercakapan struct {
 	AnalisisDiminta  int64
 	AnalisisGagalAt  sql.NullTime
 	AnalisisError    string
+	DitanganiOleh    sql.NullInt64
+	DitanganiSampai  sql.NullTime
 }
 
 type SapaPesan struct {
@@ -1740,6 +1756,9 @@ type WaOutbox struct {
 	SantriID          sql.NullInt64
 	Uji               int64
 	DibuatOleh        sql.NullInt64
+	Tinjauan          string
+	DitinjauOleh      sql.NullInt64
+	DitinjauAt        sql.NullTime
 }
 
 type WaTemplate struct {

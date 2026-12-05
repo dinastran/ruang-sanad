@@ -466,3 +466,17 @@ Halaman **Sapa Mahasantri → Pengingat kelas**. Bawaan: **Mati**.
 4. Pengingat dijadwalkan tiap 15 menit untuk pertemuan 2 hari ke depan. Kelas yang mulai sebelum 07.00
    diingatkan pukul 20.00–21.30 malam sebelumnya. Jadwal yang dibatalkan/dipindah membatalkan
    pengingatnya; santri cuti, nonaktif, atau pindah kelas dicek ulang tepat sebelum kirim.
+
+### Todo Admin Kelas dan usulan izin
+
+Menu **Todo Admin Kelas** (`/app/kelas/todo`) mengumpulkan semua yang perlu ditangani manusia:
+usulan izin, pesan perlu dibalas, kirim gagal/tidak pasti, tindak lanjut alpa, temuan AI, dan data kurang.
+
+- Balasan santri atas pengingat (sampai 30 menit setelah kelas mulai) yang berbunyi izin/sakit/tidak bisa
+  hadir menjadi **usulan izin**. Admin mengonfirmasi (izin/sakit) atau menolak. Setelah dikonfirmasi,
+  form tutup pertemuan guru terisi awal "izin"/"sakit"; guru tetap bisa mengubahnya. Bila pertemuan sudah
+  ditutup, hanya status **alpa** yang diganti.
+- Balasan ucapan saja ("siap", "terima kasih", emoji) atas pengingat tidak masuk "pesan perlu dibalas".
+- Pembacaan izin memakai aturan kata kunci; kalimat yang tidak dikenali tetap muncul sebagai pesan biasa.
+- Kirim tidak pasti: cek dulu di WhatsApp Admin Kelas, lalu pilih *Tandai sampai*, *Batalkan*, atau
+  *Kirim ulang* (kunci baru). Pengingat tidak pasti yang lewat batas otomatis "lewat batas".

@@ -145,7 +145,7 @@ func (q *Queries) EnqueueAdminKelasOutbox(ctx context.Context, arg EnqueueAdminK
 }
 
 const getWaOutbox = `-- name: GetWaOutbox :one
-SELECT id, purpose, channel, to_chat_id, body, reference_type, reference_id, not_before, status, attempts, last_error, sent_at, wa_message_id, created_at, updated_at, prioritas, kirim_paling_lambat, idempotency_key, request_id, santri_id, uji, dibuat_oleh FROM wa_outbox WHERE id = ?
+SELECT id, purpose, channel, to_chat_id, body, reference_type, reference_id, not_before, status, attempts, last_error, sent_at, wa_message_id, created_at, updated_at, prioritas, kirim_paling_lambat, idempotency_key, request_id, santri_id, uji, dibuat_oleh, tinjauan, ditinjau_oleh, ditinjau_at FROM wa_outbox WHERE id = ?
 `
 
 func (q *Queries) GetWaOutbox(ctx context.Context, id int64) (WaOutbox, error) {
@@ -174,12 +174,15 @@ func (q *Queries) GetWaOutbox(ctx context.Context, id int64) (WaOutbox, error) {
 		&i.SantriID,
 		&i.Uji,
 		&i.DibuatOleh,
+		&i.Tinjauan,
+		&i.DitinjauOleh,
+		&i.DitinjauAt,
 	)
 	return i, err
 }
 
 const getWaOutboxByIdem = `-- name: GetWaOutboxByIdem :one
-SELECT id, purpose, channel, to_chat_id, body, reference_type, reference_id, not_before, status, attempts, last_error, sent_at, wa_message_id, created_at, updated_at, prioritas, kirim_paling_lambat, idempotency_key, request_id, santri_id, uji, dibuat_oleh FROM wa_outbox WHERE idempotency_key = ?
+SELECT id, purpose, channel, to_chat_id, body, reference_type, reference_id, not_before, status, attempts, last_error, sent_at, wa_message_id, created_at, updated_at, prioritas, kirim_paling_lambat, idempotency_key, request_id, santri_id, uji, dibuat_oleh, tinjauan, ditinjau_oleh, ditinjau_at FROM wa_outbox WHERE idempotency_key = ?
 `
 
 func (q *Queries) GetWaOutboxByIdem(ctx context.Context, idempotencyKey string) (WaOutbox, error) {
@@ -208,6 +211,9 @@ func (q *Queries) GetWaOutboxByIdem(ctx context.Context, idempotencyKey string) 
 		&i.SantriID,
 		&i.Uji,
 		&i.DibuatOleh,
+		&i.Tinjauan,
+		&i.DitinjauOleh,
+		&i.DitinjauAt,
 	)
 	return i, err
 }
@@ -231,7 +237,7 @@ func (q *Queries) LastAdminKelasSent(ctx context.Context) (LastAdminKelasSentRow
 }
 
 const listAdminKelasLewatBatas = `-- name: ListAdminKelasLewatBatas :many
-SELECT id, purpose, channel, to_chat_id, body, reference_type, reference_id, not_before, status, attempts, last_error, sent_at, wa_message_id, created_at, updated_at, prioritas, kirim_paling_lambat, idempotency_key, request_id, santri_id, uji, dibuat_oleh FROM wa_outbox
+SELECT id, purpose, channel, to_chat_id, body, reference_type, reference_id, not_before, status, attempts, last_error, sent_at, wa_message_id, created_at, updated_at, prioritas, kirim_paling_lambat, idempotency_key, request_id, santri_id, uji, dibuat_oleh, tinjauan, ditinjau_oleh, ditinjau_at FROM wa_outbox
 WHERE channel = 'gowa_admin_kelas' AND status = 'queued'
   AND kirim_paling_lambat IS NOT NULL AND kirim_paling_lambat <= ?
 `
@@ -268,6 +274,9 @@ func (q *Queries) ListAdminKelasLewatBatas(ctx context.Context, kirimPalingLamba
 			&i.SantriID,
 			&i.Uji,
 			&i.DibuatOleh,
+			&i.Tinjauan,
+			&i.DitinjauOleh,
+			&i.DitinjauAt,
 		); err != nil {
 			return nil, err
 		}
@@ -283,7 +292,7 @@ func (q *Queries) ListAdminKelasLewatBatas(ctx context.Context, kirimPalingLamba
 }
 
 const listAdminKelasMacet = `-- name: ListAdminKelasMacet :many
-SELECT id, purpose, channel, to_chat_id, body, reference_type, reference_id, not_before, status, attempts, last_error, sent_at, wa_message_id, created_at, updated_at, prioritas, kirim_paling_lambat, idempotency_key, request_id, santri_id, uji, dibuat_oleh FROM wa_outbox
+SELECT id, purpose, channel, to_chat_id, body, reference_type, reference_id, not_before, status, attempts, last_error, sent_at, wa_message_id, created_at, updated_at, prioritas, kirim_paling_lambat, idempotency_key, request_id, santri_id, uji, dibuat_oleh, tinjauan, ditinjau_oleh, ditinjau_at FROM wa_outbox
 WHERE channel = 'gowa_admin_kelas' AND status = 'sending' AND updated_at < ?
 `
 
@@ -319,6 +328,9 @@ func (q *Queries) ListAdminKelasMacet(ctx context.Context, updatedAt time.Time) 
 			&i.SantriID,
 			&i.Uji,
 			&i.DibuatOleh,
+			&i.Tinjauan,
+			&i.DitinjauOleh,
+			&i.DitinjauAt,
 		); err != nil {
 			return nil, err
 		}
@@ -334,7 +346,7 @@ func (q *Queries) ListAdminKelasMacet(ctx context.Context, updatedAt time.Time) 
 }
 
 const listAdminKelasMasalah = `-- name: ListAdminKelasMasalah :many
-SELECT id, purpose, channel, to_chat_id, body, reference_type, reference_id, not_before, status, attempts, last_error, sent_at, wa_message_id, created_at, updated_at, prioritas, kirim_paling_lambat, idempotency_key, request_id, santri_id, uji, dibuat_oleh FROM wa_outbox
+SELECT id, purpose, channel, to_chat_id, body, reference_type, reference_id, not_before, status, attempts, last_error, sent_at, wa_message_id, created_at, updated_at, prioritas, kirim_paling_lambat, idempotency_key, request_id, santri_id, uji, dibuat_oleh, tinjauan, ditinjau_oleh, ditinjau_at FROM wa_outbox
 WHERE channel = 'gowa_admin_kelas' AND status IN ('failed', 'uncertain')
 ORDER BY updated_at DESC, id DESC LIMIT ?
 `
@@ -371,6 +383,9 @@ func (q *Queries) ListAdminKelasMasalah(ctx context.Context, limit int64) ([]WaO
 			&i.SantriID,
 			&i.Uji,
 			&i.DibuatOleh,
+			&i.Tinjauan,
+			&i.DitinjauOleh,
+			&i.DitinjauAt,
 		); err != nil {
 			return nil, err
 		}
@@ -386,7 +401,7 @@ func (q *Queries) ListAdminKelasMasalah(ctx context.Context, limit int64) ([]WaO
 }
 
 const listOutboxAktifByReference = `-- name: ListOutboxAktifByReference :many
-SELECT id, purpose, channel, to_chat_id, body, reference_type, reference_id, not_before, status, attempts, last_error, sent_at, wa_message_id, created_at, updated_at, prioritas, kirim_paling_lambat, idempotency_key, request_id, santri_id, uji, dibuat_oleh FROM wa_outbox
+SELECT id, purpose, channel, to_chat_id, body, reference_type, reference_id, not_before, status, attempts, last_error, sent_at, wa_message_id, created_at, updated_at, prioritas, kirim_paling_lambat, idempotency_key, request_id, santri_id, uji, dibuat_oleh, tinjauan, ditinjau_oleh, ditinjau_at FROM wa_outbox
 WHERE channel = 'gowa_admin_kelas' AND reference_type = ? AND reference_id = ? AND status = 'queued'
 `
 
@@ -427,6 +442,9 @@ func (q *Queries) ListOutboxAktifByReference(ctx context.Context, arg ListOutbox
 			&i.SantriID,
 			&i.Uji,
 			&i.DibuatOleh,
+			&i.Tinjauan,
+			&i.DitinjauOleh,
+			&i.DitinjauAt,
 		); err != nil {
 			return nil, err
 		}
@@ -478,7 +496,7 @@ func (q *Queries) MarkWaOutboxHasil(ctx context.Context, arg MarkWaOutboxHasilPa
 }
 
 const nextAdminKelasDue = `-- name: NextAdminKelasDue :one
-SELECT id, purpose, channel, to_chat_id, body, reference_type, reference_id, not_before, status, attempts, last_error, sent_at, wa_message_id, created_at, updated_at, prioritas, kirim_paling_lambat, idempotency_key, request_id, santri_id, uji, dibuat_oleh FROM wa_outbox
+SELECT id, purpose, channel, to_chat_id, body, reference_type, reference_id, not_before, status, attempts, last_error, sent_at, wa_message_id, created_at, updated_at, prioritas, kirim_paling_lambat, idempotency_key, request_id, santri_id, uji, dibuat_oleh, tinjauan, ditinjau_oleh, ditinjau_at FROM wa_outbox
 WHERE channel = 'gowa_admin_kelas' AND status = 'queued' AND not_before <= ?1
   AND (kirim_paling_lambat IS NULL OR kirim_paling_lambat > ?1)
   AND prioritas <= ?2
@@ -517,6 +535,9 @@ func (q *Queries) NextAdminKelasDue(ctx context.Context, arg NextAdminKelasDuePa
 		&i.SantriID,
 		&i.Uji,
 		&i.DibuatOleh,
+		&i.Tinjauan,
+		&i.DitinjauOleh,
+		&i.DitinjauAt,
 	)
 	return i, err
 }

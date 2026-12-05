@@ -14,12 +14,14 @@
 		santri: SantriGuru[];
 		can_manage_class?: boolean;
 		batas_materi_terakhir?: Record<number, string>;
+		// Izin dikonfirmasi Admin Kelas dari balasan santri atas pengingat.
+		izin_admin?: Record<number, { status: "izin" | "sakit"; kutipan: string }>;
 		success?: string;
 		error?: string;
 		flash?: Flash;
 	}
 
-	let { user, kelas, pertemuan, santri = [], can_manage_class = true, batas_materi_terakhir = {}, success, error, flash }: Props = $props();
+	let { user, kelas, pertemuan, santri = [], can_manage_class = true, batas_materi_terakhir = {}, izin_admin = {}, success, error, flash }: Props = $props();
 	let isKoordinator = $derived(user?.role === "koordinator_guru");
 	let canEdit = $derived(user?.role === "guru" || user?.role === "admin_kelas" || user?.role === "super_admin" || isKoordinator);
 	let backHref = $derived(isKoordinator ? "/app/koordinator-guru/monitoring-kelas" : can_manage_class ? "/app/guru/kelas/" + (kelas?.id || pertemuan.kelas_id) : "/app/guru/jadwal-pertemuan");
@@ -33,7 +35,7 @@
 
 	type Kehadiran = "hadir" | "izin" | "sakit" | "alpa" | "telat";
 	function initialAttendance() {
-		return Object.fromEntries(santri.map((item) => [item.id, { status: "hadir" as Kehadiran, catatan: "", batas_materi: batas_materi_terakhir[item.id] || "" }]));
+		return Object.fromEntries(santri.map((item) => [item.id, { status: (izin_admin[item.id]?.status ?? "hadir") as Kehadiran, catatan: "", batas_materi: batas_materi_terakhir[item.id] || "" }]));
 	}
 	let absensi = $state<Record<number, { status: Kehadiran; catatan: string; batas_materi: string }>>(initialAttendance());
 
@@ -193,6 +195,9 @@
 							<div class="min-w-0">
 								<p class="text-sm font-medium text-neutral-900 dark:text-white truncate">{s.nama}</p>
 								<p class="text-xs text-neutral-500 font-mono">{s.id_mahasantri}</p>
+								{#if izin_admin[s.id]}
+									<p class="mt-0.5 text-xs font-medium text-amber-700 dark:text-amber-400" title={izin_admin[s.id].kutipan}>{izin_admin[s.id].status === "sakit" ? "Sakit" : "Izin"} via Admin Kelas</p>
+								{/if}
 							</div>
 						</div>
 

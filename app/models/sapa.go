@@ -348,3 +348,52 @@ type PengingatHalaman struct {
 	Ringkasan  PengingatRingkasan    `json:"ringkasan"`
 	DataKurang []PengingatDataKurang `json:"data_kurang"`
 }
+
+// IzinAdmin is an izin confirmed by Admin Kelas for one santri in one
+// meeting; it pre-fills the guru's close-meeting form.
+type IzinAdmin struct {
+	Status  string `json:"status"`
+	Kutipan string `json:"kutipan"`
+}
+
+// TodoItem is one task on the Admin Kelas Todo page. ID refers to the row
+// the action works on (usulan izin, santri, wa_outbox, sapa_analisis).
+type TodoItem struct {
+	Jenis          string `json:"jenis"`
+	ID             int64  `json:"id"`
+	SantriID       int64  `json:"santri_id"`
+	SantriNama     string `json:"santri_nama"`
+	KelasID        int64  `json:"kelas_id"`
+	NamaKelas      string `json:"nama_kelas"`
+	GuruNama       string `json:"guru_nama"`
+	Judul          string `json:"judul"`
+	Isi            string `json:"isi"`
+	Sejak          string `json:"sejak"`
+	UmurMenit      int64  `json:"umur_menit"`
+	Href           string `json:"href"`
+	Jumlah         int64  `json:"jumlah,omitempty"`
+	StatusUsulan   string `json:"status_usulan,omitempty"`
+	HariIni        bool   `json:"hari_ini,omitempty"`
+	Ditangani      string `json:"ditangani,omitempty"`
+	DitanganiSaya  bool   `json:"ditangani_saya,omitempty"`
+	BisaKirimUlang bool   `json:"bisa_kirim_ulang,omitempty"`
+}
+
+type TodoBagian struct {
+	Jenis string     `json:"jenis"`
+	Judul string     `json:"judul"`
+	Items []TodoItem `json:"items"`
+}
+
+type TodoRingkasan struct {
+	Total       int            `json:"total"`
+	PerJenis    map[string]int `json:"per_jenis"`
+	TertuaMenit int64          `json:"tertua_menit"`
+	TertuaJudul string         `json:"tertua_judul"`
+}
+
+type TodoHalaman struct {
+	Bagian    []TodoBagian          `json:"bagian"`
+	Ringkasan TodoRingkasan         `json:"ringkasan"`
+	Status    AdminKelasKirimStatus `json:"status"`
+}

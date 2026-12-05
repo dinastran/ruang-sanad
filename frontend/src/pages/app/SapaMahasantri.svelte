@@ -96,6 +96,8 @@
 		user?: User;
 		page: Halaman;
 		tab?: string;
+		// santri: open this santri's thread in the inbox (link from Todo).
+		santri?: number;
 		flash?: Flash;
 	}
 	interface SantriHit {
@@ -607,6 +609,10 @@
 		pilihTab("kotak-masuk");
 		bukaThread(sid);
 	}
+	$effect(() => {
+		const sid = props.santri;
+		if (sid) untrack(() => bukaDiKotakMasuk(sid));
+	});
 </script>
 
 {#snippet baris(a: Antrean, editable: boolean)}

@@ -160,6 +160,8 @@ func main() {
 	// Class reminders: one WhatsApp per santri before every meeting.
 	pengingatService := services.NewPengingatService(querier, jadwalPertemuanService, adminKelasOutbox)
 	pengingatService.SetPencatat(sapaService)
+	izinService := services.NewIzinService(querier)
+	sapaService.SetIzin(izinService)
 	startPengingatWorker(pengingatService)
 	startAdminKelasOutboxWorker(adminKelasOutbox)
 	metaCAPIService := services.NewMetaCAPIService(querier, services.MetaCAPIConfig{
@@ -229,6 +231,7 @@ func main() {
 	leadProgramService := services.NewLeadProgramService(querier)
 	guruHandler := handlers.NewGuruHandler(guruService, pertemuanService, riayahService, sessionStore, inertiaService, notificationService).WithRiayahSantri(riayahSantriService).WithBeranda(services.NewGuruBerandaService(querier, tsiService))
 	pertemuanHandler := handlers.NewPertemuanHandler(guruService, pertemuanService, jadwalPertemuanService, sessionStore, inertiaService)
+	pertemuanHandler.SetIzin(izinService)
 	jadwalPertemuanHandler := handlers.NewJadwalPertemuanHandler(guruService, jadwalPertemuanService, pertemuanService, sessionStore, inertiaService)
 	riayahHandler := handlers.NewRiayahHandler(guruService, riayahService, sessionStore, inertiaService)
 	riayahSantriHandler := handlers.NewRiayahSantriHandler(guruService, riayahSantriService, sessionStore, inertiaService)
@@ -307,6 +310,7 @@ func main() {
 		LeadFollowups:               handlers.NewLeadFollowupHandler(leadService, waOutboxService, sessionStore, inertiaService),
 		Sapa:                        handlers.NewSapaHandler(sapaService, sessionStore, inertiaService),
 		Pengingat:                   handlers.NewPengingatHandler(pengingatService),
+		Todo:                        handlers.NewTodoAdminKelasHandler(services.NewTodoAdminKelasService(querier, riayahSantriService, adminKelasOutbox), izinService, adminKelasOutbox, sessionStore, inertiaService),
 		SapaWebhook:                 handlers.NewSapaWebhookHandler(sapaService, cfg.SapaGowaWebhookSecret),
 		IntegrasiWhatsApp: handlers.NewIntegrasiWhatsAppHandler(services.NewCRMIntegrationService(querier, services.CRMIntegrationConfig{
 			IngestEnabled: cfg.CSBridgeIngestToken != "",

@@ -136,6 +136,9 @@ func (s *SapaService) SetDrafter(d SapaDrafter) { s.drafter = d }
 // SetWebhookAktif records that the GOWA webhook is configured (page hint).
 func (s *SapaService) SetWebhookAktif(on bool) { s.webhookAktif = on }
 
+// SetIzin attaches the izin/acknowledgement reader for incoming replies.
+func (s *SapaService) SetIzin(z *IzinService) { s.izin = z }
+
 // --- phone → santri ----------------------------------------------------------
 
 type sapaPetaNomor struct {
@@ -306,6 +309,11 @@ func (s *SapaService) TerimaWebhook(ctx context.Context, raw []byte) (SapaWebhoo
 	}
 	if !disimpan {
 		return SapaWebhookResult{Alasan: "pesan sudah tercatat"}, nil
+	}
+	if arah == SapaPesanMasuk && s.izin != nil {
+		if p, err := s.querier.GetSapaPercakapan(ctx, santriID); err == nil && p.MasukTerakhirID.Valid {
+			s.izin.Proses(ctx, santriID, p.MasukTerakhirID.Int64, text, waktu)
+		}
 	}
 	return SapaWebhookResult{Disimpan: true}, nil
 }

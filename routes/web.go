@@ -73,6 +73,7 @@ type Handlers struct {
 	JadwalPenawaran             *handlers.JadwalPenawaranHandler
 	Sapa                        *handlers.SapaHandler
 	Pengingat                   *handlers.PengingatHandler
+	Todo                        *handlers.TodoAdminKelasHandler
 	SapaWebhook                 *handlers.SapaWebhookHandler
 	PWA                         *handlers.PWAHandler
 }
@@ -332,6 +333,15 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 	protected.Get("/kelas/tindak-lanjut-alpa", akRole, h.RiayahTindakLanjut.Index)
 	protected.Get("/kelas/tindak-lanjut-alpa/jumlah", akRole, h.RiayahTindakLanjut.Jumlah)
 	protected.Post("/kelas/tindak-lanjut-alpa/:sid/selesai", akRole, h.RiayahTindakLanjut.Selesaikan)
+	if h.Todo != nil {
+		// Registered before /kelas/:id so "todo" is not read as a kelas id.
+		protected.Get("/kelas/todo", akRole, h.Todo.Index)
+		protected.Get("/kelas/todo/jumlah", akRole, h.Todo.Jumlah)
+		protected.Post("/kelas/todo/izin/:id", akRole, h.Todo.Izin)
+		protected.Post("/kelas/todo/pesan/:sid/tangani", akRole, h.Todo.Tangani)
+		protected.Post("/kelas/todo/kirim/tinjau", akRole, h.Todo.TinjauKirim)
+		protected.Post("/kelas/todo/kirim/:id/ulang", akRole, h.Todo.KirimUlang)
+	}
 	protected.Get("/kelas/:id", akRole, h.Kelas.Show)
 	protected.Put("/kelas/:id/guru", akRole, h.Kelas.AssignGuru)
 	protected.Put("/kelas/:id/pertemuan-terakhir", akRole, h.Kelas.SetPertemuanTerakhir)
