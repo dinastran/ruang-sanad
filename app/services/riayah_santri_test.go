@@ -449,7 +449,8 @@ func TestRiayahMonitoringGuruUsesTeacherAttribution(t *testing.T) {
 	require.InDelta(t, 33.33, summary.CoverageRiayah, 0.1)
 	require.Equal(t, 1, summary.BelumDisapa)
 	require.Equal(t, 1, summary.BelumPernahDisapa)
-	require.Equal(t, 2, summary.PerluPerhatian)
+	// G-03: penanda kontak tidak lagi dibebankan ke guru.
+	require.Equal(t, 0, summary.PerluPerhatian)
 	require.Equal(t, 2, summary.RaporBelum)
 	require.NotEmpty(t, summary.AktivitasTerakhir)
 

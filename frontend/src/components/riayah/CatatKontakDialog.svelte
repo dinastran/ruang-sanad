@@ -6,7 +6,7 @@
 	interface Props {
 		santri: { id: number; nama: string };
 		/** Halaman tujuan setelah simpan; default profil santri. */
-		kembali?: "/app/guru/riayah" | "/app/guru" | "/app/kelas/tindak-lanjut-alpa" | "";
+		kembali?: "/app/riayah" | "/app/guru" | "/app/kelas/tindak-lanjut-alpa" | "";
 		onclose: () => void;
 	}
 
@@ -23,7 +23,7 @@
 		if (busy) return;
 		busy = true;
 		const query = kembali ? `?kembali=${encodeURIComponent(kembali)}` : "";
-		router.post(`/app/guru/santri/${santri.id}/kontak${query}`, { media, tanggal, catatan, jenis: kembali === "/app/kelas/tindak-lanjut-alpa" ? "tindak_lanjut_alpa" : "sapa" }, {
+		router.post(`/app/riayah/santri/${santri.id}/kontak${query}`, { media, tanggal, catatan, jenis: kembali === "/app/kelas/tindak-lanjut-alpa" ? "tindak_lanjut_alpa" : "sapa" }, {
 			preserveScroll: true,
 			preserveState: true,
 			// Server menjawab error dengan redirect + flash; dialog tetap terbuka

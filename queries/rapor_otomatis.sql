@@ -60,6 +60,9 @@ SELECT status, CAST(COUNT(*) AS INTEGER) AS jumlah FROM wa_outbox
 WHERE channel = 'gowa_admin_kelas' AND purpose = 'rapor' AND idempotency_key LIKE CAST(sqlc.arg(pola) AS TEXT)
 GROUP BY status;
 
+-- name: SetSantriRaporOptOut :execrows
+UPDATE santri SET rapor_opt_out = ? WHERE id = ?;
+
 -- name: SiapkanRaporBatalDirencanakanUlang :exec
 -- Lets the engine revive a report cancelled before it reached GOWA.
 UPDATE wa_outbox SET attempts = 0

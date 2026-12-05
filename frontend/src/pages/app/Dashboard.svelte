@@ -52,7 +52,7 @@
 				[ops?.without_class, "belum punya kelas"],
 			]),
 			available: !!summary,
-			href: riayah && riayah.perlu_perhatian > 0 ? "/app/guru/riayah" : "/app/analitik-santri",
+			href: riayah && riayah.perlu_perhatian > 0 ? "/app/riayah" : "/app/analitik-santri",
 		},
 		{
 			key: "kelas",

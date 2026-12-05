@@ -21,7 +21,6 @@ type AIAmbang struct {
 	KelasPersenHadirMin        float64 // class attendance (hadir+telat) last 30 days below this → flag
 	KelasTanpaPertemuanHari    int     // no finished meeting for this many days → flag
 	KelasPersenSantriPerhatian float64 // share of students flagged by riayah at/above this → flag
-	GuruCoverageRiayahMin      float64 // riayah coverage % below this → flag
 	GuruTSIMin                 float64 // TSI total below this ("Perlu Pembinaan") → flag
 	GuruKehadiranForumMin      float64 // pembinaan+rapat attendance % below this (90 days) → flag
 	TunggakanHariPrioritas     int64   // overdue days at/above this → santri follow-up flag
@@ -31,7 +30,6 @@ var DefaultAIAmbang = AIAmbang{
 	KelasPersenHadirMin:        riayahBatasPersenHadir,
 	KelasTanpaPertemuanHari:    14,
 	KelasPersenSantriPerhatian: 30,
-	GuruCoverageRiayahMin:      50,
 	GuruTSIMin:                 70,
 	GuruKehadiranForumMin:      75,
 	TunggakanHariPrioritas:     30,

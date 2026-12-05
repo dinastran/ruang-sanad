@@ -137,7 +137,7 @@ func TestAIAgentToolsRunReadOnlyWithoutContactData(t *testing.T) {
 	require.Contains(t, outputs["cari_catatan"], aiMaskPhone)
 	require.Contains(t, outputs["detail_santri"], aiMaskEmail)
 	require.Contains(t, outputs["detail_santri"], aiMaskLink)
-	require.Contains(t, outputs["detail_santri"], "https://dash.test/app/guru/santri/1")
+	require.Contains(t, outputs["detail_santri"], "https://dash.test/app/riayah/santri/1")
 
 	// Ahmad: 3x alpa + tunggakan Jan → top of follow-up list with evidence.
 	var tl struct {
@@ -159,6 +159,9 @@ func TestAIAgentToolsRunReadOnlyWithoutContactData(t *testing.T) {
 	require.Contains(t, outputs["kelas_perlu_perhatian"], "guru Ustadzah Nonaktif tidak aktif")
 	require.Contains(t, outputs["kelas_perlu_perhatian"], "belum ditutup")
 	require.Contains(t, outputs["guru_perlu_perhatian"], "tindak lanjut kunjungan lewat target")
+	// G-03: sapaan santri tugas Admin Kelas, bukan ukuran kinerja guru.
+	require.NotContains(t, outputs["guru_perlu_perhatian"], "cakupan riayah")
+	require.NotContains(t, outputs["guru_perlu_perhatian"], "cakupan_riayah_min_persen")
 	require.Contains(t, outputs["tren_program/produk"], "Buku Tahsin")
 	require.Contains(t, outputs["tren_program/level"], "Lanjut")
 }

@@ -77,9 +77,9 @@
 		{ label: "Kelas hari ini", detail: "", value: tugasHariIni.length, href: "/app/guru/jadwal-pertemuan?filter=today", icon: CalendarClock, tone: "text-brand-600 dark:text-brand-400 bg-brand-400/10", alert: false },
 		{ label: "Perlu tindakan", detail: "", value: tertunda.length, href: "/app/guru/jadwal-pertemuan?filter=attention", icon: ClipboardCheck, tone: "text-red-600 dark:text-red-400 bg-red-500/10", alert: tertunda.length > 0 },
 		{ label: "Pertemuan 30 hari", detail: `${riwayat_mengajar_30.selesai} selesai`, value: riwayat_mengajar_30.total_dimulai, href: "/app/guru/riwayat-mengajar?range=30", icon: History, tone: "text-violet-600 dark:text-violet-400 bg-violet-500/10", alert: riwayat_mengajar_30.belum_selesai > 0 },
-		{ label: "Santri perlu disapa", detail: "", value: riayah?.perlu_perhatian ?? 0, href: "/app/guru/riayah", icon: HeartHandshake, tone: "text-orange-600 dark:text-orange-400 bg-orange-500/10", alert: (riayah?.perlu_perhatian ?? 0) > 0 },
-		{ label: riayah?.rapor_periode ? `Rapor ${labelPeriode(riayah.rapor_periode).split(" ")[0]} belum dikirim` : "Rapor belum dikirim", detail: "", value: raporBelum, href: "/app/guru/riayah", icon: FileText, tone: "text-sky-600 dark:text-sky-400 bg-sky-500/10", alert: false },
-	]);
+		{ label: "Santri perlu disapa", detail: "", value: riayah?.perlu_perhatian ?? 0, href: "/app/riayah", icon: HeartHandshake, tone: "text-orange-600 dark:text-orange-400 bg-orange-500/10", alert: (riayah?.perlu_perhatian ?? 0) > 0 },
+		{ label: riayah?.rapor_periode ? `Rapor ${labelPeriode(riayah.rapor_periode).split(" ")[0]} belum dikirim` : "Rapor belum dikirim", detail: "", value: raporBelum, href: "/app/riayah", icon: FileText, tone: "text-sky-600 dark:text-sky-400 bg-sky-500/10", alert: false },
+	].filter((k) => riayah || k.href !== "/app/riayah"));
 </script>
 
 <svelte:head><title>Dashboard Guru</title></svelte:head>
@@ -101,7 +101,7 @@
 		{/if}
 		<PertemuanBelumDitutupList items={belum_ditutup} showGuru={user?.role !== "guru"} />
 
-		<div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+		<div class="grid grid-cols-2 gap-3 {kartu.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-5'}">
 			{#snippet isiKartu(k: (typeof kartu)[number])}
 				<div class="flex items-center gap-2.5">
 					<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl {k.tone}"><k.icon class="h-4 w-4" /></span>
@@ -185,7 +185,7 @@
 					<section class="rounded-2xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 overflow-hidden" aria-labelledby="riayah-title">
 						<header class="flex items-center justify-between gap-3 border-b border-neutral-200/80 dark:border-white/[0.05] px-5 py-4">
 							<h2 id="riayah-title" class="flex items-center gap-2.5 font-semibold text-neutral-900 dark:text-white"><HeartHandshake class="h-5 w-5 text-brand-600 dark:text-brand-400" /> Riayah pekan ini</h2>
-							<a href="/app/guru/riayah" use:inertia class="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">Semua santri <ChevronRight class="h-4 w-4" /></a>
+							<a href="/app/riayah" use:inertia class="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">Semua santri <ChevronRight class="h-4 w-4" /></a>
 						</header>
 						{#if riayah_teratas.length === 0}
 							<p class="px-5 py-8 text-center text-sm text-neutral-500">Tidak ada santri yang ditandai. Tetap sapa santri secara berkala.</p>
@@ -193,7 +193,7 @@
 							<ul class="divide-y divide-neutral-100 dark:divide-neutral-800">
 								{#each riayah_teratas as s (s.id)}
 									<li class="flex items-start gap-3 px-5 py-3.5">
-										<a href={`/app/guru/santri/${s.id}`} use:inertia class="min-w-0 flex-1">
+										<a href={`/app/riayah/santri/${s.id}`} use:inertia class="min-w-0 flex-1">
 											<p class="text-sm font-medium text-neutral-900 dark:text-white">{s.nama} <span class="font-normal text-neutral-500">· {s.nama_kelas}</span></p>
 											<div class="mt-1.5 flex flex-wrap gap-1.5">{#each s.penanda as p, i (`${p.kode}-${i}`)}<PenandaBadge penanda={p} showAlasan />{/each}</div>
 										</a>

@@ -348,7 +348,9 @@ func (s *RiayahSantriService) MonitoringGuru(items []models.RiayahSantriItem, to
 			summary.RaporBelum++
 		}
 
-		needsAttention := contactMarker != nil
+		// G-03: sapaan santri tugas Admin Kelas; hanya penanda kehadiran dan
+		// progres milik guru yang dihitung sebagai perlu perhatian.
+		needsAttention := false
 		for _, marker := range items[i].Penanda {
 			if marker.Kode != models.PenandaKontak && marker.Penanggung == "" {
 				needsAttention = true
@@ -608,8 +610,9 @@ func (s *RiayahSantriService) GetProfil(viewer models.RiayahViewer, santriID int
 		return nil, err
 	}
 	profil := &models.RiayahSantriProfil{
-		Domisili: santri.Domisili,
-		Timeline: make([]models.RiayahTimelineItem, 0, len(absensi)),
+		Domisili:    santri.Domisili,
+		RaporOptOut: santri.RaporOptOut == 1,
+		Timeline:    make([]models.RiayahTimelineItem, 0, len(absensi)),
 	}
 	if santri.Usia.Valid {
 		profil.Usia = &santri.Usia.Int64
@@ -1034,4 +1037,17 @@ func (s *RiayahSantriService) susunRapor(santri models.RiayahSantriItem, periode
 		}
 	}
 	return rapor, nil
+}
+
+// SetRaporOptOut stops (or resumes) the automatic monthly report for one
+// santri (R-02).
+func (s *RiayahSantriService) SetRaporOptOut(viewer models.RiayahViewer, santriID int64, optOut bool) error {
+	if !viewer.CanWrite {
+		return ErrRiayahAksesDitolak
+	}
+	if _, err := s.EnsureCanAccessSantri(viewer, santriID); err != nil {
+		return err
+	}
+	_, err := s.querier.SetSantriRaporOptOut(context.Background(), queries.SetSantriRaporOptOutParams{RaporOptOut: boolInt(optOut), ID: santriID})
+	return err
 }

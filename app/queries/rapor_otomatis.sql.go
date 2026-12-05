@@ -268,6 +268,23 @@ func (q *Queries) ListSantriRaporBelum(ctx context.Context, arg ListSantriRaporB
 	return items, nil
 }
 
+const setSantriRaporOptOut = `-- name: SetSantriRaporOptOut :execrows
+UPDATE santri SET rapor_opt_out = ? WHERE id = ?
+`
+
+type SetSantriRaporOptOutParams struct {
+	RaporOptOut int64
+	ID          int64
+}
+
+func (q *Queries) SetSantriRaporOptOut(ctx context.Context, arg SetSantriRaporOptOutParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setSantriRaporOptOut, arg.RaporOptOut, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const siapkanRaporBatalDirencanakanUlang = `-- name: SiapkanRaporBatalDirencanakanUlang :exec
 UPDATE wa_outbox SET attempts = 0
 WHERE idempotency_key = ?1 AND channel = 'gowa_admin_kelas'
