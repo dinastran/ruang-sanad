@@ -1,17 +1,14 @@
 package services
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"hash/fnv"
-	"io"
 	"log/slog"
 	"math/rand"
-	"net/http"
 	"regexp"
 	"sort"
 	"strings"
@@ -38,6 +35,11 @@ const (
 	SapaPrioritasManual    = "manual"
 
 	SapaJenisKontak     = "sapa_otomatis"
+	SapaPurpose         = "sapa"
+	SapaPurposeBalas    = "balasan_admin"
+	sapaPrioritasKirim  = 60
+	balasPrioritasKirim = 10
+	balasTundaWorker    = 2 * time.Minute
 	sapaDeviceRole      = "admin_kelas"
 	sapaBaruHari        = 30
 	sapaMomenToleransi  = 3
@@ -66,61 +68,10 @@ func sapaInputErr(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", ErrSapaInput, fmt.Sprintf(format, a...))
 }
 
-// SapaSender sends one WhatsApp text from a GOWA device.
-type SapaSender interface {
-	SendText(ctx context.Context, deviceID, phone, text string) (messageID string, err error)
-}
-
-// GowaSender calls GOWA's REST API (POST /send/message with X-Device-Id).
-type GowaSender struct {
-	URL, User, Pass string
-	HTTP            *http.Client
-}
-
-func NewGowaSender(url, user, pass string) *GowaSender {
-	if url == "" || user == "" {
-		return nil
-	}
-	return &GowaSender{URL: strings.TrimRight(url, "/"), User: user, Pass: pass, HTTP: &http.Client{Timeout: 30 * time.Second}}
-}
-
-func (g *GowaSender) SendText(ctx context.Context, deviceID, phone, text string) (string, error) {
-	body, _ := json.Marshal(map[string]any{"phone": phone + "@s.whatsapp.net", "message": text})
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, g.URL+"/send/message", bytes.NewReader(body))
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Device-Id", deviceID)
-	req.SetBasicAuth(g.User, g.Pass)
-	resp, err := g.HTTP.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
-	var out struct {
-		Code    string `json:"code"`
-		Message string `json:"message"`
-		Results struct {
-			MessageID string `json:"message_id"`
-		} `json:"results"`
-	}
-	_ = json.Unmarshal(raw, &out)
-	if resp.StatusCode != http.StatusOK {
-		msg := out.Message
-		if msg == "" {
-			msg = strings.TrimSpace(string(raw))
-		}
-		return "", fmt.Errorf("GOWA HTTP %d: %s", resp.StatusCode, sapaPotong(msg, 200))
-	}
-	return out.Results.MessageID, nil
-}
-
 type SapaService struct {
 	querier *queries.Querier
 	riayah  *RiayahSantriService
-	sender  SapaSender // nil = GOWA belum dikonfigurasi
+	outbox  *AdminKelasOutboxService // mesin kirim bersama nomor Admin Kelas
 	now     func() time.Time
 	rnd     *rand.Rand
 	log     *slog.Logger
@@ -130,13 +81,17 @@ type SapaService struct {
 	webhookAktif bool
 }
 
-func NewSapaService(q *queries.Querier, riayah *RiayahSantriService, sender SapaSender) *SapaService {
-	s := &SapaService{querier: q, riayah: riayah, now: time.Now, rnd: rand.New(rand.NewSource(time.Now().UnixNano())), log: slog.Default()}
-	if sender != nil {
-		s.sender = sender
+func NewSapaService(q *queries.Querier, riayah *RiayahSantriService, outbox *AdminKelasOutboxService) *SapaService {
+	s := &SapaService{querier: q, riayah: riayah, outbox: outbox, now: time.Now, rnd: rand.New(rand.NewSource(time.Now().UnixNano())), log: slog.Default()}
+	if outbox != nil {
+		outbox.Daftar(SapaPurpose, AKHandler{Cek: s.cekSapa, Sent: s.sapaTerkirim, Batal: s.sapaBatal})
+		outbox.Daftar(SapaPurposeBalas, AKHandler{Sent: s.balasTerkirim})
 	}
 	return s
 }
+
+// siapKirim reports whether the Admin Kelas send engine has a GOWA client.
+func (s *SapaService) siapKirim() bool { return s.outbox != nil && s.outbox.Gateway() != nil }
 
 func (s *SapaService) nowUTC() time.Time { return s.now().UTC().Truncate(time.Second) }
 
@@ -264,6 +219,12 @@ func sapaTanggalTime(t time.Time) time.Time {
 // sapaRender fills the template. Empty data falls back to neutral words so a
 // message never shows a raw {variable}.
 func sapaRender(isi string, d sapaSantriData, pengirim string, hari time.Time) string {
+	return sapaRenderTambah(isi, d, pengirim, hari, nil)
+}
+
+// sapaRenderTambah renders a template with extra variables (e.g. the
+// meeting-reminder ones) on top of the Sapa set.
+func sapaRenderTambah(isi string, d sapaSantriData, pengirim string, hari time.Time, tambahan map[string]string) string {
 	or := func(v, def string) string {
 		if strings.TrimSpace(v) == "" {
 			return def
@@ -275,7 +236,11 @@ func sapaRender(isi string, d sapaSantriData, pengirim string, hari time.Time) s
 		lama = sapaLamaBelajar(d.Mulai, hari)
 	}
 	isi = sapaGuruTitelRe.ReplaceAllString(isi, "{guru}")
-	r := strings.NewReplacer(
+	pairs := make([]string, 0, 2*len(tambahan)+14)
+	for k, v := range tambahan {
+		pairs = append(pairs, k, v)
+	}
+	r := strings.NewReplacer(append(pairs,
 		"{panggilan}", sapaPanggilan(d.Nama),
 		"{nama}", or(d.Nama, "Kakak"),
 		"{kelas}", or(d.Kelas, "kelas Kakak"),
@@ -283,7 +248,7 @@ func sapaRender(isi string, d sapaSantriData, pengirim string, hari time.Time) s
 		"{jadwal}", or(d.Jadwal, "yang sudah dipilih"),
 		"{lama_belajar}", lama,
 		"{pengirim}", or(pengirim, "Admin Kelas Ruang Sanad"),
-	)
+	)...)
 	return strings.TrimSpace(r.Replace(isi))
 }
 
@@ -536,6 +501,7 @@ func (s *SapaService) IsiAntrean(ctx context.Context, tanggal string) (int, erro
 
 type SapaTickResult struct {
 	Disusun int
+	Antre   int // greetings handed to the send engine
 	Sent    int
 	Failed  int
 	Skipped int
@@ -611,24 +577,18 @@ func (s *SapaService) Tick(ctx context.Context) (SapaTickResult, error) {
 		res.Note = "kuota harian tercapai"
 		return res, nil
 	}
-	last, err := s.querier.LastSapaTerkirim(ctx)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return res, err
-	}
-	if err == nil && last.TerkirimAt.Valid && now.Before(last.TerkirimAt.Time.Add(sapaJeda(last.ID, set.JedaMinDetik, set.JedaMaxDetik))) {
-		res.Note = "menunggu jeda antar pesan"
-		return res, nil
-	}
-	if s.sender == nil {
-		res.Note = "GOWA belum dikonfigurasi (GOWA_URL / GOWA_USER)"
-		return res, nil
-	}
-	device, err := s.device(ctx)
+	// One greeting at a time in the shared engine: the next is queued only
+	// once the previous one is settled, so the daily quota stays exact.
+	aktif, err := s.querier.CountActiveOutboxPurpose(ctx, SapaPurpose)
 	if err != nil {
 		return res, err
 	}
-	if device == "" {
-		res.Note = "device admin_kelas belum diatur di pengaturan CRM"
+	if aktif > 0 {
+		res.Note = "menunggu sapaan sebelumnya terkirim"
+		return res, nil
+	}
+	if !s.siapKirim() {
+		res.Note = "GOWA API key Admin Kelas belum diatur (GOWA_ADMIN_KELAS_API_KEY)"
 		return res, nil
 	}
 	next, err := s.querier.NextSapaDue(ctx, queries.NextSapaDueParams{Tanggal: hariIni, KirimSetelah: sql.NullTime{Time: now, Valid: true}})
@@ -639,112 +599,186 @@ func (s *SapaService) Tick(ctx context.Context) (SapaTickResult, error) {
 	if err != nil {
 		return res, err
 	}
-	return s.kirim(ctx, next, set, device, now, res)
+	return s.antrekan(ctx, next, set, now, end, res)
 }
 
-func (s *SapaService) kirim(ctx context.Context, a queries.SapaAntrean, set queries.SapaPengaturan, device string, now time.Time, res SapaTickResult) (SapaTickResult, error) {
-	n, err := s.querier.ClaimSapaAntrean(ctx, queries.ClaimSapaAntreanParams{UpdatedAt: now, ID: a.ID})
-	if err != nil {
-		return res, err
-	}
-	if n == 0 {
-		res.Note = "antrean sudah diproses"
-		return res, nil
-	}
-	skip := func(reason string) (SapaTickResult, error) {
-		res.Skipped++
-		res.Note = reason
-		return res, s.querier.SetSapaStatus(ctx, queries.SetSapaStatusParams{Status: "dilewati", LastError: reason, UpdatedAt: now, ID: a.ID})
-	}
+// sapaPeriksa checks the santri just before queueing and again before
+// sending. alasan != "" means the greeting is skipped.
+func (s *SapaService) sapaPeriksa(ctx context.Context, a queries.SapaAntrean, set queries.SapaPengaturan, now time.Time) (phone, alasan string, err error) {
 	info, err := s.querier.GetSantriSapaInfo(ctx, a.SantriID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return skip("santri sudah dihapus")
+		return "", "santri sudah dihapus", nil
 	}
 	if err != nil {
-		return res, err
+		return "", "", err
 	}
 	if info.Status != "aktif" {
-		return skip("status santri sekarang " + info.Status)
+		return "", "status santri sekarang " + info.Status, nil
 	}
 	if info.Optout {
-		return skip("santri tidak ingin disapa otomatis")
+		return "", "santri tidak ingin disapa otomatis", nil
 	}
-	phone := NormalizeLeadPhone(info.NoWa)
+	phone = NormalizeLeadPhone(info.NoWa)
 	if phone == "" {
-		return skip("nomor WA santri kosong atau tidak valid")
+		return "", "nomor WA santri kosong atau tidak valid", nil
 	}
 	if a.Prioritas != SapaPrioritasManual && set.LewatiHari > 0 {
 		terakhir, err := s.querier.GetKontakTerakhirSantri(ctx, a.SantriID)
 		if err != nil {
-			return res, err
+			return "", "", err
 		}
 		batas := sapaTanggalTime(now).AddDate(0, 0, -int(set.LewatiHari)).Format("2006-01-02")
 		if terakhir != "" && terakhir >= batas {
-			return skip("sudah dikontak " + terakhir)
+			return "", "sudah dikontak " + terakhir, nil
 		}
 	}
 	if strings.TrimSpace(a.Pesan) == "" {
-		return skip("pesan kosong")
+		return "", "pesan kosong", nil
 	}
-	uji := NormalizeLeadPhone(set.NoUji)
-	tujuan := phone
-	if uji != "" {
-		tujuan = uji
-	}
-	msgID, sendErr := s.sender.SendText(ctx, device, tujuan, a.Pesan)
-	if sendErr != nil {
-		res.Failed++
-		res.Note = sendErr.Error()
-		if a.Percobaan+1 >= sapaMaksPercobaan { // a was read before the claim's increment
-			return res, s.querier.SetSapaStatus(ctx, queries.SetSapaStatusParams{Status: "gagal", LastError: sapaPotong(sendErr.Error(), 300), UpdatedAt: now, ID: a.ID})
-		}
-		return res, s.querier.MarkSapaRetry(ctx, queries.MarkSapaRetryParams{
-			KirimSetelah: sql.NullTime{Time: now.Add(sapaJedaUlang), Valid: true}, LastError: sapaPotong(sendErr.Error(), 300), UpdatedAt: now, ID: a.ID,
-		})
-	}
-	err = s.withTx(ctx, func(q *queries.Querier) error {
-		var kontakID sql.NullInt64
-		if uji == "" {
-			r, err := q.CreateRiayahKontak(ctx, queries.CreateRiayahKontakParams{
-				SantriID: a.SantriID, Tanggal: sapaTanggal(now), Media: "wa", Jenis: SapaJenisKontak,
-				Catatan: "Sapa Mahasantri (" + a.Tema + "): " + sapaPotong(a.Pesan, 300),
-			})
-			if err != nil {
-				return err
-			}
-			id, err := r.LastInsertId()
-			if err != nil {
-				return err
-			}
-			kontakID = sql.NullInt64{Int64: id, Valid: true}
-		}
-		ujiFlag := int64(0)
-		if uji != "" {
-			ujiFlag = 1
-		}
-		if err := q.MarkSapaTerkirim(ctx, queries.MarkSapaTerkirimParams{
-			Pesan: a.Pesan, NoWa: tujuan, Uji: ujiFlag, WaMessageID: msgID,
-			TerkirimAt: sql.NullTime{Time: now, Valid: true}, RiayahKontakID: kontakID, UpdatedAt: now, ID: a.ID,
-		}); err != nil {
-			return err
-		}
-		if uji != "" {
-			return nil // test sends are not part of any santri's conversation
-		}
-		_, err := s.simpanPesan(ctx, q, sapaPesanBaru{
-			SantriID: a.SantriID, Phone: tujuan, Arah: SapaPesanKeluar, Sumber: SapaSumberOtomatis,
-			Isi: a.Pesan, WaID: msgID, AntreanID: a.ID, Waktu: now,
-		})
-		return err
-	})
+	return phone, "", nil
+}
+
+// antrekan claims one sapa_antrean row and hands it to the send engine.
+func (s *SapaService) antrekan(ctx context.Context, a queries.SapaAntrean, set queries.SapaPengaturan, now, batas time.Time, res SapaTickResult) (SapaTickResult, error) {
+	phone, alasan, err := s.sapaPeriksa(ctx, a, set, now)
 	if err != nil {
-		// The message is out; record what we can so it is not sent twice.
-		s.log.Error("sapa: terkirim tetapi gagal dicatat", "antrean_id", a.ID, "err", err)
-		_ = s.querier.SetSapaStatus(ctx, queries.SetSapaStatusParams{Status: "gagal", LastError: "pesan terkirim tetapi gagal dicatat: " + sapaPotong(err.Error(), 200), UpdatedAt: now, ID: a.ID})
 		return res, err
 	}
-	res.Sent++
-	return res, nil
+	err = s.withTx(ctx, func(q *queries.Querier) error {
+		n, err := q.ClaimSapaAntrean(ctx, queries.ClaimSapaAntreanParams{UpdatedAt: now, ID: a.ID})
+		if err != nil || n == 0 {
+			if n == 0 && err == nil {
+				res.Note = "antrean sudah diproses"
+			}
+			return err
+		}
+		if alasan != "" {
+			res.Skipped++
+			res.Note = alasan
+			return q.SetSapaStatus(ctx, queries.SetSapaStatusParams{Status: "dilewati", LastError: alasan, UpdatedAt: now, ID: a.ID})
+		}
+		_, _, err = s.outbox.Enqueue(ctx, q, AKEnqueue{
+			Purpose: SapaPurpose, ToPhone: phone, Body: a.Pesan, RefType: "sapa_antrean", RefID: a.ID,
+			SantriID: a.SantriID, IdempotencyKey: fmt.Sprintf("sapa:%d:%d", a.ID, a.Percobaan+1), Prioritas: sapaPrioritasKirim,
+			NotBefore: now, KirimPalingLambat: &batas,
+		})
+		if err == nil {
+			res.Antre++
+		}
+		return err
+	})
+	return res, err
+}
+
+func (s *SapaService) antreanDariOutbox(ctx context.Context, q *queries.Querier, row queries.WaOutbox) (queries.SapaAntrean, error) {
+	if q == nil {
+		q = s.querier
+	}
+	return q.GetSapaAntrean(ctx, row.ReferenceID.Int64)
+}
+
+// cekSapa re-checks a queued greeting right before the engine sends it.
+func (s *SapaService) cekSapa(ctx context.Context, row queries.WaOutbox) (AKCek, error) {
+	a, err := s.antreanDariOutbox(ctx, nil, row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return AKCek{Alasan: "antrean sapa sudah dihapus"}, nil
+	}
+	if err != nil {
+		return AKCek{}, err
+	}
+	if a.Status != "mengirim" {
+		return AKCek{Alasan: "antrean sapa sudah " + a.Status}, nil
+	}
+	set, err := s.querier.GetSapaPengaturan(ctx)
+	if err != nil {
+		return AKCek{}, err
+	}
+	if set.Aktif != 1 {
+		return AKCek{Alasan: "Sapa Mahasantri dimatikan"}, nil
+	}
+	_, alasan, err := s.sapaPeriksa(ctx, a, set, s.nowUTC())
+	if err != nil || alasan != "" {
+		return AKCek{Alasan: alasan}, err
+	}
+	return AKCek{Kirim: true, Body: a.Pesan}, nil
+}
+
+// CatatPesanOtomatis stores an automatic message (e.g. a class reminder) in
+// the santri's Sapa thread, so a reply arrives with its context.
+func (s *SapaService) CatatPesanOtomatis(ctx context.Context, q *queries.Querier, santriID int64, phone, isi, msgID string) error {
+	_, err := s.simpanPesan(ctx, q, sapaPesanBaru{
+		SantriID: santriID, Phone: phone, Arah: SapaPesanKeluar, Sumber: SapaSumberOtomatis,
+		Isi: isi, WaID: msgID, Waktu: s.nowUTC(),
+	})
+	return err
+}
+
+// sapaTerkirim records a delivered greeting inside the engine's transaction.
+func (s *SapaService) sapaTerkirim(ctx context.Context, q *queries.Querier, row queries.WaOutbox, msgID string) error {
+	a, err := s.antreanDariOutbox(ctx, q, row)
+	if err != nil {
+		return err
+	}
+	now := s.nowUTC()
+	uji := row.Uji == 1
+	tujuan := row.ToChatID
+	if uji {
+		set, err := q.GetSapaPengaturan(ctx)
+		if err != nil {
+			return err
+		}
+		tujuan = NormalizeLeadPhone(set.NoUji)
+	}
+	var kontakID sql.NullInt64
+	if !uji {
+		r, err := q.CreateRiayahKontak(ctx, queries.CreateRiayahKontakParams{
+			SantriID: a.SantriID, Tanggal: sapaTanggal(now), Media: "wa", Jenis: SapaJenisKontak,
+			Catatan: "Sapa Mahasantri (" + a.Tema + "): " + sapaPotong(row.Body, 300),
+		})
+		if err != nil {
+			return err
+		}
+		id, err := r.LastInsertId()
+		if err != nil {
+			return err
+		}
+		kontakID = sql.NullInt64{Int64: id, Valid: true}
+	}
+	if err := q.MarkSapaTerkirim(ctx, queries.MarkSapaTerkirimParams{
+		Pesan: row.Body, NoWa: tujuan, Uji: row.Uji, WaMessageID: msgID,
+		TerkirimAt: sql.NullTime{Time: now, Valid: true}, RiayahKontakID: kontakID, UpdatedAt: now, ID: a.ID,
+	}); err != nil {
+		return err
+	}
+	if uji {
+		return nil // test sends are not part of any santri's conversation
+	}
+	_, err = s.simpanPesan(ctx, q, sapaPesanBaru{
+		SantriID: a.SantriID, Phone: tujuan, Arah: SapaPesanKeluar, Sumber: SapaSumberOtomatis,
+		Isi: row.Body, WaID: msgID, AntreanID: a.ID, Waktu: now,
+	})
+	return err
+}
+
+// sapaBatal closes the sapa_antrean row when the engine did not send.
+func (s *SapaService) sapaBatal(ctx context.Context, row queries.WaOutbox, status, alasan string) error {
+	a, err := s.antreanDariOutbox(ctx, nil, row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil || a.Status != "mengirim" {
+		return err
+	}
+	st := "gagal"
+	switch status {
+	case "cancelled":
+		st = "dilewati"
+	case "uncertain":
+		alasan = "tidak pasti terkirim, tidak dikirim ulang: " + alasan
+	case "expired":
+		alasan = "lewat jam kirim: " + alasan
+	}
+	return s.querier.SetSapaStatus(ctx, queries.SetSapaStatusParams{Status: st, LastError: sapaPotong(alasan, 300), UpdatedAt: s.nowUTC(), ID: a.ID})
 }
 
 // --- page & admin actions ---------------------------------------------------------
@@ -754,6 +788,9 @@ func sapaPengaturanModel(p queries.SapaPengaturan) models.SapaPengaturan {
 		Aktif: p.Aktif == 1, KuotaHarian: p.KuotaHarian, JamMulai: p.JamMulai, JamSelesai: p.JamSelesai,
 		JedaMinDetik: p.JedaMinDetik, JedaMaxDetik: p.JedaMaxDetik, LewatiHari: p.LewatiHari,
 		NamaPengirim: p.NamaPengirim, NoUji: p.NoUji, UpdatedAt: formatWIB(p.UpdatedAt),
+		KirimAktif: p.KirimAktif == 1, KuotaPerJam: p.KuotaPerJam, KuotaHarianTotal: p.KuotaHarianTotal,
+		KuotaHarianKeras: p.KuotaHarianKeras, UjiSapa: p.UjiSapa == 1, UjiPengingat: p.UjiPengingat == 1,
+		APIKeyKedaluwarsa: p.ApiKeyKedaluwarsa,
 	}
 }
 
@@ -791,6 +828,13 @@ func (s *SapaService) Halaman(ctx context.Context) (models.SapaHalaman, error) {
 		return models.SapaHalaman{}, err
 	}
 	out := models.SapaHalaman{Pengaturan: sapaPengaturanModel(set), TanggalBesok: besok, Variabel: SapaVariabel}
+	if s.outbox != nil {
+		if out.Status, err = s.outbox.Status(ctx); err != nil {
+			return out, err
+		}
+	} else {
+		out.Status = models.AdminKelasKirimStatus{KirimAktif: set.KirimAktif == 1, Catatan: "mesin kirim Admin Kelas belum dipasang"}
+	}
 	if out.HariIni, err = s.antrean(ctx, hariIni); err != nil {
 		return out, err
 	}
@@ -863,14 +907,14 @@ func (s *SapaService) ringkasan(ctx context.Context, set queries.SapaPengaturan,
 	if r.TindakLanjutTerbuka, err = s.querier.CountSapaTindakLanjutPerlu(ctx); err != nil {
 		return r, err
 	}
-	r.PerangkatSiap = s.sender != nil && device != ""
+	r.PerangkatSiap = s.siapKirim() && device != ""
 	switch {
 	case set.Aktif != 1:
 		r.Status, r.Catatan = "mati", "Sapaan otomatis belum dinyalakan. Antrean besok tetap disusun untuk ditinjau."
 	case !r.PerangkatSiap:
 		r.Status, r.Catatan = "terhambat", "GOWA atau device admin_kelas belum dikonfigurasi."
-	case NormalizeLeadPhone(set.NoUji) != "":
-		r.Status, r.Catatan = "uji", "Mode uji: semua pesan dikirim ke nomor uji, bukan ke santri."
+	case set.UjiSapa == 1 && NormalizeLeadPhone(set.NoUji) != "":
+		r.Status, r.Catatan = "uji", "Mode uji: semua sapaan dikirim ke nomor uji, bukan ke santri."
 	default:
 		start, end := sapaJam(set.JamMulai, now), sapaJam(set.JamSelesai, now)
 		if now.Before(start) || !now.Before(end) {
@@ -891,10 +935,22 @@ func (s *SapaService) SimpanPengaturan(ctx context.Context, actorID int64, in mo
 		return sapaInputErr("jam kirim harus format HH:MM")
 	case in.JamMulai >= in.JamSelesai:
 		return sapaInputErr("jam mulai harus sebelum jam selesai")
-	case in.JedaMinDetik < 60 || in.JedaMaxDetik > 3600 || in.JedaMaxDetik < in.JedaMinDetik:
-		return sapaInputErr("jeda 60–3600 detik, dan jeda maksimal tidak boleh lebih kecil dari minimal")
+	case in.JedaMinDetik < 20 || in.JedaMaxDetik > 3600 || in.JedaMaxDetik < in.JedaMinDetik:
+		return sapaInputErr("jeda 20–3600 detik, dan jeda maksimal tidak boleh lebih kecil dari minimal")
 	case in.LewatiHari < 0 || in.LewatiHari > 90:
 		return sapaInputErr("lewati santri yang sudah dikontak: 0–90 hari")
+	case in.KuotaPerJam < 1 || in.KuotaPerJam > 600:
+		return sapaInputErr("kuota per jam nomor Admin Kelas 1–600")
+	case in.KuotaHarianTotal < 1:
+		return sapaInputErr("kuota harian total minimal 1")
+	case in.KuotaHarianKeras < in.KuotaHarianTotal:
+		return sapaInputErr("batas keras harian tidak boleh lebih kecil dari kuota harian total")
+	}
+	in.APIKeyKedaluwarsa = strings.TrimSpace(in.APIKeyKedaluwarsa)
+	if in.APIKeyKedaluwarsa != "" {
+		if _, err := time.Parse("2006-01-02", in.APIKeyKedaluwarsa); err != nil {
+			return sapaInputErr("tanggal kedaluwarsa API key harus format YYYY-MM-DD")
+		}
 	}
 	nama := strings.TrimSpace(in.NamaPengirim)
 	if nama == "" || utf8.RuneCountInString(nama) > 60 {
@@ -910,11 +966,29 @@ func (s *SapaService) SimpanPengaturan(ctx context.Context, actorID int64, in mo
 	if in.Aktif {
 		aktif = 1
 	}
+	// Test mode is per message kind and needs a test number.
+	flag := func(b bool) int64 {
+		if b && uji != "" {
+			return 1
+		}
+		return 0
+	}
 	return s.querier.UpdateSapaPengaturan(ctx, queries.UpdateSapaPengaturanParams{
 		Aktif: aktif, KuotaHarian: in.KuotaHarian, JamMulai: in.JamMulai, JamSelesai: in.JamSelesai,
 		JedaMinDetik: in.JedaMinDetik, JedaMaxDetik: in.JedaMaxDetik, LewatiHari: in.LewatiHari,
 		NamaPengirim: nama, NoUji: uji, UpdatedBy: sql.NullInt64{Int64: actorID, Valid: actorID > 0}, UpdatedAt: s.nowUTC(),
+		KuotaPerJam: in.KuotaPerJam, KuotaHarianTotal: in.KuotaHarianTotal, KuotaHarianKeras: in.KuotaHarianKeras,
+		UjiSapa: flag(in.UjiSapa), UjiPengingat: flag(in.UjiPengingat), ApiKeyKedaluwarsa: in.APIKeyKedaluwarsa,
 	})
+}
+
+// SetSaklar is the emergency switch for every send from the Admin Kelas number.
+func (s *SapaService) SetSaklar(ctx context.Context, actorID int64, aktif bool) error {
+	v := int64(0)
+	if aktif {
+		v = 1
+	}
+	return s.querier.SetSapaKirimAktif(ctx, queries.SetSapaKirimAktifParams{KirimAktif: v, UpdatedBy: sql.NullInt64{Int64: actorID, Valid: actorID > 0}, UpdatedAt: s.nowUTC()})
 }
 
 func sapaValidTemplate(in *models.SapaTemplateInput) error {

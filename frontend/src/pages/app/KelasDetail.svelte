@@ -33,6 +33,8 @@
 		materi_individual: boolean;
 		is_aktif: boolean;
 		created_at: string;
+		link_zoom: string;
+		pengingat_pilot: boolean;
 	}
 
 	interface SantriResponse {
@@ -229,6 +231,20 @@
 	let isMateriIndividualLoading = $state(false);
 	let kapasitasBaru = $state(kelas.kapasitas);
 	let isKapasitasLoading = $state(false);
+	let linkZoomBaru = $state(kelas.link_zoom ?? "");
+	let isLinkZoomLoading = $state(false);
+	let isPilotLoading = $state(false);
+	let linkZoomValid = $derived.by(() => {
+		const v = linkZoomBaru.trim();
+		if (!v) return true;
+		try {
+			const u = new URL(v);
+			const h = u.hostname.toLowerCase();
+			return u.protocol === "https:" && (h === "zoom.us" || h.endsWith(".zoom.us") || h === "meet.google.com");
+		} catch {
+			return false;
+		}
+	});
 
 	let pindahModal = $state<{ open: boolean; santriId: number; santriNama: string }>({ open: false, santriId: 0, santriNama: "" });
 	let pindahKelasId = $state<number | null>(null);
@@ -581,6 +597,38 @@
 		});
 	}
 
+	function simpanLinkZoom() {
+		if (!linkZoomValid) return;
+		const value = linkZoomBaru.trim();
+		isLinkZoomLoading = true;
+		router.put(withReturnTo(`/app/kelas/${kelas.id}/link-zoom`), { link_zoom: value }, {
+			preserveScroll: true,
+			onSuccess: (p) => {
+				const err = flashError(p);
+				if (err) { Toast(err, "error"); return; }
+				linkZoomBaru = value;
+				Toast(value ? "Link Zoom kelas disimpan" : "Link Zoom kelas dihapus", "success");
+			},
+			onError: () => Toast("Gagal menyimpan link Zoom", "error"),
+			onFinish: () => { isLinkZoomLoading = false; },
+		});
+	}
+
+	function togglePilot() {
+		isPilotLoading = true;
+		const next = !kelas.pengingat_pilot;
+		router.put(withReturnTo(`/app/kelas/${kelas.id}/pengingat-pilot`), { aktif: next }, {
+			preserveScroll: true,
+			onSuccess: (p) => {
+				const err = flashError(p);
+				if (err) { Toast(err, "error"); return; }
+				Toast(next ? "Kelas ikut pilot pengingat" : "Kelas dikeluarkan dari pilot pengingat", "success");
+			},
+			onError: () => Toast("Gagal mengubah pilot pengingat", "error"),
+			onFinish: () => { isPilotLoading = false; },
+		});
+	}
+
 	function toggleMateriIndividual() {
 		isMateriIndividualLoading = true;
 		router.put(`/app/kelas/${kelas.id}/materi-individual?return_to=${encodeURIComponent(return_to)}`, { materi_individual: !kelas.materi_individual }, {
@@ -894,6 +942,42 @@
 					<p class="mt-2 text-xs leading-5 text-neutral-500 dark:text-neutral-400">
 						Kelas baru tetap default 15 peserta. Kapasitas kelas ini dapat diubah, tetapi tidak boleh lebih kecil dari {kelas.jumlah_santri} santri aktif/cuti yang sedang memakai kursi.
 					</p>
+				</div>
+
+				<div class="mt-6 pt-6 border-t border-neutral-200/80 dark:border-white/[0.04]">
+					<div class="flex items-center justify-between gap-3">
+						<span class="text-sm font-medium text-neutral-700 dark:text-neutral-300">Link Zoom &amp; pengingat</span>
+						{#if !kelas.link_zoom}<span class="rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-semibold text-warning">Link belum diisi</span>{/if}
+					</div>
+					<div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
+						<label class="flex-1 text-xs font-medium text-neutral-600 dark:text-neutral-400">
+							Link Zoom kelas
+							<input
+								type="url"
+								inputmode="url"
+								placeholder="https://us02web.zoom.us/j/..."
+								bind:value={linkZoomBaru}
+								aria-invalid={!linkZoomValid}
+								aria-describedby="link-zoom-bantuan"
+								class="mt-1.5 w-full rounded-xl border bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-brand-400 dark:bg-neutral-800 dark:text-white {linkZoomValid ? 'border-neutral-300 dark:border-neutral-700' : 'border-error'}"
+							/>
+						</label>
+						<button
+							onclick={simpanLinkZoom}
+							disabled={isLinkZoomLoading || !linkZoomValid || linkZoomBaru.trim() === (kelas.link_zoom ?? "")}
+							class="rounded-xl bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-brand-500 dark:hover:bg-brand-400"
+						>
+							{isLinkZoomLoading ? "Menyimpan..." : "Simpan link"}
+						</button>
+					</div>
+					<p id="link-zoom-bantuan" class="mt-2 text-xs leading-5 {linkZoomValid ? 'text-neutral-500 dark:text-neutral-400' : 'text-error'}">
+						{#if linkZoomValid}Dikirim otomatis di pengingat WhatsApp ke setiap santri sebelum kelas. Bila kosong, pengingat tetap terkirim dengan tulisan "(link ada di grup kelas)".{:else}Gunakan link https dari zoom.us atau meet.google.com.{/if}
+					</p>
+					<label class="mt-3 inline-flex min-h-11 cursor-pointer items-center gap-3 text-sm text-neutral-800 dark:text-neutral-200">
+						<input type="checkbox" class="h-4 w-4 accent-brand-600" checked={kelas.pengingat_pilot} disabled={isPilotLoading} onchange={togglePilot} />
+						Ikut pilot pengingat otomatis
+					</label>
+					<p class="text-xs leading-5 text-neutral-500 dark:text-neutral-400">Saat pengingat masih mode pilot, hanya kelas yang dicentang yang menerima pengingat.</p>
 				</div>
 			</div>
 

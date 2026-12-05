@@ -148,16 +148,20 @@ func main() {
 	waOutboxService := services.NewWAOutboxService(querier, services.NewCSBridgeClient(cfg.CSBridgeURL, cfg.CSBridgeOutboundToken))
 	startWAOutboxWorker(waOutboxService)
 	// Sapa Mahasantri: sapaan harian Admin Kelas lewat GOWA device admin_kelas.
-	var sapaSender services.SapaSender
-	if g := services.NewGowaSender(cfg.GowaURL, cfg.GowaUser, cfg.GowaPass); g != nil {
-		sapaSender = g
-	}
-	sapaService := services.NewSapaService(querier, riayahSantriService, sapaSender)
+	// Every automatic message from the Admin Kelas number goes through one
+	// send engine (GOWA private API key, pacing, quota, emergency switch).
+	adminKelasOutbox := services.NewAdminKelasOutboxService(querier, services.NewGowaAPIClient(cfg.GowaURL, cfg.GowaAdminKelasAPIKey))
+	sapaService := services.NewSapaService(querier, riayahSantriService, adminKelasOutbox)
 	if hermes := services.NewHermesClient(cfg.SapaHermesURL, cfg.SapaHermesAPIKey, cfg.SapaHermesModel); hermes != nil {
 		sapaService.SetDrafter(hermes)
 	}
 	sapaService.SetWebhookAktif(cfg.SapaGowaWebhookSecret != "")
 	startSapaWorker(sapaService)
+	// Class reminders: one WhatsApp per santri before every meeting.
+	pengingatService := services.NewPengingatService(querier, jadwalPertemuanService, adminKelasOutbox)
+	pengingatService.SetPencatat(sapaService)
+	startPengingatWorker(pengingatService)
+	startAdminKelasOutboxWorker(adminKelasOutbox)
 	metaCAPIService := services.NewMetaCAPIService(querier, services.MetaCAPIConfig{
 		DatasetID: cfg.MetaCAPIDatasetID, Token: cfg.MetaCAPIToken, APIVersion: cfg.MetaAPIVersion,
 		AppSecret: cfg.MetaCAPIAppSecret, TestEventCode: cfg.MetaCAPITestEventCode,
@@ -302,6 +306,7 @@ func main() {
 		MetaAds:                     handlers.NewMetaAdsHandler(metaAdsService, sessionStore, inertiaService),
 		LeadFollowups:               handlers.NewLeadFollowupHandler(leadService, waOutboxService, sessionStore, inertiaService),
 		Sapa:                        handlers.NewSapaHandler(sapaService, sessionStore, inertiaService),
+		Pengingat:                   handlers.NewPengingatHandler(pengingatService),
 		SapaWebhook:                 handlers.NewSapaWebhookHandler(sapaService, cfg.SapaGowaWebhookSecret),
 		IntegrasiWhatsApp: handlers.NewIntegrasiWhatsAppHandler(services.NewCRMIntegrationService(querier, services.CRMIntegrationConfig{
 			IngestEnabled: cfg.CSBridgeIngestToken != "",
@@ -568,6 +573,50 @@ func startWAOutboxWorker(outbox *services.WAOutboxService) {
 			if res.Queued > 0 || res.Sent > 0 || res.Failed > 0 {
 				slog.Info("worker kirim WA", "masuk_antrean", res.Queued, "terkirim", res.Sent, "gagal", res.Failed)
 			}
+		}
+	}()
+}
+
+// startPengingatWorker plans class reminders every 15 minutes (and once at
+// start) for meetings in the next 36 hours.
+func startPengingatWorker(p *services.PengingatService) {
+	go func() {
+		run := func() {
+			res, err := p.Rencanakan(context.Background())
+			if err != nil {
+				slog.Error("worker pengingat kelas gagal", "error", err)
+				return
+			}
+			if res.Dibuat > 0 || res.DataKurang > 0 {
+				slog.Info("worker pengingat kelas", "dibuat", res.Dibuat, "data_kurang", res.DataKurang, "catatan", res.Note)
+			}
+		}
+		run()
+		ticker := time.NewTicker(15 * time.Minute)
+		defer ticker.Stop()
+		for range ticker.C {
+			run()
+		}
+	}()
+}
+
+// startAdminKelasOutboxWorker sends at most one queued Admin Kelas message
+// every 5 seconds; pacing and quota are enforced inside Tick.
+func startAdminKelasOutboxWorker(outbox *services.AdminKelasOutboxService) {
+	go func() {
+		ticker := time.NewTicker(5 * time.Second)
+		defer ticker.Stop()
+		lastNote := ""
+		for range ticker.C {
+			res, err := outbox.Tick(context.Background())
+			if err != nil {
+				slog.Error("worker kirim Admin Kelas gagal", "error", err)
+				continue
+			}
+			if res.Sent > 0 || res.Expired > 0 || (res.Note != lastNote && res.Note != "menunggu jeda antar pesan") {
+				slog.Info("worker kirim Admin Kelas", "terkirim", res.Sent, "kedaluwarsa", res.Expired, "catatan", res.Note)
+			}
+			lastNote = res.Note
 		}
 	}()
 }

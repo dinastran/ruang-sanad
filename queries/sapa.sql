@@ -5,8 +5,13 @@ SELECT * FROM sapa_pengaturan WHERE id = 1;
 UPDATE sapa_pengaturan SET
     aktif = ?, kuota_harian = ?, jam_mulai = ?, jam_selesai = ?,
     jeda_min_detik = ?, jeda_max_detik = ?, lewati_hari = ?,
-    nama_pengirim = ?, no_uji = ?, updated_by = ?, updated_at = ?
+    nama_pengirim = ?, no_uji = ?, updated_by = ?, updated_at = ?,
+    kuota_per_jam = ?, kuota_harian_total = ?, kuota_harian_keras = ?,
+    uji_sapa = ?, uji_pengingat = ?, api_key_kedaluwarsa = ?
 WHERE id = 1;
+
+-- name: SetSapaKirimAktif :exec
+UPDATE sapa_pengaturan SET kirim_aktif = ?, updated_by = ?, updated_at = ? WHERE id = 1;
 
 -- name: ListSapaTemplate :many
 SELECT * FROM sapa_template ORDER BY tema, id;
@@ -110,7 +115,10 @@ UPDATE sapa_antrean SET tanggal = ?, urutan = ?, kirim_setelah = NULL, updated_a
 UPDATE sapa_antrean SET status = 'gagal',
     last_error = 'status kirim tidak pasti (server berhenti saat mengirim); cek WhatsApp Admin Kelas sebelum mengirim ulang',
     updated_at = ?
-WHERE status = 'mengirim' AND updated_at < ?;
+WHERE sapa_antrean.status = 'mengirim' AND sapa_antrean.updated_at < ?
+  AND id NOT IN (SELECT reference_id FROM wa_outbox
+                 WHERE reference_type = 'sapa_antrean' AND reference_id IS NOT NULL
+                   AND status IN ('queued', 'sending'));
 
 -- name: HapusSapaLampauBelumDicoba :exec
 -- Antrean hari yang sudah lewat dan belum pernah dicoba dihapus (mis. saat

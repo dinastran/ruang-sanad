@@ -343,6 +343,46 @@ func (h *KelasHandler) SetKapasitas(c *fiber.Ctx) error {
 	return h.inertiaService.Redirect(c, kelasDetailReturnURL(c, c.Params("id")))
 }
 
+func (h *KelasHandler) SetLinkZoom(c *fiber.Ctx) error {
+	id, err := strconv.ParseInt(c.Params("id"), 10, 64)
+	if err != nil {
+		return h.inertiaService.Redirect(c, "/app/kelas")
+	}
+	var req models.SetKelasLinkZoomRequest
+	if err := c.BodyParser(&req); err != nil {
+		h.store.Flash(c, "error", "Link Zoom tidak valid")
+		return h.inertiaService.Redirect(c, kelasDetailReturnURL(c, c.Params("id")))
+	}
+	if err := h.kelasService.SetLinkZoom(id, req.LinkZoom); err != nil {
+		h.store.Flash(c, "error", err.Error())
+		return h.inertiaService.Redirect(c, kelasDetailReturnURL(c, c.Params("id")))
+	}
+	h.store.Flash(c, "success", "Link Zoom kelas disimpan")
+	return h.inertiaService.Redirect(c, kelasDetailReturnURL(c, c.Params("id")))
+}
+
+func (h *KelasHandler) SetPengingatPilot(c *fiber.Ctx) error {
+	id, err := strconv.ParseInt(c.Params("id"), 10, 64)
+	if err != nil {
+		return h.inertiaService.Redirect(c, "/app/kelas")
+	}
+	var req models.SetKelasPengingatPilotRequest
+	if err := c.BodyParser(&req); err != nil {
+		h.store.Flash(c, "error", "Data pilot pengingat tidak valid")
+		return h.inertiaService.Redirect(c, kelasDetailReturnURL(c, c.Params("id")))
+	}
+	if err := h.kelasService.SetPengingatPilot(id, req.Aktif); err != nil {
+		h.store.Flash(c, "error", err.Error())
+		return h.inertiaService.Redirect(c, kelasDetailReturnURL(c, c.Params("id")))
+	}
+	msg := "Kelas dikeluarkan dari pilot pengingat"
+	if req.Aktif {
+		msg = "Kelas ikut pilot pengingat"
+	}
+	h.store.Flash(c, "success", msg)
+	return h.inertiaService.Redirect(c, kelasDetailReturnURL(c, c.Params("id")))
+}
+
 func (h *KelasHandler) SetMateriIndividual(c *fiber.Ctx) error {
 	id, err := strconv.ParseInt(c.Params("id"), 10, 64)
 	if err != nil {

@@ -72,6 +72,7 @@ type Handlers struct {
 	IntegrasiWhatsApp           *handlers.IntegrasiWhatsAppHandler
 	JadwalPenawaran             *handlers.JadwalPenawaranHandler
 	Sapa                        *handlers.SapaHandler
+	Pengingat                   *handlers.PengingatHandler
 	SapaWebhook                 *handlers.SapaWebhookHandler
 	PWA                         *handlers.PWAHandler
 }
@@ -339,6 +340,8 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 	protected.Put("/kelas/:id/santri/:santriId/status", akRole, h.Kelas.UbahStatusSantri)
 	protected.Put("/kelas/:id/status", akRole, h.Kelas.SetAktif)
 	protected.Put("/kelas/:id/kapasitas", akRole, h.Kelas.SetKapasitas)
+	protected.Put("/kelas/:id/link-zoom", akRole, h.Kelas.SetLinkZoom)
+	protected.Put("/kelas/:id/pengingat-pilot", akRole, h.Kelas.SetPengingatPilot)
 	protected.Put("/kelas/:id/materi-individual", akRole, h.Kelas.SetMateriIndividual)
 	protected.Put("/kelas/:id/level", akRole, h.Kelas.GantiLevel)
 	protected.Put("/kelas/:id/jadwal", akRole, h.Kelas.GantiJadwal)
@@ -357,10 +360,17 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 		protected.Post("/jadwal-penawaran/usulan/:id/tolak", akRole, h.JadwalPenawaran.TolakUsulan)
 	}
 	// Sapa Mahasantri: sapaan otomatis Admin Kelas lewat GOWA.
+	if h.Pengingat != nil {
+		protected.Get("/pengingat", akRole, h.Pengingat.Data)
+		protected.Put("/pengingat/pengaturan", akRole, h.Pengingat.SimpanPengaturan)
+		protected.Post("/pengingat/template", akRole, h.Pengingat.BuatTemplate)
+		protected.Put("/pengingat/template/:id", akRole, h.Pengingat.UbahTemplate)
+	}
 	if h.Sapa != nil {
 		protected.Get("/sapa-mahasantri", akRole, h.Sapa.Index)
 		protected.Get("/sapa-mahasantri/cari-santri", akRole, h.Sapa.CariSantri)
 		protected.Put("/sapa-mahasantri/pengaturan", akRole, h.Sapa.SimpanPengaturan)
+		protected.Put("/sapa-mahasantri/saklar", akRole, h.Sapa.Saklar)
 		protected.Post("/sapa-mahasantri/template", akRole, h.Sapa.BuatTemplate)
 		protected.Put("/sapa-mahasantri/template/:id", akRole, h.Sapa.UbahTemplate)
 		protected.Post("/sapa-mahasantri/antrean", akRole, h.Sapa.TambahAntrean)

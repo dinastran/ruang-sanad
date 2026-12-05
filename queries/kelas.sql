@@ -15,7 +15,7 @@ SELECT COALESCE(MAX(sub_index), 0) + 1 FROM kelas WHERE kunci_kelas = ?;
 -- name: GetKelasByID :one
 SELECT id, kunci_kelas, angkatan, tipe, jenis_kelamin, level, frekuensi, jadwal, sub_index, nama_kelas, guru_id, kapasitas, pertemuan_terakhir, materi_individual,
     (SELECT COUNT(*) FROM santri s WHERE s.kelas_id = kelas.id AND s.status IN ('aktif', 'cuti')) AS jumlah_santri,
-    created_at, is_aktif
+    created_at, is_aktif, link_zoom, pengingat_pilot
 FROM kelas WHERE kelas.id = ?;
 
 -- name: CreateKelas :execresult

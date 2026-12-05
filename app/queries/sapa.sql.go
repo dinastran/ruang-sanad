@@ -212,7 +212,10 @@ const failStuckSapa = `-- name: FailStuckSapa :exec
 UPDATE sapa_antrean SET status = 'gagal',
     last_error = 'status kirim tidak pasti (server berhenti saat mengirim); cek WhatsApp Admin Kelas sebelum mengirim ulang',
     updated_at = ?
-WHERE status = 'mengirim' AND updated_at < ?
+WHERE sapa_antrean.status = 'mengirim' AND sapa_antrean.updated_at < ?
+  AND id NOT IN (SELECT reference_id FROM wa_outbox
+                 WHERE reference_type = 'sapa_antrean' AND reference_id IS NOT NULL
+                   AND status IN ('queued', 'sending'))
 `
 
 type FailStuckSapaParams struct {
@@ -312,7 +315,7 @@ func (q *Queries) GetSapaAntrean(ctx context.Context, id int64) (SapaAntrean, er
 }
 
 const getSapaPengaturan = `-- name: GetSapaPengaturan :one
-SELECT id, aktif, kuota_harian, jam_mulai, jam_selesai, jeda_min_detik, jeda_max_detik, lewati_hari, nama_pengirim, no_uji, updated_by, updated_at FROM sapa_pengaturan WHERE id = 1
+SELECT id, aktif, kuota_harian, jam_mulai, jam_selesai, jeda_min_detik, jeda_max_detik, lewati_hari, nama_pengirim, no_uji, updated_by, updated_at, kirim_aktif, kuota_per_jam, kuota_harian_total, kuota_harian_keras, uji_sapa, uji_pengingat, api_key_kedaluwarsa, pengingat_mode, pengingat_jam_sebelum, pengingat_batas_jam FROM sapa_pengaturan WHERE id = 1
 `
 
 func (q *Queries) GetSapaPengaturan(ctx context.Context) (SapaPengaturan, error) {
@@ -331,6 +334,16 @@ func (q *Queries) GetSapaPengaturan(ctx context.Context) (SapaPengaturan, error)
 		&i.NoUji,
 		&i.UpdatedBy,
 		&i.UpdatedAt,
+		&i.KirimAktif,
+		&i.KuotaPerJam,
+		&i.KuotaHarianTotal,
+		&i.KuotaHarianKeras,
+		&i.UjiSapa,
+		&i.UjiPengingat,
+		&i.ApiKeyKedaluwarsa,
+		&i.PengingatMode,
+		&i.PengingatJamSebelum,
+		&i.PengingatBatasJam,
 	)
 	return i, err
 }
@@ -842,6 +855,21 @@ func (q *Queries) PindahSapaTanggal(ctx context.Context, arg PindahSapaTanggalPa
 	return err
 }
 
+const setSapaKirimAktif = `-- name: SetSapaKirimAktif :exec
+UPDATE sapa_pengaturan SET kirim_aktif = ?, updated_by = ?, updated_at = ? WHERE id = 1
+`
+
+type SetSapaKirimAktifParams struct {
+	KirimAktif int64
+	UpdatedBy  sql.NullInt64
+	UpdatedAt  time.Time
+}
+
+func (q *Queries) SetSapaKirimAktif(ctx context.Context, arg SetSapaKirimAktifParams) error {
+	_, err := q.db.ExecContext(ctx, setSapaKirimAktif, arg.KirimAktif, arg.UpdatedBy, arg.UpdatedAt)
+	return err
+}
+
 const setSapaStatus = `-- name: SetSapaStatus :exec
 UPDATE sapa_antrean SET status = ?, last_error = ?, updated_at = ? WHERE id = ?
 `
@@ -867,22 +895,30 @@ const updateSapaPengaturan = `-- name: UpdateSapaPengaturan :exec
 UPDATE sapa_pengaturan SET
     aktif = ?, kuota_harian = ?, jam_mulai = ?, jam_selesai = ?,
     jeda_min_detik = ?, jeda_max_detik = ?, lewati_hari = ?,
-    nama_pengirim = ?, no_uji = ?, updated_by = ?, updated_at = ?
+    nama_pengirim = ?, no_uji = ?, updated_by = ?, updated_at = ?,
+    kuota_per_jam = ?, kuota_harian_total = ?, kuota_harian_keras = ?,
+    uji_sapa = ?, uji_pengingat = ?, api_key_kedaluwarsa = ?
 WHERE id = 1
 `
 
 type UpdateSapaPengaturanParams struct {
-	Aktif        int64
-	KuotaHarian  int64
-	JamMulai     string
-	JamSelesai   string
-	JedaMinDetik int64
-	JedaMaxDetik int64
-	LewatiHari   int64
-	NamaPengirim string
-	NoUji        string
-	UpdatedBy    sql.NullInt64
-	UpdatedAt    time.Time
+	Aktif             int64
+	KuotaHarian       int64
+	JamMulai          string
+	JamSelesai        string
+	JedaMinDetik      int64
+	JedaMaxDetik      int64
+	LewatiHari        int64
+	NamaPengirim      string
+	NoUji             string
+	UpdatedBy         sql.NullInt64
+	UpdatedAt         time.Time
+	KuotaPerJam       int64
+	KuotaHarianTotal  int64
+	KuotaHarianKeras  int64
+	UjiSapa           int64
+	UjiPengingat      int64
+	ApiKeyKedaluwarsa string
 }
 
 func (q *Queries) UpdateSapaPengaturan(ctx context.Context, arg UpdateSapaPengaturanParams) error {
@@ -898,6 +934,12 @@ func (q *Queries) UpdateSapaPengaturan(ctx context.Context, arg UpdateSapaPengat
 		arg.NoUji,
 		arg.UpdatedBy,
 		arg.UpdatedAt,
+		arg.KuotaPerJam,
+		arg.KuotaHarianTotal,
+		arg.KuotaHarianKeras,
+		arg.UjiSapa,
+		arg.UjiPengingat,
+		arg.ApiKeyKedaluwarsa,
 	)
 	return err
 }

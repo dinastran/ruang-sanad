@@ -21,6 +21,8 @@ type KelasResponse struct {
 	MateriIndividual         bool   `json:"materi_individual"`
 	IsAktif                  bool   `json:"is_aktif"`
 	CreatedAt                string `json:"created_at"`
+	LinkZoom                 string `json:"link_zoom"`
+	PengingatPilot           bool   `json:"pengingat_pilot"`
 }
 
 type SetPertemuanTerakhirRequest struct {
@@ -74,6 +76,14 @@ type KoreksiPertemuanState struct {
 
 type SetKelasMateriIndividualRequest struct {
 	MateriIndividual bool `json:"materi_individual"`
+}
+
+type SetKelasLinkZoomRequest struct {
+	LinkZoom string `json:"link_zoom"`
+}
+
+type SetKelasPengingatPilotRequest struct {
+	Aktif bool `json:"aktif"`
 }
 
 type SetKelasKapasitasRequest struct {

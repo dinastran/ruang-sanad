@@ -431,3 +431,38 @@ Ringkasnya: edit → ./scripts/deploy.sh → selesai. 🚀
    Gateway hanya aktif bila dua variabel Xendit terisi dan `APP_URL` memakai https. Tanpa itu halaman bayar memakai transfer manual saja.
 4. Uji dulu dengan key **test mode** (`xnd_development_...`): bayar memakai simulator di halaman checkout Xendit, pastikan lead berubah ke *Terverifikasi* dan muncul notifikasi keuangan.
 5. Bukti transfer manual disimpan di `data/payment_proofs/` — sertakan folder ini dalam backup.
+
+## Nomor Admin Kelas lewat API key GOWA (Sapa, pengingat kelas, balasan)
+
+Semua pesan otomatis dari nomor Admin Kelas sekarang dikirim lewat **satu mesin kirim** di dashboard
+yang memakai API key privat GOWA. Tanpa key ini, sapaan, pengingat, dan balasan dari dashboard tidak terkirim.
+
+1. Di server GOWA (versi yang sudah memuat perubahan W-01), buat API key untuk device `admin-kelas`
+   sesuai `docs/private-api-keys.md` di repo GOWA. Key berlaku 90 hari.
+2. Isi di `.env` dashboard, lalu restart aplikasi:
+   ```
+   GOWA_URL=http://127.0.0.1:3000
+   GOWA_ADMIN_KELAS_API_KEY=<key dari langkah 1>
+   ```
+3. Di halaman **Sapa Mahasantri → Pengaturan**, isi tanggal kedaluwarsa key. Dashboard akan memberi
+   peringatan 14 hari sebelum key habis. Buat key baru sebelum tanggal itu, ganti di `.env`, lalu restart.
+4. Cek kartu status di halaman yang sama: harus tertulis "Nomor terhubung".
+
+Catatan:
+- **Saklar darurat** di halaman Sapa Mahasantri menghentikan semua kiriman nomor Admin Kelas seketika.
+- Bila GOWA tidak menjawab (timeout), pesan dicoba ulang dengan kunci yang sama, sehingga GOWA tidak
+  mengirimnya dua kali. Setelah 5 kali tanpa kepastian, pesan ditandai "tidak pasti" dan tidak dikirim ulang.
+- Worker CS (`bridge_cs`) tidak berubah.
+
+### Pengingat kelas (japri sebelum pertemuan)
+
+Halaman **Sapa Mahasantri → Pengingat kelas**. Bawaan: **Mati**.
+
+1. Di detail tiap kelas, isi **Link Zoom** (https, zoom.us atau meet.google.com). Kelas tanpa link tetap
+   diingatkan dengan tulisan "(link ada di grup kelas)" dan muncul di daftar **Data kurang**.
+2. Centang **Ikut pilot pengingat** di 1–2 kelas, lalu set mode ke **Pilot**. Pantau ringkasan hari ini
+   beberapa hari sebelum mengganti ke **Semua kelas**.
+3. Periksa dan setujui isi template. Template wajib memuat `{jam}`.
+4. Pengingat dijadwalkan tiap 15 menit untuk pertemuan 2 hari ke depan. Kelas yang mulai sebelum 07.00
+   diingatkan pukul 20.00–21.30 malam sebelumnya. Jadwal yang dibatalkan/dipindah membatalkan
+   pengingatnya; santri cuti, nonaktif, atau pindah kelas dicek ulang tepat sebelum kirim.

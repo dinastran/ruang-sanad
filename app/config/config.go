@@ -43,6 +43,9 @@ type Config struct {
 	GowaURL               string
 	GowaUser              string
 	GowaPass              string
+	// GOWA private API key bound to the admin-kelas device (Bearer). Every
+	// automatic send from the Admin Kelas number uses it.
+	GowaAdminKelasAPIKey string
 	// Sapa Mahasantri: webhook secret of the GOWA admin_kelas device and the
 	// Hermes profile that drafts replies.
 	SapaGowaWebhookSecret string
@@ -117,6 +120,7 @@ func Load() *Config {
 		GowaURL:               strings.TrimRight(getEnv("GOWA_URL", ""), "/"),
 		GowaUser:              getEnv("GOWA_USER", ""),
 		GowaPass:              getEnv("GOWA_PASS", ""),
+		GowaAdminKelasAPIKey:  strings.TrimSpace(getEnv("GOWA_ADMIN_KELAS_API_KEY", "")),
 		SapaGowaWebhookSecret: strings.TrimSpace(getEnv("SAPA_GOWA_WEBHOOK_SECRET", "")),
 		SapaHermesURL:         strings.TrimRight(getEnv("SAPA_HERMES_URL", ""), "/"),
 		SapaHermesAPIKey:      strings.TrimSpace(getEnv("SAPA_HERMES_API_KEY", "")),

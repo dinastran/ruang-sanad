@@ -13,6 +13,14 @@ type SapaPengaturan struct {
 	NamaPengirim string `json:"nama_pengirim"`
 	NoUji        string `json:"no_uji"`
 	UpdatedAt    string `json:"updated_at"`
+	// Shared send engine for the Admin Kelas number.
+	KirimAktif        bool   `json:"kirim_aktif"`
+	KuotaPerJam       int64  `json:"kuota_per_jam"`
+	KuotaHarianTotal  int64  `json:"kuota_harian_total"`
+	KuotaHarianKeras  int64  `json:"kuota_harian_keras"`
+	UjiSapa           bool   `json:"uji_sapa"`
+	UjiPengingat      bool   `json:"uji_pengingat"`
+	APIKeyKedaluwarsa string `json:"api_key_kedaluwarsa"`
 }
 
 type SapaTemplate struct {
@@ -81,14 +89,15 @@ type SapaOptout struct {
 }
 
 type SapaHalaman struct {
-	Pengaturan   SapaPengaturan    `json:"pengaturan"`
-	Ringkasan    SapaRingkasan     `json:"ringkasan"`
-	HariIni      []SapaAntreanItem `json:"hari_ini"`
-	Besok        []SapaAntreanItem `json:"besok"`
-	TanggalBesok string            `json:"tanggal_besok"`
-	Template     []SapaTemplate    `json:"template"`
-	Optout       []SapaOptout      `json:"optout"`
-	Variabel     []string          `json:"variabel"`
+	Pengaturan   SapaPengaturan        `json:"pengaturan"`
+	Status       AdminKelasKirimStatus `json:"status"`
+	Ringkasan    SapaRingkasan         `json:"ringkasan"`
+	HariIni      []SapaAntreanItem     `json:"hari_ini"`
+	Besok        []SapaAntreanItem     `json:"besok"`
+	TanggalBesok string                `json:"tanggal_besok"`
+	Template     []SapaTemplate        `json:"template"`
+	Optout       []SapaOptout          `json:"optout"`
+	Variabel     []string              `json:"variabel"`
 	// GuruTanpaJenisKelamin: guru aktif yang jenis kelaminnya kosong, sehingga
 	// {guru} tampil tanpa Ustadz/Ustadzah.
 	GuruTanpaJenisKelamin []string `json:"guru_tanpa_jenis_kelamin"`
@@ -274,4 +283,68 @@ type SapaDashboard struct {
 	Admin              []SapaAdminJumlah    `json:"admin"`
 	Risiko             map[string]int64     `json:"risiko"`
 	Sekarang           SapaSekarang         `json:"sekarang"`
+}
+
+// AdminKelasKirimStatus summarises the shared Admin Kelas send engine.
+type AdminKelasKirimStatus struct {
+	KirimAktif         bool   `json:"kirim_aktif"`
+	NomorTerhubung     bool   `json:"nomor_terhubung"`
+	NomorDicek         bool   `json:"nomor_dicek"`
+	Catatan            string `json:"catatan"`
+	TerkirimHariIni    int64  `json:"terkirim_hari_ini"`
+	TerkirimJamIni     int64  `json:"terkirim_jam_ini"`
+	KuotaPerJam        int64  `json:"kuota_per_jam"`
+	KuotaHarianTotal   int64  `json:"kuota_harian_total"`
+	KuotaHarianKeras   int64  `json:"kuota_harian_keras"`
+	Gagal              int64  `json:"gagal"`
+	TidakPasti         int64  `json:"tidak_pasti"`
+	Antre              int64  `json:"antre"`
+	KeyKedaluwarsaHari *int64 `json:"key_kedaluwarsa_hari"`
+}
+
+// PengingatDataKurang is a class whose reminders lack data (no Zoom link or
+// no active routine schedule).
+type PengingatDataKurang struct {
+	KelasID     int64  `json:"kelas_id"`
+	NamaKelas   string `json:"nama_kelas"`
+	Alasan      string `json:"alasan"`
+	SantriAktif int64  `json:"santri_aktif"`
+}
+
+type PengingatPengaturan struct {
+	Mode       string `json:"mode"`
+	JamSebelum int64  `json:"jam_sebelum"`
+	BatasJam   int64  `json:"batas_jam"`
+}
+
+type PengingatTemplateInput struct {
+	Nama    string `json:"nama"`
+	Isi     string `json:"isi"`
+	IsAktif bool   `json:"is_aktif"`
+}
+
+type PengingatTemplate struct {
+	ID        int64  `json:"id"`
+	Nama      string `json:"nama"`
+	Isi       string `json:"isi"`
+	IsAktif   bool   `json:"is_aktif"`
+	Pratinjau string `json:"pratinjau"`
+}
+
+// PengingatRingkasan counts today's reminders (by planned send time, WIB).
+type PengingatRingkasan struct {
+	Tanggal     string `json:"tanggal"`
+	Dijadwalkan int64  `json:"dijadwalkan"`
+	Terkirim    int64  `json:"terkirim"`
+	Batal       int64  `json:"batal"`
+	Kedaluwarsa int64  `json:"kedaluwarsa"`
+	Gagal       int64  `json:"gagal"`
+}
+
+type PengingatHalaman struct {
+	Pengaturan PengingatPengaturan   `json:"pengaturan"`
+	Template   []PengingatTemplate   `json:"template"`
+	Variabel   []string              `json:"variabel"`
+	Ringkasan  PengingatRingkasan    `json:"ringkasan"`
+	DataKurang []PengingatDataKurang `json:"data_kurang"`
 }

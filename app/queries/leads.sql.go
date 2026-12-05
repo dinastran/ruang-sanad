@@ -764,7 +764,7 @@ func (q *Queries) GetLeadMessageByID(ctx context.Context, arg GetLeadMessageByID
 }
 
 const getWaOutboxByID = `-- name: GetWaOutboxByID :one
-SELECT id, purpose, channel, to_chat_id, body, reference_type, reference_id, not_before, status, attempts, last_error, sent_at, wa_message_id, created_at, updated_at FROM wa_outbox WHERE id = ?
+SELECT id, purpose, channel, to_chat_id, body, reference_type, reference_id, not_before, status, attempts, last_error, sent_at, wa_message_id, created_at, updated_at, prioritas, kirim_paling_lambat, idempotency_key, request_id, santri_id, uji, dibuat_oleh FROM wa_outbox WHERE id = ?
 `
 
 func (q *Queries) GetWaOutboxByID(ctx context.Context, id int64) (WaOutbox, error) {
@@ -786,6 +786,13 @@ func (q *Queries) GetWaOutboxByID(ctx context.Context, id int64) (WaOutbox, erro
 		&i.WaMessageID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Prioritas,
+		&i.KirimPalingLambat,
+		&i.IdempotencyKey,
+		&i.RequestID,
+		&i.SantriID,
+		&i.Uji,
+		&i.DibuatOleh,
 	)
 	return i, err
 }

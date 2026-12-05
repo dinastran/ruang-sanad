@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/url"
 	"sort"
 	"strings"
 	"time"
@@ -185,6 +186,50 @@ func (s *KelasService) SetAktif(kelasID int64, aktif bool) error {
 		IsAktif: v,
 		ID:      kelasID,
 	})
+}
+
+// SetLinkZoom stores the class meeting link sent in reminders. Empty clears
+// it; otherwise it must be an https Zoom or Google Meet link.
+func (s *KelasService) SetLinkZoom(kelasID int64, link string) error {
+	link = strings.TrimSpace(link)
+	if link != "" {
+		if len(link) > 500 {
+			return fmt.Errorf("link Zoom maksimal 500 karakter")
+		}
+		u, err := url.Parse(link)
+		host := ""
+		if err == nil {
+			host = strings.ToLower(u.Hostname())
+		}
+		switch {
+		case err != nil || u.Scheme != "https" || host == "":
+			return fmt.Errorf("link Zoom harus diawali https://")
+		case host != "zoom.us" && !strings.HasSuffix(host, ".zoom.us") && host != "meet.google.com":
+			return fmt.Errorf("link harus dari zoom.us atau meet.google.com")
+		}
+	}
+	if _, err := s.querier.GetKelasByID(context.Background(), kelasID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("kelas tidak ditemukan")
+		}
+		return err
+	}
+	return s.querier.SetKelasLinkZoom(context.Background(), queries.SetKelasLinkZoomParams{LinkZoom: link, ID: kelasID})
+}
+
+// SetPengingatPilot marks a class for the reminder pilot.
+func (s *KelasService) SetPengingatPilot(kelasID int64, aktif bool) error {
+	if _, err := s.querier.GetKelasByID(context.Background(), kelasID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("kelas tidak ditemukan")
+		}
+		return err
+	}
+	v := int64(0)
+	if aktif {
+		v = 1
+	}
+	return s.querier.SetKelasPengingatPilot(context.Background(), queries.SetKelasPengingatPilotParams{PengingatPilot: v, ID: kelasID})
 }
 
 func (s *KelasService) SetKapasitas(kelasID, kapasitas int64) error {

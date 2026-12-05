@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/hmac"
+	cryptorand "crypto/rand"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
@@ -500,43 +501,74 @@ func (s *SapaService) Balas(ctx context.Context, actorID, santriID int64, teks s
 	if phone == "" {
 		return sapaInputErr("nomor WA santri kosong atau tidak valid")
 	}
-	if s.sender == nil {
-		return sapaInputErr("GOWA belum dikonfigurasi (GOWA_URL / GOWA_USER)")
+	if !s.siapKirim() {
+		return sapaInputErr("GOWA API key Admin Kelas belum diatur (GOWA_ADMIN_KELAS_API_KEY)")
 	}
-	device, err := s.device(ctx)
-	if err != nil {
+	acak := make([]byte, 12)
+	if _, err := cryptorand.Read(acak); err != nil {
 		return err
 	}
-	if device == "" {
-		return sapaInputErr("device admin_kelas belum diatur di pengaturan CRM")
-	}
-	msgID, err := s.sender.SendText(ctx, device, phone, teks)
-	if err != nil {
-		return sapaInputErr("gagal mengirim lewat GOWA: %s", sapaPotong(err.Error(), 200))
-	}
-	now := s.nowUTC()
-	return s.withTx(ctx, func(q *queries.Querier) error {
-		if _, err := s.simpanPesan(ctx, q, sapaPesanBaru{SantriID: santriID, Phone: phone, Arah: SapaPesanKeluar, Sumber: SapaSumberDashboard, Isi: teks, WaID: msgID, Oleh: actorID, Waktu: now}); err != nil {
-			return err
-		}
-		// The echo may have been stored first; the thread still moves on.
-		if err := q.UpsertSapaPercakapanKeluar(ctx, queries.UpsertSapaPercakapanKeluarParams{
-			SantriID: santriID, NoWa: phone, PesanTerakhir: sapaPotong(teks, 200),
-			PesanTerakhirAt: sql.NullTime{Time: now, Valid: true}, KeluarTerakhirAt: sql.NullTime{Time: now, Valid: true}, UpdatedAt: now,
-		}); err != nil {
-			return err
-		}
-		hari := sapaTanggal(now)
-		n, err := q.CountKontakSantriTanggalJenis(ctx, queries.CountKontakSantriTanggalJenisParams{SantriID: santriID, Tanggal: hari, Jenis: sapaJenisKontakMan})
-		if err != nil || n > 0 {
-			return err
-		}
-		_, err = q.CreateRiayahKontak(ctx, queries.CreateRiayahKontakParams{
-			SantriID: santriID, AuthorUserID: sql.NullInt64{Int64: actorID, Valid: actorID > 0}, Tanggal: hari, Media: "wa", Jenis: sapaJenisKontakMan,
-			Catatan: "Balasan Sapa Mahasantri: " + sapaPotong(teks, 300),
-		})
-		return err
+	id, _, err := s.outbox.Enqueue(ctx, nil, AKEnqueue{
+		Purpose: SapaPurposeBalas, ToPhone: phone, Body: teks, RefType: "santri", RefID: santriID, SantriID: santriID,
+		DibuatOleh: actorID, IdempotencyKey: "balas:" + hex.EncodeToString(acak), Prioritas: balasPrioritasKirim,
+		// KirimSekarang sends it now; the delay only keeps the worker from
+		// claiming it first while the device is being checked.
+		NotBefore: s.now().Add(balasTundaWorker),
 	})
+	if err != nil {
+		return err
+	}
+	row, err := s.outbox.KirimSekarang(ctx, id)
+	if err != nil && row.Status == "queued" && row.Attempts == 0 {
+		// Nothing was attempted (switch off or number disconnected): drop it so
+		// it is not sent later without the Admin knowing.
+		_ = s.outbox.BatalkanAntre(ctx, id, "dibatalkan: "+err.Error())
+		return sapaInputErr("pesan tidak dikirim: %s", sapaPotong(err.Error(), 200))
+	}
+	var apiErr *GowaAPIError
+	if errors.As(err, &apiErr) {
+		return sapaInputErr("pesan tidak terkirim: %s", sapaPotong(apiErr.Error(), 200))
+	}
+	if err != nil {
+		return err
+	}
+	switch row.Status {
+	case "sent":
+		return nil
+	case "queued":
+		return sapaInputErr("pesan belum pasti terkirim: GOWA belum menjawab, dicoba ulang otomatis dengan kunci yang sama")
+	case "failed", "cancelled":
+		return sapaInputErr("pesan tidak terkirim: %s", sapaPotong(row.LastError, 200))
+	default:
+		return sapaInputErr("pesan belum pasti terkirim: %s", sapaPotong(row.LastError, 200))
+	}
+}
+
+// balasTerkirim records Admin's delivered reply inside the engine's transaction.
+// The first human reply of the day is logged to riayah_kontak.
+func (s *SapaService) balasTerkirim(ctx context.Context, q *queries.Querier, row queries.WaOutbox, msgID string) error {
+	now := s.nowUTC()
+	santriID, phone, teks, actorID := row.SantriID.Int64, row.ToChatID, row.Body, row.DibuatOleh.Int64
+	if _, err := s.simpanPesan(ctx, q, sapaPesanBaru{SantriID: santriID, Phone: phone, Arah: SapaPesanKeluar, Sumber: SapaSumberDashboard, Isi: teks, WaID: msgID, Oleh: actorID, Waktu: now}); err != nil {
+		return err
+	}
+	// The echo may have been stored first; the thread still moves on.
+	if err := q.UpsertSapaPercakapanKeluar(ctx, queries.UpsertSapaPercakapanKeluarParams{
+		SantriID: santriID, NoWa: phone, PesanTerakhir: sapaPotong(teks, 200),
+		PesanTerakhirAt: sql.NullTime{Time: now, Valid: true}, KeluarTerakhirAt: sql.NullTime{Time: now, Valid: true}, UpdatedAt: now,
+	}); err != nil {
+		return err
+	}
+	hari := sapaTanggal(now)
+	n, err := q.CountKontakSantriTanggalJenis(ctx, queries.CountKontakSantriTanggalJenisParams{SantriID: santriID, Tanggal: hari, Jenis: sapaJenisKontakMan})
+	if err != nil || n > 0 {
+		return err
+	}
+	_, err = q.CreateRiayahKontak(ctx, queries.CreateRiayahKontakParams{
+		SantriID: santriID, AuthorUserID: sql.NullInt64{Int64: actorID, Valid: actorID > 0}, Tanggal: hari, Media: "wa", Jenis: sapaJenisKontakMan,
+		Catatan: "Balasan Sapa Mahasantri: " + sapaPotong(teks, 300),
+	})
+	return err
 }
 
 // UbahStatusPercakapan marks a thread done, or reopens it.
