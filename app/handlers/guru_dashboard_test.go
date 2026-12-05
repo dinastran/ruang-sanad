@@ -119,3 +119,59 @@ func TestGuruDashboardRedirectsTerminate(t *testing.T) {
 		})
 	}
 }
+
+// G-01: the guru dashboard no longer shows riayah tasks; Admin Kelas owns them.
+func TestGuruDashboardTanpaRiayah(t *testing.T) {
+	db, err := sql.Open("sqlite3", ":memory:")
+	require.NoError(t, err)
+	db.SetMaxOpenConns(1)
+	t.Cleanup(func() { _ = db.Close() })
+	require.NoError(t, goose.SetDialect("sqlite3"))
+	require.NoError(t, goose.Up(db, filepath.Join("..", "..", "migrations")))
+	res, err := db.Exec(`INSERT INTO users (email, name, password, role) VALUES ('teacher@example.com', 'Teacher', ?, 'guru')`, hashPW(t, "password123"))
+	require.NoError(t, err)
+	userID, _ := res.LastInsertId()
+	res, err = db.Exec(`INSERT INTO guru (nama, user_id, is_aktif) VALUES ('Teacher', ?, 1)`, userID)
+	require.NoError(t, err)
+	guruID, _ := res.LastInsertId()
+	res, err = db.Exec(`INSERT INTO kelas (kunci_kelas, angkatan, tipe, jenis_kelamin, level, frekuensi, jadwal, sub_index, nama_kelas, guru_id, kapasitas, jumlah_santri) VALUES ('RA', '2026', 'Reguler', 'L', 'Dasar', '1x/pekan', 'Senin', 1, 'Kelas A', ?, 20, 1)`, guruID)
+	require.NoError(t, err)
+	kelasID, _ := res.LastInsertId()
+	_, err = db.Exec(`INSERT INTO santri (nama, kelas_id, status) VALUES ('Santri A', ?, 'aktif')`, kelasID)
+	require.NoError(t, err)
+
+	q := queries.NewQuerier(db)
+	store := session.New(q, nil, time.Hour)
+	inertia := services.NewInertiaService(services.NewAssetService("", "", false), store)
+	auth := NewAuthHandler(services.NewAuthService(q, services.AuthServiceConfig{SessionSecret: "test-secret-32-chars-long-for-testing!!"}), store, inertia)
+	guru := NewGuruHandler(services.NewGuruService(q), nil, nil, store, inertia).WithRiayahSantri(services.NewRiayahSantriService(q)).WithBeranda(services.NewGuruBerandaService(q, services.NewTSIService(q)))
+	app := fiber.New()
+	app.Post("/login", middlewares.Guest(store), auth.Login)
+	app.Get("/app/guru", middlewares.AuthRequired(store), guru.Dashboard)
+
+	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(`{"email":"teacher@example.com","password":"password123"}`))
+	req.Header.Set("Content-Type", "application/json")
+	login, err := app.Test(req)
+	require.NoError(t, err)
+	login.Body.Close()
+	var cookie *http.Cookie
+	for _, c := range login.Cookies() {
+		if c.Name == "session_id" {
+			cookie = c
+		}
+	}
+	require.NotNil(t, cookie)
+	req = httptest.NewRequest(http.MethodGet, "/app/guru", nil)
+	req.AddCookie(cookie)
+	req.Header.Set("X-Inertia", "true")
+	resp, err := app.Test(req)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	var page struct {
+		Props map[string]any `json:"props"`
+	}
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&page))
+	require.Nil(t, page.Props["riayah"])
+	require.Empty(t, page.Props["riayah_teratas"])
+}

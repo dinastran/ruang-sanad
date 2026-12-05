@@ -86,28 +86,11 @@ func (h *GuruHandler) Dashboard(c *fiber.Ctx) error {
 		}
 	}
 
+	// G-01: riayah (sapaan, kontak, rapor) ditangani Admin Kelas, jadi tidak
+	// lagi tampil sebagai tugas di dashboard guru.
 	var riayah *models.RiayahRingkasan
 	riayahTeratas := []models.RiayahSantriItem{}
 	var waTemplates []models.RiayahWATemplate
-	if h.riayahSantriService != nil {
-		if viewer, err := riayahViewer(c, h.guruService, userID, user); err == nil {
-			if items, ringkasan, err := h.riayahSantriService.ListPerhatian(viewer, services.HariIniRiayah()); err == nil {
-				riayah = &ringkasan
-				// Alpa berturut-turut ditangani Admin Kelas, jadi tidak masuk daftar tugas guru.
-				for _, item := range items {
-					if len(riayahTeratas) == 5 {
-						break
-					}
-					if item.PerluPerhatianGuru() {
-						riayahTeratas = append(riayahTeratas, item)
-					}
-				}
-				waTemplates = h.riayahSantriService.ListTemplateWA()
-			} else {
-				slog.Error("guru dashboard riayah summary failed", "user_id", userID, "error", err)
-			}
-		}
-	}
 
 	historyEnd := services.HariIniRiayah()
 	historyStart := historyEnd.AddDate(0, 0, -29)

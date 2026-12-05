@@ -627,7 +627,7 @@
 		<div class="flex items-start gap-3">
 			<div class="min-w-0 flex-1">
 				<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-					<a href="/app/guru/santri/{a.santri_id}" class="truncate font-medium text-neutral-900 hover:text-brand-700 dark:text-white dark:hover:text-brand-300">{a.santri_nama}</a>
+					<a href="/app/riayah/santri/{a.santri_id}" class="truncate font-medium text-neutral-900 hover:text-brand-700 dark:text-white dark:hover:text-brand-300">{a.santri_nama}</a>
 					<span class="rounded-full px-2 py-0.5 text-[11px] font-medium {pr.cls}">{pr.label}</span>
 					{#if a.uji}<span class="rounded-full bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning">uji</span>{/if}
 				</div>
@@ -930,7 +930,7 @@
 						<header class="flex items-start gap-3 border-b border-neutral-200/70 px-4 py-3 dark:border-white/[0.06]">
 							<button type="button" class="{btnGhost} lg:hidden" onclick={() => { aktifSid = null; thread = null; }} aria-label="Kembali ke daftar"><ArrowLeft class="h-4 w-4" /></button>
 							<div class="min-w-0 flex-1">
-								<a href="/app/guru/santri/{thread.santri_id}" class="font-semibold text-neutral-900 hover:text-brand-700 dark:text-white dark:hover:text-brand-300">{thread.santri_nama}</a>
+								<a href="/app/riayah/santri/{thread.santri_id}" class="font-semibold text-neutral-900 hover:text-brand-700 dark:text-white dark:hover:text-brand-300">{thread.santri_nama}</a>
 								<p class="truncate text-xs text-neutral-500">{[thread.nama_kelas, thread.guru, thread.lama_belajar && `${thread.lama_belajar} belajar`, thread.santri_status !== "aktif" && thread.santri_status].filter(Boolean).join(" · ")}</p>
 							</div>
 							{#if thread.status === "selesai"}

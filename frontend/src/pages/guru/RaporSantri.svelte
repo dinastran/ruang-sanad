@@ -62,7 +62,7 @@
 	let link = $derived(waLink(s.no_wa, teksRapor));
 
 	function gantiPeriode(periode: string) {
-		router.get(`/app/guru/santri/${s.id}/rapor`, { periode });
+		router.get(`/app/riayah/santri/${s.id}/rapor`, { periode });
 	}
 
 	function bukaWA() {
@@ -80,7 +80,7 @@
 	function catatTerkirim() {
 		if (busy) return;
 		busy = true;
-		router.post(`/app/guru/santri/${s.id}/kontak`, { media: "wa", jenis: "rapor", periode: rapor.periode, catatan: pesanPribadi.trim() }, {
+		router.post(`/app/riayah/santri/${s.id}/kontak`, { media: "wa", jenis: "rapor", periode: rapor.periode, catatan: pesanPribadi.trim() }, {
 			// Jika ditolak, server kembali ke halaman rapor; state dipertahankan
 			// agar pesan pribadi guru tidak hilang.
 			preserveState: true,
@@ -105,7 +105,7 @@
 <AppLayout {user} group="guru-riayah">
 	<div class="pt-6 pb-8 border-b border-neutral-200/80 dark:border-white/[0.04]">
 		<div class="max-w-5xl mx-auto px-4 sm:px-6">
-			<a href={`/app/guru/santri/${s.id}`} use:inertia class="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-neutral-600 dark:text-neutral-400 hover:text-brand-700 dark:hover:text-brand-300">
+			<a href={`/app/riayah/santri/${s.id}`} use:inertia class="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-neutral-600 dark:text-neutral-400 hover:text-brand-700 dark:hover:text-brand-300">
 				<ArrowLeft class="w-4 h-4" /> {s.nama}
 			</a>
 			<div class="mt-2 flex flex-wrap items-end justify-between gap-3">

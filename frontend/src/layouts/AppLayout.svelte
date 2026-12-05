@@ -135,6 +135,8 @@
 		{ href: "/app/kelas/tindak-lanjut-alpa", label: "Tindak Lanjut Alpa", group: "tindak-lanjut-alpa", category: "Akademik", show: isAdminKelas, icon: PhoneCall, badge: jumlahAlpa },
 		{ href: "/app/jadwal-penawaran", label: "Jadwal Penawaran", group: "jadwal-penawaran", category: "Akademik", show: isCS || isAdminKelas, icon: CalendarClock },
 		{ href: "/app/sapa-mahasantri", label: "Sapa Mahasantri", group: "sapa-mahasantri", category: "Akademik", show: isAdminKelas, icon: MessageCircleHeart },
+		// Fase 5: riayah ditangani Admin Kelas; guru tidak punya menu riayah (G-01).
+		{ href: "/app/riayah", label: "Riayah Santri", group: "guru-riayah", category: "Akademik", show: isAdminKelas, icon: HeartHandshake },
 		// CRM: satu dropdown, dikelompokkan per section (judul kecil di menu).
 		{ href: "/app/leads", label: "Ringkasan CRM", group: "leads", category: "CRM", section: "Lead", show: canLeads, icon: LayoutDashboard },
 		{ href: "/app/leads?view=list", label: "Daftar Lead", group: "leads-daftar", category: "CRM", section: "Lead", show: canLeads, icon: List },
@@ -164,12 +166,10 @@
 		{ href: "/app/guru/jadwal-pertemuan", label: "Agenda Mengajar", group: "guru-jadwal", category: "Guru", show: isGuruWorkflow, icon: CalendarClock },
 		{ href: "/app/guru/riwayat-mengajar", label: "Riwayat Mengajar", group: "guru-riwayat-mengajar", category: "Guru", show: isGuruWorkflow, icon: History },
 		{ href: "/app/guru/kelas", label: "Kelas Saya", group: "guru-kelas", category: "Guru", show: isGuruWorkflow, icon: ClipboardList },
-		// Sementara disembunyikan dari Guru & Admin Kelas (halaman tetap bisa dibuka lewat link).
-		{ href: "/app/guru/riayah", label: "Riayah Santri", group: "guru-riayah", category: "Guru", show: isSuperAdmin, icon: HeartHandshake },
 		{ href: "/app/guru/tsi", label: "Nilai TSI Saya", group: "guru-tsi", category: "Guru", show: isGuru, icon: Award },
 		{ href: "/app/guru/kunjungan", label: "Hasil Kunjungan", group: "guru-kunjungan", category: "Guru", show: isGuru, icon: ClipboardCheck },
 		{ href: "/app/koordinator-guru", label: "Dashboard Koordinator", group: "koordinator", category: "Koordinator Guru", show: isKoordinator, icon: UserCheck },
-		{ href: "/app/guru/riayah", label: "Riayah Santri", group: "guru-riayah", category: "Koordinator Guru", show: role === "koordinator_guru", icon: HeartHandshake },
+		{ href: "/app/riayah", label: "Riayah Santri", group: "guru-riayah", category: "Koordinator Guru", show: role === "koordinator_guru", icon: HeartHandshake },
 		{ href: "/app/koordinator-guru/monitoring-kelas", label: "Monitoring Kelas", group: "koordinator-monitoring", category: "Koordinator Guru", show: isKoordinator, icon: CalendarClock },
 		{ href: "/app/koordinator-guru/guru", label: "Data Guru", group: "koordinator-guru", category: "Koordinator Guru", show: isKoordinator, icon: Users },
 		{ href: "/app/koordinator-guru/pembinaan", label: "Pembinaan", group: "koordinator-pembinaan", category: "Koordinator Guru", show: isKoordinator, icon: GraduationCap },
@@ -245,7 +245,7 @@
 		if (path.startsWith("/app/guru/kelas")) return "guru-kelas";
 		if (path.startsWith("/app/guru/tsi")) return "guru-tsi";
 		if (path.startsWith("/app/guru/kunjungan")) return "guru-kunjungan";
-		if (path.startsWith("/app/guru/riayah") || path.startsWith("/app/guru/santri")) return "guru-riayah";
+		if (path.startsWith("/app/riayah")) return "guru-riayah";
 		if (path === "/app/guru" || path === "/app/guru/") return "guru-dashboard";
 		if (path.startsWith("/app/koordinator-guru/monitoring-kelas")) return "koordinator-monitoring";
 		if (path.startsWith("/app/koordinator-guru/tsi")) return "koordinator-tsi";

@@ -131,6 +131,8 @@ type RiayahSantriProfil struct {
 	Mulai    string               `json:"mulai_belajar"`
 	Rekap    RiayahRekapKehadiran `json:"rekap"`
 	Timeline []RiayahTimelineItem `json:"timeline"`
+	// RaporOptOut: rapor bulanan otomatis tidak dikirim ke santri ini.
+	RaporOptOut bool `json:"rapor_opt_out"`
 }
 
 type RiayahRekapKehadiran struct {

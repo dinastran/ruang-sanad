@@ -25,7 +25,7 @@
 		{
 			title: "Pendampingan santri",
 			note: "Penanda riayah saat ini; satu santri bisa punya beberapa",
-			href: "/app/guru/riayah",
+			href: "/app/riayah",
 			link: "Tindak lanjut riayah",
 			rows: [
 				{ label: "Kehadiran perlu perhatian", value: riayah?.kehadiran, warn: true },

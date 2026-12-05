@@ -52,6 +52,7 @@ func setupRiayahHandler(t *testing.T) *riayahHandlerFixture {
 	guruA := insertGuru(insertUser("guru-a@example.com", "guru"))
 	insertGuru(insertUser("guru-b@example.com", "guru"))
 	insertUser("koordinator@example.com", "koordinator_guru")
+	insertUser("admin-kelas@example.com", "admin_kelas")
 
 	res, err := db.Exec(`INSERT INTO kelas (kunci_kelas, angkatan, tipe, jenis_kelamin, level, frekuensi, jadwal, sub_index, nama_kelas, guru_id, kapasitas, jumlah_santri) VALUES ('RA', '2026', 'Reguler', 'L', 'Dasar', '1x/pekan', 'Senin', 1, 'Kelas A', ?, 20, 1)`, guruA)
 	require.NoError(t, err)
@@ -72,13 +73,18 @@ func setupRiayahHandler(t *testing.T) *riayahHandlerFixture {
 	app := fiber.New()
 	app.Post("/login", middlewares.Guest(store), auth.Login)
 	protected := app.Group("/app", middlewares.AuthRequired(store))
+	// Mirrors routes/web.go (fase 5): riayah lives under /app/riayah; guru reads only.
 	readRole := middlewares.RoleRequired(store, userService, "guru", "admin_kelas", "super_admin", "koordinator_guru")
-	writeRole := middlewares.RoleRequired(store, userService, "guru", "admin_kelas", "super_admin")
-	protected.Get("/guru/riayah", readRole, h.Index)
-	protected.Get("/guru/santri/:sid", readRole, h.Profil)
-	protected.Get("/guru/santri/:sid/rapor", readRole, h.Rapor)
-	protected.Post("/guru/santri/:sid/catatan", writeRole, h.CatatanCreate)
-	protected.Post("/guru/santri/:sid/kontak", writeRole, h.KontakCreate)
+	writeRole := middlewares.RoleRequired(store, userService, "admin_kelas", "super_admin")
+	protected.Get("/riayah", readRole, h.Index)
+	protected.Get("/riayah/santri/:sid", readRole, h.Profil)
+	protected.Get("/riayah/santri/:sid/rapor", readRole, h.Rapor)
+	protected.Post("/riayah/santri/:sid/catatan", writeRole, h.CatatanCreate)
+	protected.Post("/riayah/santri/:sid/kontak", writeRole, h.KontakCreate)
+	protected.Put("/riayah/santri/:sid/rapor-opt-out", writeRole, h.RaporOptOut)
+	protected.Get("/guru/riayah", h.LamaIndex)
+	protected.Get("/guru/santri/:sid", h.LamaProfil)
+	protected.Get("/guru/santri/:sid/rapor", h.LamaRapor)
 
 	return &riayahHandlerFixture{app: app, db: db, santriA: santriA}
 }
@@ -128,53 +134,77 @@ func TestRiayahSantriKoordinatorHanyaMembaca(t *testing.T) {
 	f := setupRiayahHandler(t)
 	cookie := f.login(t, "koordinator@example.com")
 
-	component, props := inertiaPage(t, f.do(t, cookie, http.MethodGet, "/app/guru/riayah", ""))
+	component, props := inertiaPage(t, f.do(t, cookie, http.MethodGet, "/app/riayah", ""))
 	require.Equal(t, "guru/RiayahSantri", component)
 	require.Equal(t, false, props["can_write"])
 	require.Len(t, props["santri"], 1)
 
-	component, _ = inertiaPage(t, f.do(t, cookie, http.MethodGet, fmt.Sprintf("/app/guru/santri/%d", f.santriA), ""))
+	component, _ = inertiaPage(t, f.do(t, cookie, http.MethodGet, fmt.Sprintf("/app/riayah/santri/%d", f.santriA), ""))
 	require.Equal(t, "guru/SantriProfil", component)
-	component, props = inertiaPage(t, f.do(t, cookie, http.MethodGet, fmt.Sprintf("/app/guru/santri/%d/rapor", f.santriA), ""))
+	component, props = inertiaPage(t, f.do(t, cookie, http.MethodGet, fmt.Sprintf("/app/riayah/santri/%d/rapor", f.santriA), ""))
 	require.Equal(t, "guru/RaporSantri", component)
 	require.Equal(t, false, props["can_write"])
 
-	resp := f.do(t, cookie, http.MethodPost, fmt.Sprintf("/app/guru/santri/%d/catatan", f.santriA), `{"catatan":"tidak boleh"}`)
+	resp := f.do(t, cookie, http.MethodPost, fmt.Sprintf("/app/riayah/santri/%d/catatan", f.santriA), `{"catatan":"tidak boleh"}`)
 	require.Equal(t, http.StatusForbidden, resp.StatusCode)
-	resp = f.do(t, cookie, http.MethodPost, fmt.Sprintf("/app/guru/santri/%d/kontak", f.santriA), `{"media":"wa"}`)
+	resp = f.do(t, cookie, http.MethodPost, fmt.Sprintf("/app/riayah/santri/%d/kontak", f.santriA), `{"media":"wa"}`)
 	require.Equal(t, http.StatusForbidden, resp.StatusCode)
 }
 
-func TestRiayahSantriGuruTerbatasPadaKelasnya(t *testing.T) {
+// G-01: guru only reads riayah of their own class; writing is Admin Kelas'.
+func TestRiayahSantriGuruHanyaMembacaKelasnya(t *testing.T) {
 	f := setupRiayahHandler(t)
-	profil := fmt.Sprintf("/app/guru/santri/%d", f.santriA)
+	profil := fmt.Sprintf("/app/riayah/santri/%d", f.santriA)
 
 	guruB := f.login(t, "guru-b@example.com")
 	resp := f.do(t, guruB, http.MethodGet, profil, "")
 	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
-	require.Equal(t, "/app/guru/riayah", resp.Header.Get("Location"))
-	resp = f.do(t, guruB, http.MethodPost, profil+"/catatan", `{"catatan":"bukan santri saya"}`)
-	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
-	resp = f.do(t, guruB, http.MethodGet, profil+"/rapor", "")
-	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
-	require.Equal(t, "/app/guru/riayah", resp.Header.Get("Location"))
+	require.Equal(t, "/app/riayah", resp.Header.Get("Location"))
 
 	guruA := f.login(t, "guru-a@example.com")
 	component, props := inertiaPage(t, f.do(t, guruA, http.MethodGet, profil, ""))
 	require.Equal(t, "guru/SantriProfil", component)
-	require.Equal(t, true, props["can_write"])
+	require.Equal(t, false, props["can_write"])
 	resp = f.do(t, guruA, http.MethodPost, profil+"/catatan", `{"catatan":"Alhamdulillah mulai lancar"}`)
-	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+	resp = f.do(t, guruA, http.MethodPost, profil+"/kontak", `{"media":"wa"}`)
+	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+}
 
+// G-02: Admin Kelas writes riayah at the new address; old links redirect.
+func TestRiayahSantriAdminKelasDanLinkLama(t *testing.T) {
+	f := setupRiayahHandler(t)
+	profil := fmt.Sprintf("/app/riayah/santri/%d", f.santriA)
+	ak := f.login(t, "admin-kelas@example.com")
+
+	component, props := inertiaPage(t, f.do(t, ak, http.MethodGet, profil, ""))
+	require.Equal(t, "guru/SantriProfil", component)
+	require.Equal(t, true, props["can_write"])
+	resp := f.do(t, ak, http.MethodPost, profil+"/catatan", `{"catatan":"Sudah ditelepon"}`)
+	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+	require.Equal(t, profil, resp.Header.Get("Location"))
+	resp = f.do(t, ak, http.MethodPost, profil+"/kontak?kembali=/app/riayah", `{"media":"telepon","catatan":"Menanyakan kabar"}`)
+	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+	require.Equal(t, "/app/riayah", resp.Header.Get("Location"))
 	var jumlah int
-	require.NoError(t, f.db.QueryRow(`SELECT COUNT(*) FROM catatan_riayah WHERE target_type = 'santri' AND target_id = ?`, f.santriA).Scan(&jumlah))
-	require.Equal(t, 1, jumlah)
-
-	resp = f.do(t, guruA, http.MethodPost, profil+"/kontak?kembali=/app/guru/riayah", `{"media":"telepon","catatan":"Menanyakan kabar"}`)
-	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
-	require.Equal(t, "/app/guru/riayah", resp.Header.Get("Location"))
-	resp = f.do(t, guruB, http.MethodPost, profil+"/kontak", `{"media":"wa"}`)
-	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
 	require.NoError(t, f.db.QueryRow(`SELECT COUNT(*) FROM riayah_kontak WHERE santri_id = ?`, f.santriA).Scan(&jumlah))
 	require.Equal(t, 1, jumlah)
+
+	resp = f.do(t, ak, http.MethodPut, profil+"/rapor-opt-out", `{"opt_out":true}`)
+	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+	var opt int
+	require.NoError(t, f.db.QueryRow(`SELECT rapor_opt_out FROM santri WHERE id = ?`, f.santriA).Scan(&opt))
+	require.Equal(t, 1, opt)
+	_, props = inertiaPage(t, f.do(t, ak, http.MethodGet, profil, ""))
+	require.Equal(t, true, props["profil"].(map[string]any)["rapor_opt_out"])
+
+	for lama, baru := range map[string]string{
+		"/app/guru/riayah?filter=kontak":                    "/app/riayah?filter=kontak",
+		fmt.Sprintf("/app/guru/santri/%d", f.santriA):       profil,
+		fmt.Sprintf("/app/guru/santri/%d/rapor", f.santriA): profil + "/rapor",
+	} {
+		resp = f.do(t, ak, http.MethodGet, lama, "")
+		require.Equal(t, http.StatusMovedPermanently, resp.StatusCode, lama)
+		require.Equal(t, baru, resp.Header.Get("Location"), lama)
+	}
 }

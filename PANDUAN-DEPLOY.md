@@ -490,9 +490,20 @@ Tab **Rapor bulanan** di Sapa Mahasantri. Bawaan: **mati** (migrasi 0172).
 2. Matikan mode uji. Mulai tanggal 1 tiap bulan, rapor bulan lalu diantrekan di jam kirim sapaan sampai
    jatah harian (bawaan 100); sisanya bergeser ke hari berikut, tidak ada yang dibuang.
 3. Dilewati: santri tanpa pertemuan selesai di bulan itu, terdaftar setelah tanggal 20, `santri.rapor_opt_out = 1`
-   (tombolnya menyusul di fase 5), tanpa nomor WA, atau rapornya sudah dicatat guru.
+   (centang *Kirim rapor bulanan otomatis* di profil santri `/app/riayah/santri/:id`), tanpa nomor WA, atau rapornya sudah dicatat guru.
 4. Rapor terkirim dicatat di `riayah_kontak` jenis `rapor` dan muncul di percakapan Sapa santri.
 
 Kontak riayah sekarang: sapaan otomatis, rapor, dan balasan Admin (jenis `percakapan`, sekali per santri
 per hari). Penanda "lama tidak dikontak" memakai batas **45 hari**. *Cakupan kontak* (santri aktif yang
 dikontak dalam 45 hari) tampil di Todo, Sapa Mahasantri, dan `ringkasan_kondisi` MCP.
+
+### Riayah pindah ke Admin Kelas (guru baca saja)
+
+- Halaman riayah sekarang `/app/riayah` dan `/app/riayah/santri/:id` (menu *Akademik → Riayah Santri*,
+  hanya Admin Kelas/Super Admin; Koordinator Guru lewat menunya sendiri). Link lama `/app/guru/riayah`
+  dan `/app/guru/santri/:id` diarahkan (301).
+- Guru tidak lagi bisa menulis catatan/kontak riayah dan tidak melihat menu riayah. Guru masih bisa
+  membuka profil santri kelasnya (baca saja). Data riayah lama tetap tampil di timeline.
+- Koordinator: "perlu perhatian" per guru hanya dari penanda kehadiran dan progres; kartu cakupan
+  sapaan per guru diganti *Cakupan kontak Admin Kelas*. MCP `guru_perlu_perhatian` tidak lagi menandai
+  guru karena cakupan riayah.

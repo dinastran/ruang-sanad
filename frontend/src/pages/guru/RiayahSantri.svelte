@@ -60,8 +60,10 @@
 		return !p.penanggung || (is_semua && !is_koordinator);
 	}
 
+	// Sapaan santri tugas Admin Kelas (G-03): koordinator hanya menilai
+	// penanda kehadiran dan progres yang menjadi tugas guru.
 	function needsCoordinatorAttention(s: RiayahSantriItem): boolean {
-		return s.guru_belum_disapa || s.penanda.some((p) => p.kode !== "kontak" && tugasViewer(p));
+		return s.penanda.some((p) => p.kode !== "kontak" && tugasViewer(p));
 	}
 
 	let scopedSantri = $derived.by(() => santri.filter((s) => !guruID || String(s.guru_id) === guruID));
@@ -69,16 +71,9 @@
 	let filtered = $derived.by(() => {
 		const q = search.trim().toLowerCase();
 		return scopedSantri.filter((s) => {
-			if (is_koordinator) {
-				if (filter === "perhatian" && !needsCoordinatorAttention(s)) return false;
-				if (filter === "rapor" && s.guru_rapor_terkirim) return false;
-				if (filter === "kontak" && !s.guru_belum_disapa) return false;
-				if (filter !== "semua" && filter !== "perhatian" && filter !== "rapor" && filter !== "kontak" && !s.penanda.some((p) => p.kode === filter)) return false;
-			} else {
-				if (filter === "perhatian" && !s.penanda.some(tugasViewer)) return false;
-				if (filter === "rapor" && s.rapor_terkirim) return false;
-				if (filter !== "semua" && filter !== "perhatian" && filter !== "rapor" && !s.penanda.some((p) => p.kode === filter)) return false;
-			}
+			if (filter === "perhatian" && !(is_koordinator ? needsCoordinatorAttention(s) : s.penanda.some(tugasViewer))) return false;
+			if (filter === "rapor" && s.rapor_terkirim) return false;
+			if (filter !== "semua" && filter !== "perhatian" && filter !== "rapor" && !s.penanda.some((p) => p.kode === filter)) return false;
 			if (kelasID && String(s.kelas_id) !== kelasID) return false;
 			if (q && !s.nama.toLowerCase().includes(q) && !s.id_mahasantri.toLowerCase().includes(q) && !s.nama_kelas.toLowerCase().includes(q)) return false;
 			return true;
@@ -88,12 +83,12 @@
 	let chips = $derived.by(() => {
 		const base = scopedSantri;
 		const perhatian = is_koordinator ? base.filter(needsCoordinatorAttention).length : (ringkasan?.perlu_perhatian ?? 0);
-		const kontak = is_koordinator ? base.filter((s) => s.guru_belum_disapa).length : (ringkasan?.kontak ?? 0);
-		const raporBelum = is_koordinator ? base.filter((s) => !s.guru_rapor_terkirim).length : (ringkasan?.total_santri ?? santri.length) - (ringkasan?.rapor_terkirim ?? 0);
+		const kontak = base.filter((s) => s.penanda.some((p) => p.kode === "kontak")).length;
+		const raporBelum = base.filter((s) => !s.rapor_terkirim).length;
 		return [
 			{ key: "perhatian" as Filter, label: "Perlu perhatian", count: perhatian, dot: "bg-brand-500" },
 			{ key: "kehadiran" as Filter, label: "Kehadiran", count: base.filter((s) => s.penanda.some((p) => p.kode === "kehadiran")).length, dot: "bg-red-500" },
-			{ key: "kontak" as Filter, label: is_koordinator ? "Belum disapa guru" : "Belum disapa", count: kontak, dot: "bg-orange-500" },
+			{ key: "kontak" as Filter, label: "Belum disapa", count: kontak, dot: "bg-orange-500" },
 			{ key: "progres" as Filter, label: "Progres macet", count: base.filter((s) => s.penanda.some((p) => p.kode === "progres")).length, dot: "bg-amber-500" },
 			{ key: "rapor" as Filter, label: `Rapor ${ringkasan?.rapor_periode ? labelPeriode(ringkasan.rapor_periode).split(" ")[0] : ""} belum dikirim`, count: raporBelum, dot: "bg-sky-500" },
 			{ key: "semua" as Filter, label: "Semua santri", count: base.length, dot: "bg-neutral-400" },
@@ -109,10 +104,8 @@
 		totalGuru: guru_monitoring.length,
 		totalSantri: guru_monitoring.reduce((sum, item) => sum + item.total_santri, 0),
 		perluPerhatian: guru_monitoring.reduce((sum, item) => sum + item.perlu_perhatian, 0),
-		belumDisapa: guru_monitoring.reduce((sum, item) => sum + item.belum_disapa, 0),
-		belumPernah: guru_monitoring.reduce((sum, item) => sum + item.belum_pernah_disapa, 0),
-		raporBelum: guru_monitoring.reduce((sum, item) => sum + item.rapor_belum, 0),
 	});
+	let hariKontak = $derived(ringkasan?.cakupan_kontak_hari ?? 45);
 
 	let kontakSantri = $state<RiayahSantriItem | null>(null);
 	let waSantri = $state<RiayahSantriItem | null>(null);
@@ -163,7 +156,7 @@
 		{#if !can_write}
 			<div class="flex items-center gap-2.5 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/40 px-4 py-3 text-sm text-neutral-600 dark:text-neutral-400">
 				<Eye class="w-4 h-4 shrink-0" />
-				{is_koordinator ? "Mode monitoring: Koordinator dapat melihat aktivitas riayah guru, tetapi pencatatan tetap dilakukan oleh guru." : "Mode baca: Anda dapat memantau semua santri, pencatatan dilakukan oleh guru."}
+				{is_koordinator ? "Mode monitoring: Koordinator memantau penanda kehadiran dan progres per guru. Sapaan, rapor, dan pencatatan riayah dilakukan Admin Kelas." : "Mode baca: sapaan, rapor, dan pencatatan riayah dilakukan Admin Kelas."}
 			</div>
 		{/if}
 
@@ -179,13 +172,11 @@
 		{/if}
 
 		{#if is_koordinator && mode === "guru"}
-			<div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+			<div class="grid grid-cols-2 gap-3 md:grid-cols-4">
 				<div class="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-925/50"><p class="text-xs text-neutral-500">Guru dipantau</p><p class="mt-2 text-2xl font-bold text-neutral-900 dark:text-white">{guruSummary.totalGuru}</p></div>
 				<div class="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-925/50"><p class="text-xs text-neutral-500">Santri aktif</p><p class="mt-2 text-2xl font-bold text-neutral-900 dark:text-white">{guruSummary.totalSantri}</p></div>
 				<div class="rounded-2xl border border-brand-500/20 bg-brand-500/5 p-4"><p class="text-xs text-neutral-500">Perlu perhatian</p><p class="mt-2 text-2xl font-bold text-brand-700 dark:text-brand-300">{guruSummary.perluPerhatian}</p></div>
-				<div class="rounded-2xl border border-orange-500/20 bg-orange-500/5 p-4"><p class="text-xs text-neutral-500">Disapa &gt;14 hari lalu</p><p class="mt-2 text-2xl font-bold text-orange-700 dark:text-orange-300">{guruSummary.belumDisapa}</p></div>
-				<div class="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-925/50"><p class="text-xs text-neutral-500">Belum pernah disapa</p><p class="mt-2 text-2xl font-bold text-neutral-900 dark:text-white">{guruSummary.belumPernah}</p></div>
-				<div class="rounded-2xl border border-sky-500/20 bg-sky-500/5 p-4"><p class="text-xs text-neutral-500">Rapor belum</p><p class="mt-2 text-2xl font-bold text-sky-700 dark:text-sky-300">{guruSummary.raporBelum}</p></div>
+				<div class="rounded-2xl border border-orange-500/20 bg-orange-500/5 p-4"><p class="text-xs text-neutral-500">Cakupan kontak Admin Kelas ({hariKontak} hari)</p><p class="mt-2 text-2xl font-bold text-orange-700 dark:text-orange-300">{Math.round(ringkasan?.cakupan_kontak_persen ?? 0)}%</p></div>
 			</div>
 
 			<label class="relative block">
@@ -212,22 +203,15 @@
 								</button>
 							</div>
 
-							<div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-								<div class="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/50">
-									<div class="flex items-center justify-between gap-2"><p class="text-xs text-neutral-500">Coverage 14 hari</p><p class="font-mono text-sm font-semibold text-neutral-900 dark:text-white">{Math.round(row.coverage_riayah)}%</p></div>
-									<div class="mt-2 h-1.5 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800"><div class="h-full rounded-full bg-brand-500" style={"width: " + Math.max(0, Math.min(100, row.coverage_riayah)) + "%"}></div></div>
-								</div>
-								<div class="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/50"><p class="text-xs text-neutral-500">Perlu perhatian</p><p class="mt-1 text-lg font-bold text-neutral-900 dark:text-white">{row.perlu_perhatian}</p></div>
-								<div class="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/50"><p class="text-xs text-neutral-500">Disapa &gt;14 hari lalu</p><p class="mt-1 text-lg font-bold text-neutral-900 dark:text-white">{row.belum_disapa}</p></div>
-								<div class="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/50"><p class="text-xs text-neutral-500">Belum pernah disapa</p><p class="mt-1 text-lg font-bold text-neutral-900 dark:text-white">{row.belum_pernah_disapa}</p></div>
-								<div class="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/50"><p class="text-xs text-neutral-500">Rapor belum</p><p class="mt-1 text-lg font-bold text-neutral-900 dark:text-white">{row.rapor_belum}</p></div>
+							<div class="mt-4 grid gap-3 sm:grid-cols-2">
+								<div class="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/50"><p class="text-xs text-neutral-500">Santri perlu perhatian (kehadiran/progres)</p><p class="mt-1 text-lg font-bold text-neutral-900 dark:text-white">{row.perlu_perhatian}</p></div>
 							</div>
 						</article>
 					{/each}
 				{/if}
 			</section>
 
-			<p class="text-xs leading-5 text-neutral-500">Coverage 14 hari menghitung santri aktif yang benar-benar disapa oleh guru penanggung jawab dalam 14 hari terakhir. Aktivitas Admin atau Super Admin tidak menaikkan coverage guru.</p>
+			<p class="text-xs leading-5 text-neutral-500">Sapaan, rapor bulanan, dan percakapan dengan santri ditangani Admin Kelas, sehingga tidak dihitung sebagai kinerja guru. Cakupan kontak menghitung santri aktif yang dihubungi Admin Kelas dalam {hariKontak} hari terakhir.</p>
 		{:else}
 			{#if is_koordinator && guruID}
 				<div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-500/20 bg-brand-500/5 px-4 py-3">
@@ -298,7 +282,7 @@
 					<ul class="divide-y divide-neutral-100 dark:divide-neutral-800">
 						{#each filtered as s (s.id)}
 							<li class="flex items-stretch hover:bg-neutral-50 dark:hover:bg-white/[0.02]">
-								<a href={"/app/guru/santri/" + s.id} use:inertia class="flex min-w-0 flex-1 items-start gap-4 px-5 py-4 focus:outline-none focus-visible:bg-brand-400/5">
+								<a href={"/app/riayah/santri/" + s.id} use:inertia class="flex min-w-0 flex-1 items-start gap-4 px-5 py-4 focus:outline-none focus-visible:bg-brand-400/5">
 									<div class="min-w-0 flex-1">
 										<div class="flex flex-wrap items-baseline gap-x-2">
 											<p class="font-semibold text-neutral-900 dark:text-white">{s.nama}</p>
@@ -306,22 +290,17 @@
 										</div>
 
 										<div class="mt-2 flex flex-wrap gap-1.5">
-											{#each s.penanda.filter((p) => !is_koordinator || p.kode !== "kontak") as p, i (`${p.kode}-${i}`)}<PenandaBadge penanda={p} showAlasan />{/each}
+											{#each s.penanda as p, i (`${p.kode}-${i}`)}<PenandaBadge penanda={p} showAlasan />{/each}
 											{#if s.tindak_lanjut_alpa?.status === "selesai"}
 												<span class="rounded-lg border border-neutral-200 px-2 py-1 text-xs text-neutral-600 dark:border-neutral-700 dark:text-neutral-400">Alpa {s.tindak_lanjut_alpa.alpa_beruntun}× · dihubungi {hariLalu(s.tindak_lanjut_alpa.kontak_tanggal)}{s.tindak_lanjut_alpa.kontak_oleh ? ` oleh ${s.tindak_lanjut_alpa.kontak_oleh}` : ""}</span>
-											{/if}
-											{#if is_koordinator && s.guru_belum_pernah_disapa}
-												<span class="rounded-full bg-orange-500/10 px-2.5 py-1 text-xs font-medium text-orange-700 dark:text-orange-300">Belum pernah disapa guru</span>
-											{:else if is_koordinator && s.guru_belum_disapa}
-												<span class="rounded-full bg-orange-500/10 px-2.5 py-1 text-xs font-medium text-orange-700 dark:text-orange-300">Guru belum menyapa &gt;14 hari</span>
 											{/if}
 										</div>
 
 										<dl class="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-neutral-500">
 											<div class="flex gap-1"><dt>Hadir 30 hari:</dt><dd class="font-mono text-neutral-700 dark:text-neutral-300">{persen(s.persen_hadir_30)}{s.total_pertemuan_30 ? " (" + s.total_pertemuan_30 + "x)" : ""}</dd></div>
 											<div class="flex gap-1 min-w-0"><dt>Batas materi:</dt><dd class="truncate text-neutral-700 dark:text-neutral-300">{s.batas_materi_terakhir || "–"}</dd></div>
-											<div class="flex gap-1"><dt>{is_koordinator ? "Disapa guru:" : "Disapa:"}</dt><dd class="text-neutral-700 dark:text-neutral-300">{(is_koordinator ? s.kontak_guru_terakhir : s.kontak_terakhir) ? hariLalu(is_koordinator ? s.kontak_guru_terakhir : s.kontak_terakhir) : "belum pernah"}</dd></div>
-											{#if is_koordinator ? s.guru_rapor_terkirim : s.rapor_terkirim}<div class="flex items-center gap-1 text-sky-700 dark:text-sky-400"><FileText class="w-3 h-3" /><dt class="sr-only">Rapor</dt><dd>Rapor {labelPeriode(ringkasan?.rapor_periode ?? "").split(" ")[0]} terkirim</dd></div>{/if}
+											<div class="flex gap-1"><dt>Disapa:</dt><dd class="text-neutral-700 dark:text-neutral-300">{s.kontak_terakhir ? hariLalu(s.kontak_terakhir) : "belum pernah"}</dd></div>
+											{#if s.rapor_terkirim}<div class="flex items-center gap-1 text-sky-700 dark:text-sky-400"><FileText class="w-3 h-3" /><dt class="sr-only">Rapor</dt><dd>Rapor {labelPeriode(ringkasan?.rapor_periode ?? "").split(" ")[0]} terkirim</dd></div>{/if}
 										</dl>
 									</div>
 									<ChevronRight class="mt-1 w-4 h-4 shrink-0 text-neutral-400" />
@@ -346,10 +325,10 @@
 
 			<p class="text-xs leading-5 text-neutral-500">
 				{#if is_koordinator}
-					Monitoring sapaan menggunakan aktivitas yang dicatat oleh guru penanggung jawab saat ini. Penanda kehadiran dan progres tetap mengikuti kondisi santri.
+					Penanda oranye (belum disapa) adalah tugas Admin Kelas dan tidak masuk hitungan perlu perhatian guru. Penanda kehadiran dan progres tetap mengikuti kondisi santri.
 				{:else}
 					Penanda: <span class="text-red-600 dark:text-red-400">merah</span> alpa 2x berturut-turut atau kehadiran di bawah 70% (minimal 3 pertemuan dalam 30 hari);
-					<span class="text-orange-700 dark:text-orange-400">oranye</span> belum disapa lebih dari 14 hari (dihitung dari mulai belajar jika belum pernah);
+					<span class="text-orange-700 dark:text-orange-400">oranye</span> belum disapa lebih dari {hariKontak} hari (dihitung dari mulai belajar jika belum pernah);
 					<span class="text-amber-700 dark:text-amber-400">kuning</span> batas materi tidak berubah dalam 4 pertemuan hadir terakhir.
 				{/if}
 			</p>
@@ -357,9 +336,9 @@
 	</div>
 
 	{#if kontakSantri}
-		<CatatKontakDialog santri={kontakSantri} kembali="/app/guru/riayah" onclose={() => (kontakSantri = null)} />
+		<CatatKontakDialog santri={kontakSantri} kembali="/app/riayah" onclose={() => (kontakSantri = null)} />
 	{/if}
 	{#if waSantri}
-		<SapaWADialog santri={waSantri} templates={wa_templates} pengirim={user?.name ?? ""} kembali="/app/guru/riayah" onclose={() => (waSantri = null)} />
+		<SapaWADialog santri={waSantri} templates={wa_templates} pengirim={user?.name ?? ""} kembali="/app/riayah" onclose={() => (waSantri = null)} />
 	{/if}
 </AppLayout>

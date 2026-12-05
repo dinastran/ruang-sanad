@@ -185,7 +185,7 @@ func (s *RiayahSantriService) ListPerhatian(viewer models.RiayahViewer, today ti
 				if !adaPenandaAdmin {
 					item.Penanda = append(item.Penanda, models.RiayahPenanda{
 						Kode: models.PenandaKehadiran, Level: models.LevelMerah,
-						Alasan: fmt.Sprintf("Belum ditindaklanjuti: pernah alpa %d pertemuan berturut-turut", tl.AlpaBeruntun),
+						Alasan:     fmt.Sprintf("Belum ditindaklanjuti: pernah alpa %d pertemuan berturut-turut", tl.AlpaBeruntun),
 						Penanggung: models.PenanggungAdminKelas,
 					})
 				}
@@ -348,7 +348,9 @@ func (s *RiayahSantriService) MonitoringGuru(items []models.RiayahSantriItem, to
 			summary.RaporBelum++
 		}
 
-		needsAttention := contactMarker != nil
+		// G-03: sapaan santri tugas Admin Kelas; hanya penanda kehadiran dan
+		// progres milik guru yang dihitung sebagai perlu perhatian.
+		needsAttention := false
 		for _, marker := range items[i].Penanda {
 			if marker.Kode != models.PenandaKontak && marker.Penanggung == "" {
 				needsAttention = true
@@ -443,13 +445,17 @@ func hitungPenandaRiayah(absen []queries.ListAbsensiTerakhirRiayahRow, total30, 
 // Kasus yang pernah mencapai dua alpa berturut-turut tetap terbuka meski
 // santri berikutnya hadir; kontak atau penutupan beralasan menyelesaikannya.
 func hitungTindakLanjutAlpa(absen []queries.ListAbsensiTerakhirRiayahRow, run *queries.RiayahAlpaRun, kontak *queries.ListKontakTindakLanjutTerakhirRow) *models.RiayahTindakLanjutAlpa {
-	if run == nil { return nil }
+	if run == nil {
+		return nil
+	}
 	tl := &models.RiayahTindakLanjutAlpa{
-		Status: models.TindakLanjutPerlu,
+		Status:       models.TindakLanjutPerlu,
 		AlpaBeruntun: int(run.AlpaBeruntun),
 		AlpaTerakhir: run.AlpaTerakhir,
 	}
-	for i := 0; i < len(absen) && i < 5; i++ { tl.AbsenTerakhir = append(tl.AbsenTerakhir, absen[i].Status) }
+	for i := 0; i < len(absen) && i < 5; i++ {
+		tl.AbsenTerakhir = append(tl.AbsenTerakhir, absen[i].Status)
+	}
 	if kontak != nil && kontak.Tanggal >= tl.AlpaTerakhir {
 		tl.Status = models.TindakLanjutSelesai
 		tl.KontakTanggal = kontak.Tanggal
@@ -598,8 +604,9 @@ func (s *RiayahSantriService) GetProfil(viewer models.RiayahViewer, santriID int
 		return nil, err
 	}
 	profil := &models.RiayahSantriProfil{
-		Domisili: santri.Domisili,
-		Timeline: make([]models.RiayahTimelineItem, 0, len(absensi)),
+		Domisili:    santri.Domisili,
+		RaporOptOut: santri.RaporOptOut == 1,
+		Timeline:    make([]models.RiayahTimelineItem, 0, len(absensi)),
 	}
 	if santri.Usia.Valid {
 		profil.Usia = &santri.Usia.Int64
@@ -838,26 +845,37 @@ func (s *RiayahSantriService) CatatKontak(viewer models.RiayahViewer, santriID i
 // santri. Alasan disimpan di log audit, bukan sebagai sapaan biasa.
 func (s *RiayahSantriService) SelesaikanTindakLanjutAlpa(actorID, santriID int64, alasan string, today time.Time) error {
 	alasan = strings.TrimSpace(alasan)
-	if actorID <= 0 || santriID <= 0 { return ErrRiayahAksesDitolak }
+	if actorID <= 0 || santriID <= 0 {
+		return ErrRiayahAksesDitolak
+	}
 	if utf8.RuneCountInString(alasan) < 10 {
 		return fmt.Errorf("alasan penyelesaian wajib diisi (minimal 10 karakter)")
 	}
 	perlu, _, err := s.ListTindakLanjutAlpa(today)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	ada := false
 	for _, item := range perlu {
-		if item.ID == santriID { ada = true; break }
+		if item.ID == santriID {
+			ada = true
+			break
+		}
 	}
-	if !ada { return fmt.Errorf("kasus tindak lanjut alpa tidak ditemukan atau sudah selesai") }
+	if !ada {
+		return fmt.Errorf("kasus tindak lanjut alpa tidak ditemukan atau sudah selesai")
+	}
 	_, err = s.querier.CreateRiayahKontak(context.Background(), queries.CreateRiayahKontakParams{
-		SantriID: santriID,
+		SantriID:     santriID,
 		AuthorUserID: sql.NullInt64{Int64: actorID, Valid: true},
-		Tanggal: today.Format("2006-01-02"),
-		Media: "lainnya",
-		Jenis: "tutup_alpa",
-		Catatan: alasan,
+		Tanggal:      today.Format("2006-01-02"),
+		Media:        "lainnya",
+		Jenis:        "tutup_alpa",
+		Catatan:      alasan,
 	})
-	if err == nil { s.jumlahAlpa.reset() }
+	if err == nil {
+		s.jumlahAlpa.reset()
+	}
 	return err
 }
 
@@ -993,4 +1011,17 @@ func (s *RiayahSantriService) GetRapor(viewer models.RiayahViewer, santriID int6
 		}
 	}
 	return rapor, nil
+}
+
+// SetRaporOptOut stops (or resumes) the automatic monthly report for one
+// santri (R-02).
+func (s *RiayahSantriService) SetRaporOptOut(viewer models.RiayahViewer, santriID int64, optOut bool) error {
+	if !viewer.CanWrite {
+		return ErrRiayahAksesDitolak
+	}
+	if _, err := s.EnsureCanAccessSantri(viewer, santriID); err != nil {
+		return err
+	}
+	_, err := s.querier.SetSantriRaporOptOut(context.Background(), queries.SetSantriRaporOptOutParams{RaporOptOut: boolInt(optOut), ID: santriID})
+	return err
 }
