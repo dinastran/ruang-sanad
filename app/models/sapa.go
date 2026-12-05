@@ -77,6 +77,10 @@ type SapaRingkasan struct {
 	KotakMasukAktif     bool   `json:"kotak_masuk_aktif"`
 	DrafAktif           bool   `json:"draf_aktif"`
 	TindakLanjutTerbuka int64  `json:"tindak_lanjut_terbuka"`
+	// K-03: cakupan kontak Admin Kelas.
+	KontakTercakup      int     `json:"kontak_tercakup"`
+	CakupanKontakPersen float64 `json:"cakupan_kontak_persen"`
+	CakupanKontakHari   int     `json:"cakupan_kontak_hari"`
 }
 
 type SapaOptout struct {
@@ -349,6 +353,30 @@ type PengingatHalaman struct {
 	DataKurang []PengingatDataKurang `json:"data_kurang"`
 }
 
+// RaporPengaturan: automatic monthly report settings (fase 4).
+type RaporPengaturan struct {
+	Mode        string `json:"mode"`
+	Uji         bool   `json:"uji"`
+	KuotaHarian int64  `json:"kuota_harian"`
+}
+
+// RaporRingkasan counts report rows of one period.
+type RaporRingkasan struct {
+	Periode     string `json:"periode"`
+	Dijadwalkan int64  `json:"dijadwalkan"`
+	Terkirim    int64  `json:"terkirim"`
+	Batal       int64  `json:"batal"`
+	Gagal       int64  `json:"gagal"`
+}
+
+type RaporHalaman struct {
+	Pengaturan RaporPengaturan     `json:"pengaturan"`
+	Template   []PengingatTemplate `json:"template"`
+	Variabel   []string            `json:"variabel"`
+	Ringkasan  RaporRingkasan      `json:"ringkasan"`
+	NoUjiAda   bool                `json:"no_uji_ada"`
+}
+
 // IzinAdmin is an izin confirmed by Admin Kelas for one santri in one
 // meeting; it pre-fills the guru's close-meeting form.
 type IzinAdmin struct {
@@ -390,6 +418,11 @@ type TodoRingkasan struct {
 	PerJenis    map[string]int `json:"per_jenis"`
 	TertuaMenit int64          `json:"tertua_menit"`
 	TertuaJudul string         `json:"tertua_judul"`
+	// K-03: cakupan kontak Admin Kelas (santri aktif dikontak <= 45 hari).
+	KontakTercakup      int     `json:"kontak_tercakup"`
+	SantriAktif         int     `json:"santri_aktif"`
+	CakupanKontakPersen float64 `json:"cakupan_kontak_persen"`
+	CakupanKontakHari   int     `json:"cakupan_kontak_hari"`
 }
 
 type TodoHalaman struct {

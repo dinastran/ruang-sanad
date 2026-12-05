@@ -32,9 +32,16 @@ func (c *jumlahAlpaCache) reset() {
 // ListTindakLanjutAlpa mengembalikan kasus yang belum ditindaklanjuti
 // serta kasus yang sudah diselesaikan, walaupun santri kemudian hadir.
 func (s *RiayahSantriService) ListTindakLanjutAlpa(today time.Time) (perlu, sudah []models.RiayahSantriItem, err error) {
-	items, _, err := s.ListPerhatian(models.RiayahViewer{}, today)
+	perlu, sudah, _, err = s.ListTindakLanjutAlpaRingkasan(today)
+	return perlu, sudah, err
+}
+
+// ListTindakLanjutAlpaRingkasan juga mengembalikan ringkasan riayah (cakupan
+// kontak) dari perhitungan yang sama, agar Todo tidak menghitung dua kali.
+func (s *RiayahSantriService) ListTindakLanjutAlpaRingkasan(today time.Time) (perlu, sudah []models.RiayahSantriItem, rk models.RiayahRingkasan, err error) {
+	items, rk, err := s.ListPerhatian(models.RiayahViewer{}, today)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, rk, err
 	}
 	batas := today.AddDate(0, 0, -riayahSudahDihubungiHari).Format("2006-01-02")
 	perlu = []models.RiayahSantriItem{}
@@ -64,7 +71,7 @@ func (s *RiayahSantriService) ListTindakLanjutAlpa(today time.Time) (perlu, suda
 	s.jumlahAlpa.jumlah = len(perlu)
 	s.jumlahAlpa.sampai = time.Now().Add(jumlahAlpaTTL)
 	s.jumlahAlpa.mu.Unlock()
-	return perlu, sudah, nil
+	return perlu, sudah, rk, nil
 }
 
 // JumlahTindakLanjutAlpa adalah jumlah santri yang perlu dihubungi Admin Kelas.

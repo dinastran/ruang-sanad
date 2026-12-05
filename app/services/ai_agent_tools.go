@@ -95,7 +95,8 @@ func (s *AIAgentService) buildTools() []AITool {
 			Name:  "ringkasan_kondisi",
 			Title: "Ringkasan kondisi Ruang Sanad",
 			Description: "Gambaran menyeluruh satu bulan: daftar prioritas tindak lanjut, jumlah santri per status, tren pendaftar, program (tipe kelas), " +
-				"operasional kelas/guru, riayah, produk, dan ringkasan keuangan (sesuai role). Pakai ini PERTAMA untuk pertanyaan seperti " +
+				"operasional kelas/guru, riayah (termasuk cakupan kontak Admin Kelas: santri aktif dikontak <= 45 hari lewat sapaan, rapor, atau percakapan), " +
+				"produk, dan ringkasan keuangan (sesuai role). Pakai ini PERTAMA untuk pertanyaan seperti " +
 				"\"apa masalah paling mendesak minggu ini?\", lalu telusuri dengan tool rincian.",
 			InputSchema: aiSchema(map[string]any{
 				"bulan": aiProp("string", "Bulan YYYY-MM. Kosong = bulan berjalan."),
