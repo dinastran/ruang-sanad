@@ -169,6 +169,24 @@ func TestRiayahSantriGuruHanyaMembacaKelasnya(t *testing.T) {
 	require.Equal(t, http.StatusForbidden, resp.StatusCode)
 	resp = f.do(t, guruA, http.MethodPost, profil+"/kontak", `{"media":"wa"}`)
 	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+	resp = f.do(t, guruA, http.MethodPut, profil+"/rapor-opt-out", `{"opt_out":true}`)
+	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+}
+
+// An empty body must not silently turn the automatic report back on.
+func TestRiayahRaporOptOutWajibDiisi(t *testing.T) {
+	f := setupRiayahHandler(t)
+	profil := fmt.Sprintf("/app/riayah/santri/%d", f.santriA)
+	ak := f.login(t, "admin-kelas@example.com")
+	_, err := f.db.Exec(`UPDATE santri SET rapor_opt_out = 1 WHERE id = ?`, f.santriA)
+	require.NoError(t, err)
+	for _, body := range []string{`{}`, `{"opt_out":null}`} {
+		resp := f.do(t, ak, http.MethodPut, profil+"/rapor-opt-out", body)
+		require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+		var opt int
+		require.NoError(t, f.db.QueryRow(`SELECT rapor_opt_out FROM santri WHERE id = ?`, f.santriA).Scan(&opt))
+		require.Equal(t, 1, opt, body)
+	}
 }
 
 // G-02: Admin Kelas writes riayah at the new address; old links redirect.

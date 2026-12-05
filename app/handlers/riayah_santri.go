@@ -253,17 +253,17 @@ func (h *RiayahSantriHandler) RaporOptOut(c *fiber.Ctx) error {
 		return h.inertiaService.Redirect(c, back)
 	}
 	var req struct {
-		OptOut bool `json:"opt_out" form:"opt_out"`
+		OptOut *bool `json:"opt_out"`
 	}
-	if err := c.BodyParser(&req); err != nil {
+	if err := c.BodyParser(&req); err != nil || req.OptOut == nil {
 		h.store.Flash(c, "error", "Data tidak valid")
 		return h.inertiaService.Redirect(c, back)
 	}
-	if err := h.riayahSantriService.SetRaporOptOut(viewer, santriID, req.OptOut); err != nil {
+	if err := h.riayahSantriService.SetRaporOptOut(viewer, santriID, *req.OptOut); err != nil {
 		h.store.Flash(c, "error", err.Error())
 		return h.inertiaService.Redirect(c, back)
 	}
-	if req.OptOut {
+	if *req.OptOut {
 		h.store.Flash(c, "success", "Rapor bulanan otomatis tidak dikirim ke santri ini")
 	} else {
 		h.store.Flash(c, "success", "Rapor bulanan otomatis dikirim lagi ke santri ini")
