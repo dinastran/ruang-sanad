@@ -112,6 +112,42 @@ func (q *Queries) GetIzinUsulan(ctx context.Context, id int64) (GetIzinUsulanRow
 	return i, err
 }
 
+const listIzinBelumDiterapkanPertemuan = `-- name: ListIzinBelumDiterapkanPertemuan :many
+SELECT u.id, u.santri_id, u.status_usulan
+FROM izin_usulan u
+JOIN jadwal_pertemuan jp ON jp.id = u.jadwal_pertemuan_id
+WHERE jp.pertemuan_id = ? AND u.status = 'dikonfirmasi' AND u.diterapkan = ''
+`
+
+type ListIzinBelumDiterapkanPertemuanRow struct {
+	ID           int64
+	SantriID     int64
+	StatusUsulan string
+}
+
+func (q *Queries) ListIzinBelumDiterapkanPertemuan(ctx context.Context, pertemuanID sql.NullInt64) ([]ListIzinBelumDiterapkanPertemuanRow, error) {
+	rows, err := q.db.QueryContext(ctx, listIzinBelumDiterapkanPertemuan, pertemuanID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListIzinBelumDiterapkanPertemuanRow
+	for rows.Next() {
+		var i ListIzinBelumDiterapkanPertemuanRow
+		if err := rows.Scan(&i.ID, &i.SantriID, &i.StatusUsulan); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listIzinDikonfirmasiPertemuan = `-- name: ListIzinDikonfirmasiPertemuan :many
 SELECT u.santri_id, u.status_usulan, u.kutipan
 FROM izin_usulan u
@@ -326,4 +362,18 @@ func (q *Queries) SetAbsensiIzinDariAlpa(ctx context.Context, arg SetAbsensiIzin
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const setIzinUsulanDiterapkan = `-- name: SetIzinUsulanDiterapkan :exec
+UPDATE izin_usulan SET diterapkan = ? WHERE id = ?
+`
+
+type SetIzinUsulanDiterapkanParams struct {
+	Diterapkan string
+	ID         int64
+}
+
+func (q *Queries) SetIzinUsulanDiterapkan(ctx context.Context, arg SetIzinUsulanDiterapkanParams) error {
+	_, err := q.db.ExecContext(ctx, setIzinUsulanDiterapkan, arg.Diterapkan, arg.ID)
+	return err
 }

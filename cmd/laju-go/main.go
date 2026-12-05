@@ -162,6 +162,7 @@ func main() {
 	pengingatService.SetPencatat(sapaService)
 	izinService := services.NewIzinService(querier)
 	sapaService.SetIzin(izinService)
+	pertemuanService.SetIzin(izinService)
 	startPengingatWorker(pengingatService)
 	startAdminKelasOutboxWorker(adminKelasOutbox)
 	metaCAPIService := services.NewMetaCAPIService(querier, services.MetaCAPIConfig{

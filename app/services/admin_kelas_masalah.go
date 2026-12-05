@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/maulanashalihin/laju-go/app/queries"
@@ -37,6 +38,10 @@ func (s *AdminKelasOutboxService) TinjauMasalah(ctx context.Context, actorID int
 // KirimUlangMasalah queues the same message again under a new key
 // "<key>:r<n>", so GOWA treats it as a new message. Admin chooses this
 // only after checking that the first one did not arrive.
+// kirimUlangAkhiran strips an earlier resend suffix so a resend of a
+// resend numbers on from the original key (":r2", not ":r1:r1").
+var kirimUlangAkhiran = regexp.MustCompile(`:r\d+$`)
+
 func (s *AdminKelasOutboxService) KirimUlangMasalah(ctx context.Context, actorID, id int64) (int64, error) {
 	row, err := s.q.GetWaOutbox(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -55,7 +60,7 @@ func (s *AdminKelasOutboxService) KirimUlangMasalah(ctx context.Context, actorID
 	if row.KirimPalingLambat.Valid && !row.KirimPalingLambat.Time.After(now) {
 		return 0, sapaInputErr("batas waktu kirim sudah lewat; pesan ini tidak lagi berguna")
 	}
-	asal := strings.TrimSuffix(row.IdempotencyKey, ":uji")
+	asal := kirimUlangAkhiran.ReplaceAllString(strings.TrimSuffix(row.IdempotencyKey, ":uji"), "")
 	var baru int64
 	err = s.withTx(ctx, func(q *queries.Querier) error {
 		k, err := q.TinjauWaOutbox(ctx, queries.TinjauWaOutboxParams{Tinjauan: "kirim_ulang", Oleh: akNullInt(actorID), Now: sql.NullTime{Time: now, Valid: true}, ID: id})

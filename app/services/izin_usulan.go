@@ -31,10 +31,10 @@ var ErrIzinSudahDiputuskan = errors.New("usulan izin sudah diputuskan")
 var (
 	// Kalimat yang jelas menyatakan tidak hadir.
 	izinKuat = regexp.MustCompile(`\b(sakit|demam|berhalangan|halangan|dirawat|opname)\b|\b(tidak|tdk|gak|ga|gk|nggak|ngga|enggak|g)\s+(bisa|bs|dapat)\s+(hadir|ikut|join|datang|masuk kelas|kelas|ngaji)\b|\bgabisa\s+(hadir|ikut|join)\b|\b(tidak|tdk|gak|ga|nggak|enggak)\s+hadir\b|\b(absen|libur|skip)\s+dulu\b`)
-	izinKata  = regexp.MustCompile(`\b(izin|ijin|idzin)\b`)
+	izinKata = regexp.MustCompile(`\b(izin|ijin|idzin)\b`)
 	// "izin bertanya" dsb. adalah sopan santun, bukan izin tidak hadir.
-	izinBukan = regexp.MustCompile(`\b(izin|ijin|idzin)\s+(bertanya|tanya|share|berbagi|menyampaikan|japri|info|mengirim|kirim|bertanya)\b`)
-	izinSakit = regexp.MustCompile(`\b(sakit|demam|dirawat|opname|meriang|flu|pilek|batuk)\b|kurang (sehat|fit)`)
+	izinBukan  = regexp.MustCompile(`\b(izin|ijin|idzin)\s+(bertanya|tanya|share|berbagi|menyampaikan|japri|info|mengirim|kirim|bertanya)\b`)
+	izinSakit  = regexp.MustCompile(`\b(sakit|demam|dirawat|opname|meriang|flu|pilek|batuk)\b|kurang (sehat|fit)`)
 	ucapanKata = map[string]bool{}
 )
 
@@ -156,8 +156,13 @@ func (s *IzinService) balasanAtasOtomatis(ctx context.Context, santriID, pesanID
 		return false, err
 	}
 	for _, r := range rows {
-		if r.ID == pesanID || r.Arah != SapaPesanKeluar {
+		if r.ID == pesanID {
 			continue
+		}
+		if r.Arah != SapaPesanKeluar {
+			// Another message from the santri since the automatic one may
+			// hold a question; leave the thread for Admin.
+			return false, nil
 		}
 		return r.Sumber == SapaSumberOtomatis && !r.AntreanID.Valid, nil
 	}
@@ -205,8 +210,12 @@ func (s *IzinService) Putuskan(ctx context.Context, actorID, id int64, aksi stri
 	if n == 0 {
 		return ErrIzinSudahDiputuskan
 	}
-	// The santri's izin message is answered by the decision: close the
-	// thread unless the santri wrote again afterwards.
+	// A confirmation answers the santri's izin message: close the thread
+	// unless the santri wrote again. A rejection means the message is not
+	// an izin and still needs a normal reply.
+	if aksi == "tolak" {
+		return tx.Commit()
+	}
 	if p, err := q.GetSapaPercakapan(ctx, u.SantriID); err == nil && u.PesanID.Valid && p.MasukTerakhirID.Valid && p.MasukTerakhirID.Int64 == u.PesanID.Int64 && p.Status == SapaStatusPerlu {
 		if err := q.SetSapaPercakapanStatus(ctx, queries.SetSapaPercakapanStatusParams{Status: SapaStatusSelesai, UpdatedAt: now, SantriID: u.SantriID}); err != nil {
 			return err
@@ -254,4 +263,24 @@ func (s *IzinService) UntukPertemuan(ctx context.Context, pertemuanID int64) (ma
 		out[r.SantriID] = models.IzinAdmin{Status: r.StatusUsulan, Kutipan: r.Kutipan}
 	}
 	return out, nil
+}
+
+// TerapkanSaatDitutup applies confirmed izin not yet applied to a meeting
+// the guru is closing.
+func (s *IzinService) TerapkanSaatDitutup(ctx context.Context, q *queries.Querier, pertemuanID int64) error {
+	rows, err := q.ListIzinBelumDiterapkanPertemuan(ctx, sql.NullInt64{Int64: pertemuanID, Valid: true})
+	if err != nil {
+		return err
+	}
+	now := s.now().UTC()
+	for _, r := range rows {
+		d, err := s.terapkan(ctx, q, pertemuanID, r.SantriID, r.StatusUsulan, now)
+		if err != nil {
+			return err
+		}
+		if err := q.SetIzinUsulanDiterapkan(ctx, queries.SetIzinUsulanDiterapkanParams{Diterapkan: d, ID: r.ID}); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/maulanashalihin/laju-go/app/models"
@@ -44,7 +45,14 @@ type TodoAdminKelasService struct {
 	riayah *RiayahSantriService
 	outbox *AdminKelasOutboxService
 	now    func() time.Time
+
+	// The menu badge loads on every page; it reuses a count this recent.
+	jumlahMu     sync.Mutex
+	jumlah       models.TodoRingkasan
+	jumlahSampai time.Time
 }
+
+const todoJumlahTTL = 45 * time.Second
 
 func NewTodoAdminKelasService(q *queries.Querier, riayah *RiayahSantriService, outbox *AdminKelasOutboxService) *TodoAdminKelasService {
 	return &TodoAdminKelasService{q: q, riayah: riayah, outbox: outbox, now: time.Now}
@@ -77,7 +85,7 @@ func (s *TodoAdminKelasService) Kumpulkan(ctx context.Context, actorID int64) ([
 		per[TodoIzin] = append(per[TodoIzin], models.TodoItem{
 			Jenis: TodoIzin, ID: r.ID, SantriID: r.SantriID, SantriNama: r.SantriNama, KelasID: r.KelasID, NamaKelas: r.NamaKelas, GuruNama: r.GuruNama,
 			Judul: fmt.Sprintf("Pertemuan %s pukul %s", pengingatTanggal(r.Tanggal), strings.ReplaceAll(strings.TrimSpace(r.JamMulai), ":", ".")),
-			Isi: r.Kutipan, Sejak: sejak, UmurMenit: umur, StatusUsulan: r.StatusUsulan, HariIni: r.Tanggal == hariIni,
+			Isi:   r.Kutipan, Sejak: sejak, UmurMenit: umur, StatusUsulan: r.StatusUsulan, HariIni: r.Tanggal == hariIni,
 			Href: fmt.Sprintf("/app/sapa-mahasantri?tab=kotak-masuk&santri=%d", r.SantriID),
 		})
 	}
@@ -239,8 +247,35 @@ func todoDaftarNama(nama []string) string {
 }
 
 // Halaman adds the number's status (T-05) to the task list.
+// Jumlah is the badge count, rebuilt at most every todoJumlahTTL. Halaman
+// refreshes it, so the badge follows actions taken on the Todo page.
+func (s *TodoAdminKelasService) Jumlah(ctx context.Context, actorID int64) (models.TodoRingkasan, error) {
+	s.jumlahMu.Lock()
+	if time.Now().Before(s.jumlahSampai) {
+		rk := s.jumlah
+		s.jumlahMu.Unlock()
+		return rk, nil
+	}
+	s.jumlahMu.Unlock()
+	_, rk, err := s.Kumpulkan(ctx, actorID)
+	if err != nil {
+		return rk, err
+	}
+	s.simpanJumlah(rk)
+	return rk, nil
+}
+
+func (s *TodoAdminKelasService) simpanJumlah(rk models.TodoRingkasan) {
+	s.jumlahMu.Lock()
+	s.jumlah, s.jumlahSampai = rk, time.Now().Add(todoJumlahTTL)
+	s.jumlahMu.Unlock()
+}
+
 func (s *TodoAdminKelasService) Halaman(ctx context.Context, actorID int64) (models.TodoHalaman, error) {
 	bagian, rk, err := s.Kumpulkan(ctx, actorID)
+	if err == nil {
+		s.simpanJumlah(rk)
+	}
 	if err != nil {
 		return models.TodoHalaman{}, err
 	}

@@ -79,3 +79,22 @@ func TestTodoTanganiCegahAdminLain(t *testing.T) {
 	f.clock = f.clock.Add(16 * time.Minute)
 	require.NoError(t, todo.Tangani(ctx, 2, 2))
 }
+
+// Review I-5: the menu badge reuses a recent count instead of rebuilding the
+// whole Todo on every page; opening the Todo page refreshes it.
+func TestTodoJumlahDiCache(t *testing.T) {
+	f := izinSetup(t)
+	todo := f.todo()
+	ctx := context.Background()
+	awal, err := todo.Jumlah(ctx, 1)
+	require.NoError(t, err)
+	f.balasSantri(t, "6281222222222@s.whatsapp.net", "kak materi pekan lalu sampai mana ya?", "16:00")
+	n, err := todo.Jumlah(ctx, 1)
+	require.NoError(t, err)
+	require.Equal(t, awal.Total, n.Total)
+	_, err = todo.Halaman(ctx, 1)
+	require.NoError(t, err)
+	n, err = todo.Jumlah(ctx, 1)
+	require.NoError(t, err)
+	require.Equal(t, awal.Total+1, n.Total)
+}

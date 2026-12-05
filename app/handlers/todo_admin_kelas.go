@@ -59,7 +59,7 @@ func (h *TodoAdminKelasHandler) data(c *fiber.Ctx) error {
 
 // Jumlah feeds the menu badge; it never waits on GOWA.
 func (h *TodoAdminKelasHandler) Jumlah(c *fiber.Ctx) error {
-	_, rk, err := h.todo.Kumpulkan(c.UserContext(), userID(c))
+	rk, err := h.todo.Jumlah(c.UserContext(), userID(c))
 	if err != nil {
 		return h.err(c, err)
 	}

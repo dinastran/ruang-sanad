@@ -56,3 +56,12 @@ SELECT status, catatan FROM absensi WHERE pertemuan_id = ? AND santri_id = ?;
 -- name: SetAbsensiIzinDariAlpa :execrows
 UPDATE absensi SET status = sqlc.arg(status), catatan = sqlc.arg(catatan), updated_at = sqlc.arg(now)
 WHERE pertemuan_id = sqlc.arg(pertemuan_id) AND santri_id = sqlc.arg(santri_id) AND status = 'alpa';
+
+-- name: ListIzinBelumDiterapkanPertemuan :many
+SELECT u.id, u.santri_id, u.status_usulan
+FROM izin_usulan u
+JOIN jadwal_pertemuan jp ON jp.id = u.jadwal_pertemuan_id
+WHERE jp.pertemuan_id = ? AND u.status = 'dikonfirmasi' AND u.diterapkan = '';
+
+-- name: SetIzinUsulanDiterapkan :exec
+UPDATE izin_usulan SET diterapkan = ? WHERE id = ?;

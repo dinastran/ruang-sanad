@@ -22,6 +22,7 @@ type PertemuanService struct {
 	tagihan interface {
 		GenerateOnCompletionWithQuerier(*queries.Querier, int64) error
 	}
+	izin *IzinService // nil = izin Admin Kelas tidak diterapkan saat ditutup
 }
 
 func NewPertemuanService(querier *queries.Querier, tagihan interface {
@@ -233,6 +234,11 @@ func (s *PertemuanService) SelesaiPertemuan(pertemuanID, kelasID int64, req mode
 		}
 	}
 
+	if s.izin != nil {
+		if err := s.izin.TerapkanSaatDitutup(ctx, querier, pertemuanID); err != nil {
+			return err
+		}
+	}
 	if s.tagihan != nil {
 		if err := s.tagihan.GenerateOnCompletionWithQuerier(querier, pertemuanID); err != nil {
 			return err
@@ -485,3 +491,6 @@ func mapPertemuanToResponse(p queries.Pertemuan) *models.PertemuanResponse {
 	}
 	return r
 }
+
+// SetIzin applies izin that Admin Kelas confirmed while the meeting ran.
+func (s *PertemuanService) SetIzin(z *IzinService) { s.izin = z }

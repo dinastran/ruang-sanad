@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/maulanashalihin/laju-go/app/models"
 	"github.com/stretchr/testify/require"
 )
 
@@ -163,4 +164,70 @@ func TestTolakIzin(t *testing.T) {
 	awal, err := f.izin.UntukPertemuan(context.Background(), pid)
 	require.NoError(t, err)
 	require.Empty(t, awal)
+}
+
+// Review I-1: an ucapan must not close a thread holding an unanswered question.
+func TestUcapanSetelahPertanyaanTetapPerluDibalas(t *testing.T) {
+	f := izinSetup(t)
+	f.balasSantri(t, "6281211111111@s.whatsapp.net", "ustadz link zoomnya beda dari kemarin?", "17:05")
+	f.balasSantri(t, "6281211111111@s.whatsapp.net", "ok makasih", "17:06")
+	require.Equal(t, "perlu_dibalas", f.statusPercakapan(t, 1))
+}
+
+// Review I-2: izin confirmed while the meeting runs is applied when the guru closes it.
+func TestKonfirmasiSaatBerlangsungDiterapkanSaatDitutup(t *testing.T) {
+	f := izinSetup(t)
+	f.balasSantri(t, "6281211111111@s.whatsapp.net", "maaf ustadz gak bisa ikut", "19:40")
+	pid := f.mulaiPertemuan(t, "berlangsung")
+	id, _, _ := f.usulan(t, 1)
+	require.NoError(t, f.izin.Putuskan(context.Background(), 0, id, "izin"))
+	_, err := f.db.Exec(`INSERT INTO absensi (pertemuan_id, santri_id, status) VALUES (?, 1, 'alpa')`, pid)
+	require.NoError(t, err)
+
+	tx, err := f.q.BeginTx(context.Background())
+	require.NoError(t, err)
+	require.NoError(t, f.izin.TerapkanSaatDitutup(context.Background(), f.q.WithTx(tx), pid))
+	require.NoError(t, tx.Commit())
+
+	var st, d string
+	require.NoError(t, f.db.QueryRow(`SELECT status FROM absensi WHERE pertemuan_id = ? AND santri_id = 1`, pid).Scan(&st))
+	require.NoError(t, f.db.QueryRow(`SELECT diterapkan FROM izin_usulan WHERE id = ?`, id).Scan(&d))
+	require.Equal(t, "izin", st)
+	require.Equal(t, "diterapkan ke absensi", d)
+}
+
+// Review I-3: rejecting leaves the message in "perlu dibalas".
+func TestTolakIzinPercakapanTetapTerbuka(t *testing.T) {
+	f := izinSetup(t)
+	f.balasSantri(t, "6281211111111@s.whatsapp.net", "afwan izin, link zoomnya mana ya", "17:00")
+	id, _, _ := f.usulan(t, 1)
+	require.NoError(t, f.izin.Putuskan(context.Background(), 0, id, "tolak"))
+	require.Equal(t, "perlu_dibalas", f.statusPercakapan(t, 1))
+}
+
+// Review I-2, wiring: closing the meeting through PertemuanService applies it.
+func TestSelesaiPertemuanMenerapkanIzinAdmin(t *testing.T) {
+	f := izinSetup(t)
+	f.balasSantri(t, "6281211111111@s.whatsapp.net", "maaf ustadz gak bisa ikut", "19:40")
+	pid := f.mulaiPertemuan(t, "berlangsung")
+	id, _, _ := f.usulan(t, 1)
+	require.NoError(t, f.izin.Putuskan(context.Background(), 0, id, "izin"))
+
+	ps := NewPertemuanService(f.q, nil)
+	ps.SetIzin(f.izin)
+	rows, err := f.db.Query(`SELECT id FROM santri WHERE kelas_id = 1 AND status = 'aktif'`)
+	require.NoError(t, err)
+	var req models.SelesaiPertemuanRequest
+	req.Materi = "Al-Fatihah"
+	for rows.Next() {
+		var sid int64
+		require.NoError(t, rows.Scan(&sid))
+		req.Absensi = append(req.Absensi, models.AbsensiInput{SantriID: sid, Status: "alpa"})
+	}
+	require.NoError(t, rows.Close())
+	require.NoError(t, ps.SelesaiPertemuan(pid, 1, req, 1))
+
+	var st string
+	require.NoError(t, f.db.QueryRow(`SELECT status FROM absensi WHERE pertemuan_id = ? AND santri_id = 1`, pid).Scan(&st))
+	require.Equal(t, "izin", st)
 }

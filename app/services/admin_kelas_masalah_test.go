@@ -79,3 +79,22 @@ func TestPengingatDariKeyKirimUlang(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, []any{int64(7), int64(9), "2026-12-01", "19:30"}, []any{j, s, tgl, jam})
 }
+
+// Review I-4: resending a resend numbers on from the original key.
+func TestAKKirimUlangDariKirimUlang(t *testing.T) {
+	f := setupAK(t)
+	batas := f.clock.Add(time.Hour)
+	key := "pengingat:1:1:2026-12-01T19:30"
+	a := f.enqueue(t, "pengingat_kelas", key, 20, &batas)
+	f.gw.nextState = "UNCERTAIN"
+	f.tick(t)
+	r1, err := f.svc.KirimUlangMasalah(context.Background(), 0, a)
+	require.NoError(t, err)
+	f.advance(time.Minute)
+	f.gw.nextState = "UNCERTAIN"
+	f.tick(t)
+	require.Equal(t, "uncertain", f.status(t, r1).Status)
+	r2, err := f.svc.KirimUlangMasalah(context.Background(), 0, r1)
+	require.NoError(t, err)
+	require.Equal(t, key+":r2", f.status(t, r2).IdempotencyKey)
+}
