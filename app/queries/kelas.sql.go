@@ -210,7 +210,7 @@ func (q *Queries) FindKelasByKunci(ctx context.Context, kunciKelas string) ([]Fi
 const getKelasByID = `-- name: GetKelasByID :one
 SELECT id, kunci_kelas, angkatan, tipe, jenis_kelamin, level, frekuensi, jadwal, sub_index, nama_kelas, guru_id, kapasitas, pertemuan_terakhir, materi_individual,
     (SELECT COUNT(*) FROM santri s WHERE s.kelas_id = kelas.id AND s.status IN ('aktif', 'cuti')) AS jumlah_santri,
-    created_at, is_aktif
+    created_at, is_aktif, link_zoom, pengingat_pilot
 FROM kelas WHERE kelas.id = ?
 `
 
@@ -232,6 +232,8 @@ type GetKelasByIDRow struct {
 	JumlahSantri      int64
 	CreatedAt         time.Time
 	IsAktif           int64
+	LinkZoom          string
+	PengingatPilot    int64
 }
 
 func (q *Queries) GetKelasByID(ctx context.Context, id int64) (GetKelasByIDRow, error) {
@@ -255,6 +257,8 @@ func (q *Queries) GetKelasByID(ctx context.Context, id int64) (GetKelasByIDRow, 
 		&i.JumlahSantri,
 		&i.CreatedAt,
 		&i.IsAktif,
+		&i.LinkZoom,
+		&i.PengingatPilot,
 	)
 	return i, err
 }

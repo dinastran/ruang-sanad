@@ -81,7 +81,9 @@ func (k ListKelasAllRow) ToResponse() models.KelasResponse {
 }
 
 func (k GetKelasByIDRow) ToResponse() models.KelasResponse {
-	return kelasResponse(k.ID, k.KunciKelas, k.Angkatan, k.Tipe, k.JenisKelamin, k.Level, k.Frekuensi, k.Jadwal, k.SubIndex, k.NamaKelas, k.GuruID, k.Kapasitas, k.JumlahSantri, k.PertemuanTerakhir, k.MateriIndividual, k.IsAktif, k.CreatedAt)
+	r := kelasResponse(k.ID, k.KunciKelas, k.Angkatan, k.Tipe, k.JenisKelamin, k.Level, k.Frekuensi, k.Jadwal, k.SubIndex, k.NamaKelas, k.GuruID, k.Kapasitas, k.JumlahSantri, k.PertemuanTerakhir, k.MateriIndividual, k.IsAktif, k.CreatedAt)
+	r.LinkZoom, r.PengingatPilot = k.LinkZoom, k.PengingatPilot == 1
+	return r
 }
 
 func kelasResponse(id int64, kunciKelas, angkatan, tipe, jenisKelamin, level, frekuensi, jadwal string, subIndex int64, namaKelas string, guruID sql.NullInt64, kapasitas, jumlahSantri, pertemuanTerakhir, materiIndividual, isAktif int64, createdAt time.Time) models.KelasResponse {
