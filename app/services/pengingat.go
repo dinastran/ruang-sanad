@@ -299,6 +299,8 @@ func (s *PengingatService) cek(ctx context.Context, row queries.WaOutbox) (AKCek
 		return AKCek{Alasan: "santri pindah kelas"}, nil
 	case k.CutiMulai != "" && k.CutiMulai <= tanggal && (k.CutiSelesai == "" || k.CutiSelesai >= tanggal):
 		return AKCek{Alasan: "santri sedang cuti"}, nil
+	case k.PengingatOptOut == 1:
+		return AKCek{Alasan: "santri tidak ingin menerima pengingat"}, nil
 	case NormalizeLeadPhone(k.NoWa) == "":
 		return AKCek{Alasan: "nomor WA santri kosong atau tidak valid"}, nil
 	}

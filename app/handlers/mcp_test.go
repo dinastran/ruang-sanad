@@ -144,7 +144,7 @@ func TestMCPEndpointProtocolAndAuth(t *testing.T) {
 	require.Equal(t, false, res["isError"])
 	text := res["content"].([]any)[0].(map[string]any)["text"].(string)
 	require.Contains(t, text, "Ahmad")
-	require.Contains(t, text, "https://dashboard.example.test/app/guru/santri/1")
+	require.Contains(t, text, "https://dashboard.example.test/app/riayah/santri/1")
 	require.NotContains(t, text, "081111111111")
 	require.NotContains(t, text, "ahmad@mail.id")
 

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -75,6 +76,15 @@ type AdminKelasOutboxService struct {
 	deviceCekAt time.Time
 	deviceOK    bool
 	deviceNote  string
+	keyDitolak  bool // F-14: GOWA answered 401 to the last check or send
+}
+
+// akKeyPeringatanHari: Todo warns this many days before the key expires (F-14).
+const akKeyPeringatanHari = 14
+
+func gowaKeyDitolak(err error) bool {
+	var apiErr *GowaAPIError
+	return errors.As(err, &apiErr) && apiErr.Status == http.StatusUnauthorized
 }
 
 func NewAdminKelasOutboxService(q *queries.Querier, gw GowaGateway) *AdminKelasOutboxService {
@@ -188,9 +198,13 @@ func (s *AdminKelasOutboxService) siap(ctx context.Context, set queries.SapaPeng
 	if s.deviceCekAt.IsZero() || now.Sub(s.deviceCekAt) >= akCacheDevice {
 		ok, err := s.gw.DeviceReady(ctx, dev)
 		s.deviceCekAt, s.deviceOK, s.deviceNote = now, ok && err == nil, ""
+		s.keyDitolak = gowaKeyDitolak(err)
 		if err != nil {
 			s.deviceNote = err.Error()
 		}
+	}
+	if !s.deviceOK && s.keyDitolak {
+		return dev, "API key GOWA Admin Kelas ditolak (401); antrean ditahan sampai key diganti", nil
 	}
 	if !s.deviceOK {
 		note := "nomor Admin Kelas terputus dari GOWA; antrean ditahan"
@@ -368,6 +382,8 @@ func akUji(purpose string, set queries.SapaPengaturan) bool {
 		return set.UjiSapa == 1
 	case "pengingat_kelas":
 		return set.UjiPengingat == 1
+	case "rapor":
+		return set.UjiRapor == 1
 	}
 	return false
 }
@@ -440,6 +456,14 @@ func (s *AdminKelasOutboxService) kirim(ctx context.Context, row queries.WaOutbo
 		return s.final(ctx, row, "uncertain", "GOWA tidak bisa memastikan pesan terkirim; tidak dikirim ulang otomatis", hasil.RequestID, uji)
 	case errors.As(sendErr, &apiErr) && apiErr.Code == "IDEMPOTENCY_CONFLICT":
 		return s.final(ctx, row, "uncertain", "GOWA menolak kunci yang sama dengan isi berbeda; pesan pertama mungkin sudah terkirim", "", uji)
+	case gowaKeyDitolak(sendErr):
+		// Nothing was sent: hold the queue until the key is replaced (F-14).
+		s.devMu.Lock()
+		s.deviceOK, s.deviceCekAt, s.keyDitolak, s.deviceNote = false, now, true, ""
+		s.devMu.Unlock()
+		err := s.q.RequeueWaOutbox(ctx, queries.RequeueWaOutboxParams{NotBefore: now.Add(akJedaUlang), LastError: apiErr.Error(), Now: now, ID: row.ID})
+		row.Status = "queued"
+		return row, true, err
 	case errors.As(sendErr, &apiErr) && apiErr.Permanent:
 		return s.final(ctx, row, "failed", apiErr.Error(), "", uji)
 	case errors.As(sendErr, &apiErr) && apiErr.Retryable && apiErr.Code == "DEVICE_NOT_CONNECTED" && !langsung:
@@ -544,7 +568,20 @@ func (s *AdminKelasOutboxService) Status(ctx context.Context) (models.AdminKelas
 		if tgl, err := time.ParseInLocation("2006-01-02", d, wib); err == nil {
 			hari := int64(tgl.Sub(awalHariWIB(s.now())).Hours() / 24)
 			st.KeyKedaluwarsaHari = &hari
+			switch {
+			case hari < 0:
+				st.PeringatanKey = "API key GOWA Admin Kelas sudah kedaluwarsa (" + d + "); ganti key sekarang"
+			case hari == 0:
+				st.PeringatanKey = "API key GOWA Admin Kelas kedaluwarsa hari ini; ganti key sekarang"
+			case hari <= akKeyPeringatanHari:
+				st.PeringatanKey = fmt.Sprintf("API key GOWA Admin Kelas kedaluwarsa dalam %d hari (%s); siapkan rotasi key", hari, d)
+			}
 		}
 	}
+	s.devMu.Lock()
+	if s.keyDitolak {
+		st.PeringatanKey = "API key GOWA Admin Kelas ditolak (401); antrean ditahan. Ganti GOWA_ADMIN_KELAS_API_KEY lalu mulai ulang aplikasi"
+	}
+	s.devMu.Unlock()
 	return st, nil
 }

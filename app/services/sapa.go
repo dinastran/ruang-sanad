@@ -867,6 +867,13 @@ func (s *SapaService) ringkasan(ctx context.Context, set queries.SapaPengaturan,
 	hariIni := sapaTanggal(now)
 	r := models.SapaRingkasan{Tanggal: hariIni, KuotaHarian: set.KuotaHarian}
 	var err error
+	if s.riayah != nil {
+		_, rr, err := s.riayah.ListPerhatian(models.RiayahViewer{}, now.In(wib))
+		if err != nil {
+			return r, err
+		}
+		r.KontakTercakup, r.CakupanKontakPersen, r.CakupanKontakHari = rr.KontakTercakup, rr.CakupanKontakPersen, rr.CakupanKontakHari
+	}
 	if r.TerkirimHariIni, err = s.querier.CountSapaTerkirimTanggal(ctx, hariIni); err != nil {
 		return r, err
 	}

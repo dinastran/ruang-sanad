@@ -26,6 +26,8 @@
 
 	let { user, kelas, santri = [], active_pertemuan, last_pertemuan, last_absensi = [], success, error, flash }: Props = $props();
 	let canEdit = $derived(user?.role === "guru" || user?.role === "admin_kelas" || user?.role === "super_admin");
+	// G-01: catatan riayah ditulis Admin Kelas; guru hanya membaca.
+	let canWriteRiayah = $derived(user?.role === "admin_kelas" || user?.role === "super_admin");
 	let isBroadcastOpen = $state(false);
 	let isBroadcastCopied = $state(false);
 	const attendanceLabels: Record<string, string> = { hadir: "Hadir", izin: "Izin", sakit: "Sakit", alpa: "Alpa", telat: "Telat" };
@@ -396,7 +398,7 @@
 				</div>
 			{/if}
 
-			{#if canEdit}<textarea
+			{#if canWriteRiayah}<textarea
 				bind:value={riayahModal.catatan}
 				placeholder="Tulis catatan baru..."
 				class="w-full px-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm resize-none"
@@ -404,19 +406,19 @@
 			></textarea>{/if}
 
 			<div class="flex items-center gap-3 mt-4">
-				{#if canEdit}<button
+				<button
 					onclick={() => (riayahModal = { open: false, santriId: 0, santriNama: "", notes: [], catatan: "", loading: false })}
 					class="flex-1 px-4 py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700/80 text-sm font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
 				>
 					Tutup
-				</button>{/if}
-				<button
+				</button>
+				{#if canWriteRiayah}<button
 					onclick={submitRiayah}
 					disabled={!riayahModal.catatan.trim() || riayahModal.loading}
 					class="flex-1 px-4 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-semibold transition-all dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
 				>
 					{riayahModal.loading ? "Menyimpan..." : "Simpan"}
-				</button>
+				</button>{/if}
 			</div>
 		</div>
 	</div>

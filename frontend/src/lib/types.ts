@@ -837,6 +837,9 @@ export interface RiayahRingkasan {
 	alpa_perlu_dihubungi: number;
 	rapor_periode: string;
 	rapor_terkirim: number;
+	kontak_tercakup: number;
+	cakupan_kontak_persen: number;
+	cakupan_kontak_hari: number;
 }
 
 export interface RiayahTimelineItem {
@@ -870,6 +873,8 @@ export interface RiayahSantriProfil {
 	mulai_belajar: string;
 	rekap: RiayahRekapKehadiran;
 	timeline: RiayahTimelineItem[];
+	rapor_opt_out: boolean;
+	pengingat_opt_out: boolean;
 }
 
 export interface RiayahWATemplate {

@@ -480,3 +480,44 @@ usulan izin, pesan perlu dibalas, kirim gagal/tidak pasti, tindak lanjut alpa, t
 - Pembacaan izin memakai aturan kata kunci; kalimat yang tidak dikenali tetap muncul sebagai pesan biasa.
 - Kirim tidak pasti: cek dulu di WhatsApp Admin Kelas, lalu pilih *Tandai sampai*, *Batalkan*, atau
   *Kirim ulang* (kunci baru). Pengingat tidak pasti yang lewat batas otomatis "lewat batas".
+
+### Rapor bulanan otomatis dan cakupan kontak
+
+Tab **Rapor bulanan** di Sapa Mahasantri. Bawaan: **mati** (migrasi 0172).
+
+1. Isi nomor uji di tab Pengaturan, lalu di tab Rapor centang *Mode uji* dan pilih *Aktif*. Rapor bulan
+   lalu dikirim ke nomor uji, maksimal 5 per hari, tanpa mencatat kontak riayah. Cek isinya.
+2. Matikan mode uji. Mulai tanggal 1 tiap bulan, rapor bulan lalu diantrekan di jam kirim sapaan dan
+   disebar ke tanggal 1–10: tiap hari sisa ÷ hari tersisa sampai tgl 10 (minimal 10/hari), dibatasi
+   jatah harian (bawaan 100). Yang belum terkirim sampai tgl 10 tetap dikirim sesudahnya; tidak ada yang dibuang.
+3. Dilewati: santri tanpa pertemuan selesai di bulan itu, terdaftar setelah tanggal 20, `santri.rapor_opt_out = 1`
+   (centang *Kirim rapor bulanan otomatis* di profil santri `/app/riayah/santri/:id`), tanpa nomor WA, atau rapornya sudah dicatat guru.
+4. Rapor terkirim dicatat di `riayah_kontak` jenis `rapor` dan muncul di percakapan Sapa santri.
+
+Kontak riayah sekarang: sapaan otomatis, rapor, dan balasan Admin (jenis `percakapan`, sekali per santri
+per hari). Penanda "lama tidak dikontak" memakai batas **45 hari**. *Cakupan kontak* (santri aktif yang
+dikontak dalam 45 hari) tampil di Todo, Sapa Mahasantri, dan `ringkasan_kondisi` MCP.
+
+### Rotasi API key GOWA Admin Kelas (F-14)
+
+Isi tanggal kedaluwarsa key di pengaturan; Todo dan Sapa menampilkan peringatan mulai 14 hari sebelumnya.
+Bila GOWA membalas 401 (key salah/dicabut), pesan tidak dibuang: antrean ditahan dan muncul peringatan
+"API key ... ditolak". Rotasi: aktifkan saklar darurat → tunggu tidak ada pesan `sending` → ganti
+`GOWA_ADMIN_KELAS_API_KEY` dan tanggal kedaluwarsa → mulai ulang aplikasi → nyalakan saklar lagi.
+
+### Opt-out pengingat (migrasi 0173)
+
+Profil santri (`/app/riayah/santri/:id`) punya centang *Kirim pengingat pertemuan*. Bila dimatikan
+(`santri.pengingat_opt_out = 1`), santri tidak diantrekan pengingat, dan pengingat yang sudah antre
+dibatalkan saat akan dikirim.
+
+### Riayah pindah ke Admin Kelas (guru baca saja)
+
+- Halaman riayah sekarang `/app/riayah` dan `/app/riayah/santri/:id` (menu *Akademik → Riayah Santri*,
+  hanya Admin Kelas/Super Admin; Koordinator Guru lewat menunya sendiri). Link lama `/app/guru/riayah`
+  dan `/app/guru/santri/:id` diarahkan (301).
+- Guru tidak lagi bisa menulis catatan/kontak riayah dan tidak melihat menu riayah. Guru masih bisa
+  membuka profil santri kelasnya (baca saja). Data riayah lama tetap tampil di timeline.
+- Koordinator: "perlu perhatian" per guru hanya dari penanda kehadiran dan progres; kartu cakupan
+  sapaan per guru diganti *Cakupan kontak Admin Kelas*. MCP `guru_perlu_perhatian` tidak lagi menandai
+  guru karena cakupan riayah.

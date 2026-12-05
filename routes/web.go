@@ -73,6 +73,7 @@ type Handlers struct {
 	JadwalPenawaran             *handlers.JadwalPenawaranHandler
 	Sapa                        *handlers.SapaHandler
 	Pengingat                   *handlers.PengingatHandler
+	Rapor                       *handlers.RaporHandler
 	Todo                        *handlers.TodoAdminKelasHandler
 	SapaWebhook                 *handlers.SapaWebhookHandler
 	PWA                         *handlers.PWAHandler
@@ -376,6 +377,12 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 		protected.Post("/pengingat/template", akRole, h.Pengingat.BuatTemplate)
 		protected.Put("/pengingat/template/:id", akRole, h.Pengingat.UbahTemplate)
 	}
+	if h.Rapor != nil {
+		protected.Get("/rapor-otomatis", akRole, h.Rapor.Data)
+		protected.Put("/rapor-otomatis/pengaturan", akRole, h.Rapor.SimpanPengaturan)
+		protected.Post("/rapor-otomatis/template", akRole, h.Rapor.BuatTemplate)
+		protected.Put("/rapor-otomatis/template/:id", akRole, h.Rapor.UbahTemplate)
+	}
 	if h.Sapa != nil {
 		protected.Get("/sapa-mahasantri", akRole, h.Sapa.Index)
 		protected.Get("/sapa-mahasantri/cari-santri", akRole, h.Sapa.CariSantri)
@@ -482,6 +489,8 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 
 	// Guru & Koordinator Guru routes
 	guruWorkflowRole := middlewares.RoleRequired(store, userService, "guru", "admin_kelas", "super_admin")
+	riayahReadRole := middlewares.RoleRequired(store, userService, "guru", "admin_kelas", "super_admin", "koordinator_guru")
+	riayahWriteRole := middlewares.RoleRequired(store, userService, "admin_kelas", "super_admin") // G-01: bukan guru
 	guruPersonalReadRole := middlewares.RoleRequired(store, userService, "guru", "super_admin")
 	guruWriteRole := middlewares.RoleRequired(store, userService, "guru")
 	koordinatorRole := middlewares.RoleRequired(store, userService, "koordinator_guru", "super_admin")
@@ -509,9 +518,9 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 	protected.Get("/guru/kelas/:id/riwayat-pertemuan", guruWorkflowRole, h.Pertemuan.Riwayat)
 	protected.Put("/guru/kelas/:id/absensi/:aid", guruWorkflowRole, h.Pertemuan.EditAbsensi)
 	protected.Get("/guru/kelas/:id/santri/:sid/riayah", guruWorkflowRole, h.Riayah.List)
-	protected.Post("/guru/kelas/:id/santri/:sid/riayah", guruWorkflowRole, h.Riayah.Create)
-	protected.Put("/guru/kelas/:id/santri/:sid/riayah/:rid", guruWorkflowRole, h.Riayah.Update)
-	protected.Delete("/guru/kelas/:id/santri/:sid/riayah/:rid", guruWorkflowRole, h.Riayah.Delete)
+	protected.Post("/guru/kelas/:id/santri/:sid/riayah", riayahWriteRole, h.Riayah.Create)
+	protected.Put("/guru/kelas/:id/santri/:sid/riayah/:rid", riayahWriteRole, h.Riayah.Update)
+	protected.Delete("/guru/kelas/:id/santri/:sid/riayah/:rid", riayahWriteRole, h.Riayah.Delete)
 	protected.Get("/guru/kelas/:id/santri/:sid/wa", guruWorkflowRole, h.Riayah.WALink)
 	protected.Get("/guru/kelas/:id/wa", guruWorkflowRole, h.Riayah.BroadcastWA)
 	protected.Post("/guru/tilawah", guruWriteRole, h.Guru.TilawahCheckin)
@@ -521,16 +530,20 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 	protected.Get("/guru/kunjungan/:id", guruPersonalReadRole, h.Kunjungan.GuruShow)
 	protected.Post("/guru/kunjungan/:id/tanggapan", guruWriteRole, h.Kunjungan.GuruTanggapan)
 
-	// Riayah santri — koordinator guru hanya membaca.
-	riayahReadRole := middlewares.RoleRequired(store, userService, "guru", "admin_kelas", "super_admin", "koordinator_guru")
-	riayahWriteRole := middlewares.RoleRequired(store, userService, "guru", "admin_kelas", "super_admin")
-	protected.Get("/guru/riayah", riayahReadRole, h.RiayahSantri.Index)
-	protected.Get("/guru/santri/:sid", riayahReadRole, h.RiayahSantri.Profil)
-	protected.Get("/guru/santri/:sid/rapor", riayahReadRole, h.RiayahSantri.Rapor)
-	protected.Post("/guru/santri/:sid/catatan", riayahWriteRole, h.RiayahSantri.CatatanCreate)
-	protected.Delete("/guru/santri/:sid/catatan/:rid", riayahWriteRole, h.RiayahSantri.CatatanDelete)
-	protected.Post("/guru/santri/:sid/kontak", riayahWriteRole, h.RiayahSantri.KontakCreate)
-	protected.Delete("/guru/santri/:sid/kontak/:kid", riayahWriteRole, h.RiayahSantri.KontakDelete)
+	// Riayah santri (fase 5): ditangani Admin Kelas; koordinator guru dan
+	// guru (santri kelasnya) hanya membaca. Alamat lama /guru/... diarahkan.
+	protected.Get("/riayah", riayahReadRole, h.RiayahSantri.Index)
+	protected.Get("/riayah/santri/:sid", riayahReadRole, h.RiayahSantri.Profil)
+	protected.Get("/riayah/santri/:sid/rapor", riayahReadRole, h.RiayahSantri.Rapor)
+	protected.Post("/riayah/santri/:sid/catatan", riayahWriteRole, h.RiayahSantri.CatatanCreate)
+	protected.Delete("/riayah/santri/:sid/catatan/:rid", riayahWriteRole, h.RiayahSantri.CatatanDelete)
+	protected.Post("/riayah/santri/:sid/kontak", riayahWriteRole, h.RiayahSantri.KontakCreate)
+	protected.Delete("/riayah/santri/:sid/kontak/:kid", riayahWriteRole, h.RiayahSantri.KontakDelete)
+	protected.Put("/riayah/santri/:sid/rapor-opt-out", riayahWriteRole, h.RiayahSantri.RaporOptOut)
+	protected.Put("/riayah/santri/:sid/pengingat-opt-out", riayahWriteRole, h.RiayahSantri.PengingatOptOut)
+	protected.Get("/guru/riayah", h.RiayahSantri.LamaIndex)
+	protected.Get("/guru/santri/:sid", h.RiayahSantri.LamaProfil)
+	protected.Get("/guru/santri/:sid/rapor", h.RiayahSantri.LamaRapor)
 
 	// Koordinator Guru — dashboard & direktori guru
 	protected.Get("/koordinator-guru", koordinatorRole, h.KoordinatorGuru.Dashboard)

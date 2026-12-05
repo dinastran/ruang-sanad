@@ -416,3 +416,22 @@ func TestHalamanPengingatRingkasan(t *testing.T) {
 	require.Equal(t, "pilot", h.Pengaturan.Mode)
 	require.Len(t, h.DataKurang, 1, "kelas A has no routine schedule")
 }
+
+// P-02/P-05: a santri who opted out gets no reminder, and one who opts out
+// after the reminder was queued is skipped at send time.
+func TestPengingatOptOut(t *testing.T) {
+	f := setupPengingat(t, "19:30")
+	_, err := f.db.Exec(`UPDATE santri SET pengingat_opt_out = 1 WHERE id = 1`)
+	require.NoError(t, err)
+	res := f.rencanakan(t)
+	require.Equal(t, 2, res.Dibuat)
+	_, err = f.db.Exec(`UPDATE santri SET pengingat_opt_out = 1 WHERE id = 2`)
+	require.NoError(t, err)
+	f.clock = f.wib(t, f.besok, "15:30")
+	f.kirimSemua(t)
+	require.Len(t, f.gw.delivered, 1)
+	rows := f.baris(t)
+	require.Equal(t, int64(2), rows[0].SantriID)
+	require.Equal(t, "cancelled", rows[0].Status)
+	require.Contains(t, rows[0].LastError, "tidak ingin menerima pengingat")
+}

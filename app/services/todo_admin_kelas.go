@@ -119,7 +119,7 @@ func (s *TodoAdminKelasService) Kumpulkan(ctx context.Context, actorID int64) ([
 	}
 	for _, r := range kirim {
 		sejak, umur := todoSejak(r.UpdatedAt, now)
-		judul := map[string]string{"sapa": "Sapaan", "pengingat_kelas": "Pengingat kelas", "balasan_admin": "Balasan Admin"}[r.Purpose]
+		judul := map[string]string{"sapa": "Sapaan", "pengingat_kelas": "Pengingat kelas", "balasan_admin": "Balasan Admin", "rapor": "Rapor bulanan"}[r.Purpose]
 		if judul == "" {
 			judul = r.Purpose
 		}
@@ -136,8 +136,10 @@ func (s *TodoAdminKelasService) Kumpulkan(ctx context.Context, actorID int64) ([
 		})
 	}
 
+	var cakupan models.RiayahRingkasan
 	if s.riayah != nil {
-		alpa, _, err := s.riayah.ListTindakLanjutAlpa(now.In(wib))
+		alpa, _, rr, err := s.riayah.ListTindakLanjutAlpaRingkasan(now.In(wib))
+		cakupan = rr
 		if err != nil {
 			return nil, models.TodoRingkasan{}, err
 		}
@@ -176,7 +178,8 @@ func (s *TodoAdminKelasService) Kumpulkan(ctx context.Context, actorID int64) ([
 	per[TodoDataKurang] = kurang
 
 	var bagian []models.TodoBagian
-	rk := models.TodoRingkasan{PerJenis: map[string]int{}}
+	rk := models.TodoRingkasan{PerJenis: map[string]int{}, KontakTercakup: cakupan.KontakTercakup, SantriAktif: cakupan.TotalSantri,
+		CakupanKontakPersen: cakupan.CakupanKontakPersen, CakupanKontakHari: cakupan.CakupanKontakHari}
 	for _, u := range todoUrutan {
 		items := per[u.jenis]
 		if items == nil {

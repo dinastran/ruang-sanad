@@ -139,7 +139,7 @@ func TestSapaBalasFromDashboard(t *testing.T) {
 	st, _ := f.percakapan(t, 2)
 	require.Equal(t, SapaStatusMenunggu, st)
 	var kontak int
-	require.NoError(t, f.db.QueryRow(`SELECT COUNT(*) FROM riayah_kontak WHERE santri_id = 2 AND jenis = 'sapa' AND author_user_id = 1`).Scan(&kontak))
+	require.NoError(t, f.db.QueryRow(`SELECT COUNT(*) FROM riayah_kontak WHERE santri_id = 2 AND jenis = 'percakapan' AND author_user_id = 1`).Scan(&kontak))
 	require.Equal(t, 1, kontak, "one human contact per day")
 
 	// Echo of a dashboard reply does not duplicate it.

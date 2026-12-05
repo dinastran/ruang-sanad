@@ -45,7 +45,7 @@ func (q *Queries) CreateSantriStatusLog(ctx context.Context, arg CreateSantriSta
 }
 
 const getSantriRosterByKelasID = `-- name: GetSantriRosterByKelasID :many
-SELECT id, id_mahasantri, kelas_kode, nama, jenis_kelamin, nominal, tanggal_daftar, angkatan, usia, domisili, fu, tanggal_vn, hasil_vn, masuk_grup, mulai_belajar, jumlah, level, jadwal, guru, jadwal_catatan, infaq_terakhir, keterangan_tidak_lanjut, tipe, frekuensi, is_lengkap, kelas_id, status, created_by, created_at, updated_at, no_wa, voice_note_url, keterangan_vn, email, pertemuan_awal, angkatan_kelas, status_alasan, cuti_mulai, cuti_selesai, status_alasan_kategori FROM santri
+SELECT id, id_mahasantri, kelas_kode, nama, jenis_kelamin, nominal, tanggal_daftar, angkatan, usia, domisili, fu, tanggal_vn, hasil_vn, masuk_grup, mulai_belajar, jumlah, level, jadwal, guru, jadwal_catatan, infaq_terakhir, keterangan_tidak_lanjut, tipe, frekuensi, is_lengkap, kelas_id, status, created_by, created_at, updated_at, no_wa, voice_note_url, keterangan_vn, email, pertemuan_awal, angkatan_kelas, status_alasan, cuti_mulai, cuti_selesai, status_alasan_kategori, rapor_opt_out, pengingat_opt_out FROM santri
 WHERE kelas_id = ?
 ORDER BY nama
 `
@@ -101,6 +101,8 @@ func (q *Queries) GetSantriRosterByKelasID(ctx context.Context, kelasID sql.Null
 			&i.CutiMulai,
 			&i.CutiSelesai,
 			&i.StatusAlasanKategori,
+			&i.RaporOptOut,
+			&i.PengingatOptOut,
 		); err != nil {
 			return nil, err
 		}
@@ -116,7 +118,7 @@ func (q *Queries) GetSantriRosterByKelasID(ctx context.Context, kelasID sql.Null
 }
 
 const listSantriCutiBerakhir = `-- name: ListSantriCutiBerakhir :many
-SELECT id, id_mahasantri, kelas_kode, nama, jenis_kelamin, nominal, tanggal_daftar, angkatan, usia, domisili, fu, tanggal_vn, hasil_vn, masuk_grup, mulai_belajar, jumlah, level, jadwal, guru, jadwal_catatan, infaq_terakhir, keterangan_tidak_lanjut, tipe, frekuensi, is_lengkap, kelas_id, status, created_by, created_at, updated_at, no_wa, voice_note_url, keterangan_vn, email, pertemuan_awal, angkatan_kelas, status_alasan, cuti_mulai, cuti_selesai, status_alasan_kategori FROM santri
+SELECT id, id_mahasantri, kelas_kode, nama, jenis_kelamin, nominal, tanggal_daftar, angkatan, usia, domisili, fu, tanggal_vn, hasil_vn, masuk_grup, mulai_belajar, jumlah, level, jadwal, guru, jadwal_catatan, infaq_terakhir, keterangan_tidak_lanjut, tipe, frekuensi, is_lengkap, kelas_id, status, created_by, created_at, updated_at, no_wa, voice_note_url, keterangan_vn, email, pertemuan_awal, angkatan_kelas, status_alasan, cuti_mulai, cuti_selesai, status_alasan_kategori, rapor_opt_out, pengingat_opt_out FROM santri
 WHERE status = 'cuti' AND cuti_selesai != '' AND cuti_selesai < CAST(?1 AS TEXT)
 ORDER BY id
 `
@@ -172,6 +174,8 @@ func (q *Queries) ListSantriCutiBerakhir(ctx context.Context, hariIni string) ([
 			&i.CutiMulai,
 			&i.CutiSelesai,
 			&i.StatusAlasanKategori,
+			&i.RaporOptOut,
+			&i.PengingatOptOut,
 		); err != nil {
 			return nil, err
 		}
@@ -187,7 +191,7 @@ func (q *Queries) ListSantriCutiBerakhir(ctx context.Context, hariIni string) ([
 }
 
 const listSantriCutiTerjadwal = `-- name: ListSantriCutiTerjadwal :many
-SELECT id, id_mahasantri, kelas_kode, nama, jenis_kelamin, nominal, tanggal_daftar, angkatan, usia, domisili, fu, tanggal_vn, hasil_vn, masuk_grup, mulai_belajar, jumlah, level, jadwal, guru, jadwal_catatan, infaq_terakhir, keterangan_tidak_lanjut, tipe, frekuensi, is_lengkap, kelas_id, status, created_by, created_at, updated_at, no_wa, voice_note_url, keterangan_vn, email, pertemuan_awal, angkatan_kelas, status_alasan, cuti_mulai, cuti_selesai, status_alasan_kategori FROM santri
+SELECT id, id_mahasantri, kelas_kode, nama, jenis_kelamin, nominal, tanggal_daftar, angkatan, usia, domisili, fu, tanggal_vn, hasil_vn, masuk_grup, mulai_belajar, jumlah, level, jadwal, guru, jadwal_catatan, infaq_terakhir, keterangan_tidak_lanjut, tipe, frekuensi, is_lengkap, kelas_id, status, created_by, created_at, updated_at, no_wa, voice_note_url, keterangan_vn, email, pertemuan_awal, angkatan_kelas, status_alasan, cuti_mulai, cuti_selesai, status_alasan_kategori, rapor_opt_out, pengingat_opt_out FROM santri
 WHERE status = 'aktif' AND cuti_mulai != '' AND cuti_mulai <= CAST(?1 AS TEXT)
 ORDER BY id
 `
@@ -243,6 +247,8 @@ func (q *Queries) ListSantriCutiTerjadwal(ctx context.Context, hariIni string) (
 			&i.CutiMulai,
 			&i.CutiSelesai,
 			&i.StatusAlasanKategori,
+			&i.RaporOptOut,
+			&i.PengingatOptOut,
 		); err != nil {
 			return nil, err
 		}
