@@ -361,6 +361,7 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 		protected.Get("/sapa-mahasantri", akRole, h.Sapa.Index)
 		protected.Get("/sapa-mahasantri/cari-santri", akRole, h.Sapa.CariSantri)
 		protected.Put("/sapa-mahasantri/pengaturan", akRole, h.Sapa.SimpanPengaturan)
+		protected.Put("/sapa-mahasantri/saklar", akRole, h.Sapa.Saklar)
 		protected.Post("/sapa-mahasantri/template", akRole, h.Sapa.BuatTemplate)
 		protected.Put("/sapa-mahasantri/template/:id", akRole, h.Sapa.UbahTemplate)
 		protected.Post("/sapa-mahasantri/antrean", akRole, h.Sapa.TambahAntrean)

@@ -7,6 +7,7 @@
 	import { getCSRFToken } from "@lib/utils/csrf";
 	import { untrack } from "svelte";
 	import SapaDashboard from "@components/sapa/SapaDashboard.svelte";
+	import StatusKirimAdminKelas, { type StatusKirim } from "@components/sapa/StatusKirimAdminKelas.svelte";
 
 	interface Pengaturan {
 		aktif: boolean;
@@ -19,6 +20,13 @@
 		nama_pengirim: string;
 		no_uji: string;
 		updated_at: string;
+		kirim_aktif: boolean;
+		kuota_per_jam: number;
+		kuota_harian_total: number;
+		kuota_harian_keras: number;
+		uji_sapa: boolean;
+		uji_pengingat: boolean;
+		api_key_kedaluwarsa: string;
 	}
 	interface Ringkasan {
 		tanggal: string;
@@ -73,6 +81,7 @@
 	}
 	interface Halaman {
 		pengaturan: Pengaturan;
+		status: StatusKirim;
 		ringkasan: Ringkasan;
 		hari_ini: Antrean[];
 		besok: Antrean[];
@@ -252,12 +261,24 @@
 	let form = $state<Pengaturan>({ ...props.page.pengaturan });
 	function simpanPengaturan(e: Event) {
 		e.preventDefault();
-		put("/app/sapa-mahasantri/pengaturan", { ...form, kuota_harian: Number(form.kuota_harian), jeda_min_detik: Number(form.jeda_min_detik), jeda_max_detik: Number(form.jeda_max_detik), lewati_hari: Number(form.lewati_hari) });
+		put("/app/sapa-mahasantri/pengaturan", {
+			...form,
+			kuota_harian: Number(form.kuota_harian),
+			jeda_min_detik: Number(form.jeda_min_detik),
+			jeda_max_detik: Number(form.jeda_max_detik),
+			lewati_hari: Number(form.lewati_hari),
+			kuota_per_jam: Number(form.kuota_per_jam),
+			kuota_harian_total: Number(form.kuota_harian_total),
+			kuota_harian_keras: Number(form.kuota_harian_keras),
+		});
+	}
+	function setSaklar(aktif: boolean) {
+		put("/app/sapa-mahasantri/saklar", { aktif });
 	}
 	function toggleAktif() {
 		const next = !p.pengaturan.aktif;
 		const msg = next
-			? p.pengaturan.no_uji
+			? p.pengaturan.no_uji && p.pengaturan.uji_sapa
 				? `Nyalakan dalam MODE UJI? Semua pesan dikirim ke ${p.pengaturan.no_uji}, bukan ke santri.`
 				: `Nyalakan Sapa Mahasantri? Mulai jam ${p.pengaturan.jam_mulai} WIB, ${p.pengaturan.kuota_harian} santri per hari akan menerima pesan dari nomor Admin Kelas.`
 			: "Matikan Sapa Mahasantri? Pesan yang belum terkirim hari ini tidak akan dikirim.";
@@ -790,6 +811,8 @@
 		{#if props.flash?.success}<div class="rounded-xl border border-success/20 bg-success/10 px-4 py-3 text-sm font-medium text-success">{props.flash.success}</div>{/if}
 		{#if props.flash?.error}<div class="rounded-xl border border-error/20 bg-error/10 px-4 py-3 text-sm font-medium text-error">{props.flash.error}</div>{/if}
 
+		<StatusKirimAdminKelas status={p.status} {busy} onSaklar={setSaklar} />
+
 		<!-- Hero: today's beads (focal) + the round -->
 		<div class="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
 			<section class="{card} p-5">
@@ -1081,15 +1104,29 @@
 					<label class={labelCls}>Santri per hari<input type="number" min="1" max="100" class="{field} mt-1 tabular-nums" bind:value={form.kuota_harian} /></label>
 					<label class={labelCls}>Jam mulai (WIB)<input type="time" class="{field} mt-1" bind:value={form.jam_mulai} /></label>
 					<label class={labelCls}>Jam selesai (WIB)<input type="time" class="{field} mt-1" bind:value={form.jam_selesai} /></label>
-					<label class={labelCls}>Jeda minimal (detik)<input type="number" min="60" max="3600" class="{field} mt-1 tabular-nums" bind:value={form.jeda_min_detik} /></label>
-					<label class={labelCls}>Jeda maksimal (detik)<input type="number" min="60" max="3600" class="{field} mt-1 tabular-nums" bind:value={form.jeda_max_detik} /></label>
+					<label class={labelCls}>Jeda minimal antar pesan (detik)<input type="number" min="20" max="3600" class="{field} mt-1 tabular-nums" bind:value={form.jeda_min_detik} /></label>
+					<label class={labelCls}>Jeda maksimal antar pesan (detik)<input type="number" min="20" max="3600" class="{field} mt-1 tabular-nums" bind:value={form.jeda_max_detik} /></label>
 					<label class={labelCls}>Lewati jika dikontak dalam (hari)<input type="number" min="0" max="90" class="{field} mt-1 tabular-nums" bind:value={form.lewati_hari} /></label>
 				</div>
 				<p class="text-xs text-neutral-500">Dengan {form.kuota_harian || 0} santri per hari, satu putaran {p.ringkasan.santri_aktif} santri butuh ±{form.kuota_harian ? Math.ceil(p.ringkasan.santri_aktif / Number(form.kuota_harian)) : "–"} hari. Naikkan bertahap: GOWA bukan API resmi WhatsApp, volume tinggi menaikkan risiko nomor diblokir.</p>
 				<label class={labelCls}>Nama pengirim (variabel {"{pengirim}"})<input class="{field} mt-1" bind:value={form.nama_pengirim} maxlength="60" /></label>
+				<fieldset class="space-y-3 border-t border-neutral-200/70 pt-4 dark:border-white/[0.06]">
+					<legend class="text-sm font-semibold text-neutral-900 dark:text-white">Ritme nomor Admin Kelas</legend>
+					<p class="text-xs text-neutral-500" style="text-wrap: pretty">Berlaku untuk semua pesan dari nomor ini: sapaan, pengingat kelas, dan balasan. Jeda di atas juga berlaku untuk semuanya. Setelah kuota harian total tercapai, hanya pengingat kelas dan balasan yang tetap dikirim sampai batas keras.</p>
+					<div class="grid gap-4 sm:grid-cols-3">
+						<label class={labelCls}>Kuota per jam<input type="number" min="1" max="600" class="{field} mt-1 tabular-nums" bind:value={form.kuota_per_jam} /></label>
+						<label class={labelCls}>Kuota harian total<input type="number" min="1" class="{field} mt-1 tabular-nums" bind:value={form.kuota_harian_total} /></label>
+						<label class={labelCls}>Batas keras harian<input type="number" min="1" class="{field} mt-1 tabular-nums" bind:value={form.kuota_harian_keras} /></label>
+					</div>
+					<label class="{labelCls} max-w-xs">Tanggal kedaluwarsa API key GOWA<input type="date" class="{field} mt-1" bind:value={form.api_key_kedaluwarsa} /></label>
+				</fieldset>
 				<div class="rounded-lg border border-warning/30 bg-warning/5 p-4">
 					<label class={labelCls}>Nomor uji (opsional)<input class="{field} mt-1" bind:value={form.no_uji} placeholder="mis. 0812xxxx" /></label>
-					<p class="mt-2 text-xs text-neutral-600 dark:text-neutral-400">Selama diisi, semua sapaan dikirim ke nomor ini, bukan ke santri, dan tidak dicatat sebagai kontak riayah. Kosongkan untuk mulai menyapa santri sungguhan.</p>
+					<div class="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+						<label class="inline-flex min-h-11 items-center gap-2 text-sm text-neutral-800 dark:text-neutral-200"><input type="checkbox" class="h-4 w-4 accent-brand-600" bind:checked={form.uji_sapa} disabled={!form.no_uji} />Uji sapaan</label>
+						<label class="inline-flex min-h-11 items-center gap-2 text-sm text-neutral-800 dark:text-neutral-200"><input type="checkbox" class="h-4 w-4 accent-brand-600" bind:checked={form.uji_pengingat} disabled={!form.no_uji} />Uji pengingat kelas</label>
+					</div>
+					<p class="mt-2 text-xs text-neutral-600 dark:text-neutral-400">Jenis pesan yang dicentang dikirim ke nomor uji, bukan ke santri, dan tidak dicatat sebagai kontak riayah. Balasan Admin selalu ke santri.</p>
 				</div>
 				<div class="flex items-center justify-between gap-3">
 					<p class="text-xs text-neutral-500">Device: <span class="font-mono">{p.ringkasan.perangkat || "belum diatur"}</span> · terakhir diubah {p.pengaturan.updated_at}</p>

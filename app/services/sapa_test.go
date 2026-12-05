@@ -296,7 +296,7 @@ func TestSapaTidakDobelSaatTimeout(t *testing.T) {
 		require.Equal(t, f.sender.keys[0], k, "every retry reuses the same key")
 	}
 	var status, lastErr string
-	require.NoError(t, f.db.QueryRow(`SELECT status, last_error FROM sapa_antrean WHERE ? = 'sapa:' || id`, f.sender.keys[0]).Scan(&status, &lastErr))
+	require.NoError(t, f.db.QueryRow(`SELECT status, last_error FROM sapa_antrean WHERE ? LIKE 'sapa:' || id || ':%'`, f.sender.keys[0]).Scan(&status, &lastErr))
 	require.Equal(t, "gagal", status)
 	require.Contains(t, lastErr, "tidak pasti")
 
@@ -342,7 +342,7 @@ func TestSapaAdminActions(t *testing.T) {
 	require.NoError(t, f.svc.BuatTemplate(ctx, models.SapaTemplateInput{Tema: "rutin", Nama: "X", Isi: "Halo {panggilan}, apa kabar hari ini?", IsAktif: true}))
 
 	require.Error(t, f.svc.SimpanPengaturan(ctx, 1, models.SapaPengaturan{KuotaHarian: 10, JamMulai: "20:00", JamSelesai: "09:00", JedaMinDetik: 180, JedaMaxDetik: 600, NamaPengirim: "Admin"}))
-	require.NoError(t, f.svc.SimpanPengaturan(ctx, 1, models.SapaPengaturan{Aktif: true, KuotaHarian: 10, JamMulai: "09:00", JamSelesai: "20:00", JedaMinDetik: 180, JedaMaxDetik: 600, LewatiHari: 14, NamaPengirim: "Admin Kelas"}))
+	require.NoError(t, f.svc.SimpanPengaturan(ctx, 1, models.SapaPengaturan{Aktif: true, KuotaHarian: 10, JamMulai: "09:00", JamSelesai: "20:00", JedaMinDetik: 180, JedaMaxDetik: 600, LewatiHari: 14, NamaPengirim: "Admin Kelas", KuotaPerJam: 120, KuotaHarianTotal: 400, KuotaHarianKeras: 500}))
 
 	page, err := f.svc.Halaman(ctx)
 	require.NoError(t, err)
@@ -355,4 +355,96 @@ func TestSapaAdminActions(t *testing.T) {
 	page, err = f.svc.Halaman(ctx)
 	require.NoError(t, err)
 	require.Empty(t, page.GuruTanpaJenisKelamin)
+}
+
+func sapaRitme() models.SapaPengaturan {
+	return models.SapaPengaturan{Aktif: true, KuotaHarian: 25, JamMulai: "09:00", JamSelesai: "20:00", JedaMinDetik: 20, JedaMaxDetik: 60,
+		LewatiHari: 14, NamaPengirim: "Admin Kelas", KuotaPerJam: 120, KuotaHarianTotal: 400, KuotaHarianKeras: 500}
+}
+
+func TestSimpanPengaturanRitme(t *testing.T) {
+	f := setupSapa(t)
+	ctx := context.Background()
+	require.NoError(t, f.svc.SimpanPengaturan(ctx, 1, sapaRitme()), "jeda 20–60 detik diizinkan")
+
+	cases := map[string]func(*models.SapaPengaturan){
+		"jeda di bawah 20":     func(p *models.SapaPengaturan) { p.JedaMinDetik = 19 },
+		"kuota per jam 0":      func(p *models.SapaPengaturan) { p.KuotaPerJam = 0 },
+		"kuota per jam 601":    func(p *models.SapaPengaturan) { p.KuotaPerJam = 601 },
+		"total 0":              func(p *models.SapaPengaturan) { p.KuotaHarianTotal = 0 },
+		"keras di bawah total": func(p *models.SapaPengaturan) { p.KuotaHarianKeras = 399 },
+		"tanggal key salah":    func(p *models.SapaPengaturan) { p.APIKeyKedaluwarsa = "05-03-2027" },
+		"no uji tidak valid":   func(p *models.SapaPengaturan) { p.NoUji = "abc"; p.UjiSapa = true },
+	}
+	for name, mut := range cases {
+		in := sapaRitme()
+		mut(&in)
+		require.ErrorIs(t, f.svc.SimpanPengaturan(ctx, 1, in), ErrSapaInput, name)
+	}
+
+	in := sapaRitme()
+	in.KuotaPerJam, in.KuotaHarianTotal, in.KuotaHarianKeras = 90, 300, 450
+	in.NoUji, in.UjiSapa, in.UjiPengingat, in.APIKeyKedaluwarsa = "0899-0000-000", false, true, "2027-03-05"
+	require.NoError(t, f.svc.SimpanPengaturan(ctx, 1, in))
+	got, err := f.q.GetSapaPengaturan(ctx)
+	require.NoError(t, err)
+	require.EqualValues(t, 90, got.KuotaPerJam)
+	require.EqualValues(t, 300, got.KuotaHarianTotal)
+	require.EqualValues(t, 450, got.KuotaHarianKeras)
+	require.EqualValues(t, 0, got.UjiSapa)
+	require.EqualValues(t, 1, got.UjiPengingat)
+	require.Equal(t, "2027-03-05", got.ApiKeyKedaluwarsa)
+	require.EqualValues(t, 1, got.KirimAktif, "the emergency switch is not part of the settings form")
+
+	// Without a test number no test mode can be on.
+	in.NoUji = ""
+	require.NoError(t, f.svc.SimpanPengaturan(ctx, 1, in))
+	got, err = f.q.GetSapaPengaturan(ctx)
+	require.NoError(t, err)
+	require.EqualValues(t, 0, got.UjiPengingat)
+}
+
+func TestSapaSaklarDanStatus(t *testing.T) {
+	f := setupSapa(t)
+	ctx := context.Background()
+	require.NoError(t, f.svc.SetSaklar(ctx, 1, false))
+	page, err := f.svc.Halaman(ctx)
+	require.NoError(t, err)
+	require.False(t, page.Pengaturan.KirimAktif)
+	require.False(t, page.Status.KirimAktif)
+	require.Contains(t, page.Status.Catatan, "saklar darurat")
+
+	require.NoError(t, f.svc.SetSaklar(ctx, 1, true))
+	_, err = f.db.Exec(`UPDATE sapa_pengaturan SET api_key_kedaluwarsa = '2026-12-11'`)
+	require.NoError(t, err)
+	page, err = f.svc.Halaman(ctx)
+	require.NoError(t, err)
+	require.True(t, page.Status.KirimAktif)
+	require.True(t, page.Status.NomorTerhubung)
+	require.NotNil(t, page.Status.KeyKedaluwarsaHari)
+	require.EqualValues(t, 10, *page.Status.KeyKedaluwarsaHari)
+}
+
+// Admin's explicit "kirim ulang" after a failed send goes out once, with a
+// new key (the earlier key is spent on the failed attempt).
+func TestSapaKirimUlangSetelahGagal(t *testing.T) {
+	f := setupSapa(t)
+	f.setAktif(t)
+	ctx := context.Background()
+	f.sender.err = &GowaAPIError{Status: 400, Code: "INVALID", Permanent: true}
+	_, err := f.tick(ctx)
+	require.NoError(t, err)
+	var id int64
+	require.NoError(t, f.db.QueryRow(`SELECT id FROM sapa_antrean WHERE status = 'gagal'`).Scan(&id))
+
+	f.sender.err = nil
+	require.NoError(t, f.svc.KirimUlang(ctx, id))
+	for i := 0; i < 3; i++ {
+		f.clock = f.clock.Add(2 * time.Minute)
+		_, err = f.tick(ctx)
+		require.NoError(t, err)
+	}
+	var status string
+	require.NoError(t, f.db.QueryRow(`SELECT status FROM sapa_antrean WHERE id = ?`, id).Scan(&status))
+	require.Equal(t, "terkirim", status)
 }

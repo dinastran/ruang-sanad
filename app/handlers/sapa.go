@@ -68,6 +68,21 @@ func (h *SapaHandler) SimpanPengaturan(c *fiber.Ctx) error {
 	return h.done(c, h.sapa.SimpanPengaturan(c.UserContext(), userID(c), in), "Pengaturan disimpan")
 }
 
+// Saklar is the emergency switch for every send from the Admin Kelas number.
+func (h *SapaHandler) Saklar(c *fiber.Ctx) error {
+	var in struct {
+		Aktif bool `json:"aktif"`
+	}
+	if err := c.BodyParser(&in); err != nil {
+		return h.done(c, errors.Join(services.ErrSapaInput, errors.New("saklar tidak valid")), "")
+	}
+	msg := "Kiriman nomor Admin Kelas dihentikan"
+	if in.Aktif {
+		msg = "Kiriman nomor Admin Kelas berjalan lagi"
+	}
+	return h.done(c, h.sapa.SetSaklar(c.UserContext(), userID(c), in.Aktif), msg)
+}
+
 func (h *SapaHandler) BuatTemplate(c *fiber.Ctx) error {
 	var in models.SapaTemplateInput
 	if err := c.BodyParser(&in); err != nil {

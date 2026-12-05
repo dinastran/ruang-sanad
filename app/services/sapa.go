@@ -648,7 +648,7 @@ func (s *SapaService) antrekan(ctx context.Context, a queries.SapaAntrean, set q
 		}
 		_, _, err = s.outbox.Enqueue(ctx, q, AKEnqueue{
 			Purpose: SapaPurpose, ToPhone: phone, Body: a.Pesan, RefType: "sapa_antrean", RefID: a.ID,
-			SantriID: a.SantriID, IdempotencyKey: fmt.Sprintf("sapa:%d", a.ID), Prioritas: sapaPrioritasKirim,
+			SantriID: a.SantriID, IdempotencyKey: fmt.Sprintf("sapa:%d:%d", a.ID, a.Percobaan+1), Prioritas: sapaPrioritasKirim,
 			NotBefore: now, KirimPalingLambat: &batas,
 		})
 		if err == nil {
@@ -767,6 +767,9 @@ func sapaPengaturanModel(p queries.SapaPengaturan) models.SapaPengaturan {
 		Aktif: p.Aktif == 1, KuotaHarian: p.KuotaHarian, JamMulai: p.JamMulai, JamSelesai: p.JamSelesai,
 		JedaMinDetik: p.JedaMinDetik, JedaMaxDetik: p.JedaMaxDetik, LewatiHari: p.LewatiHari,
 		NamaPengirim: p.NamaPengirim, NoUji: p.NoUji, UpdatedAt: formatWIB(p.UpdatedAt),
+		KirimAktif: p.KirimAktif == 1, KuotaPerJam: p.KuotaPerJam, KuotaHarianTotal: p.KuotaHarianTotal,
+		KuotaHarianKeras: p.KuotaHarianKeras, UjiSapa: p.UjiSapa == 1, UjiPengingat: p.UjiPengingat == 1,
+		APIKeyKedaluwarsa: p.ApiKeyKedaluwarsa,
 	}
 }
 
@@ -804,6 +807,13 @@ func (s *SapaService) Halaman(ctx context.Context) (models.SapaHalaman, error) {
 		return models.SapaHalaman{}, err
 	}
 	out := models.SapaHalaman{Pengaturan: sapaPengaturanModel(set), TanggalBesok: besok, Variabel: SapaVariabel}
+	if s.outbox != nil {
+		if out.Status, err = s.outbox.Status(ctx); err != nil {
+			return out, err
+		}
+	} else {
+		out.Status = models.AdminKelasKirimStatus{KirimAktif: set.KirimAktif == 1, Catatan: "mesin kirim Admin Kelas belum dipasang"}
+	}
 	if out.HariIni, err = s.antrean(ctx, hariIni); err != nil {
 		return out, err
 	}
@@ -904,10 +914,22 @@ func (s *SapaService) SimpanPengaturan(ctx context.Context, actorID int64, in mo
 		return sapaInputErr("jam kirim harus format HH:MM")
 	case in.JamMulai >= in.JamSelesai:
 		return sapaInputErr("jam mulai harus sebelum jam selesai")
-	case in.JedaMinDetik < 60 || in.JedaMaxDetik > 3600 || in.JedaMaxDetik < in.JedaMinDetik:
-		return sapaInputErr("jeda 60–3600 detik, dan jeda maksimal tidak boleh lebih kecil dari minimal")
+	case in.JedaMinDetik < 20 || in.JedaMaxDetik > 3600 || in.JedaMaxDetik < in.JedaMinDetik:
+		return sapaInputErr("jeda 20–3600 detik, dan jeda maksimal tidak boleh lebih kecil dari minimal")
 	case in.LewatiHari < 0 || in.LewatiHari > 90:
 		return sapaInputErr("lewati santri yang sudah dikontak: 0–90 hari")
+	case in.KuotaPerJam < 1 || in.KuotaPerJam > 600:
+		return sapaInputErr("kuota per jam nomor Admin Kelas 1–600")
+	case in.KuotaHarianTotal < 1:
+		return sapaInputErr("kuota harian total minimal 1")
+	case in.KuotaHarianKeras < in.KuotaHarianTotal:
+		return sapaInputErr("batas keras harian tidak boleh lebih kecil dari kuota harian total")
+	}
+	in.APIKeyKedaluwarsa = strings.TrimSpace(in.APIKeyKedaluwarsa)
+	if in.APIKeyKedaluwarsa != "" {
+		if _, err := time.Parse("2006-01-02", in.APIKeyKedaluwarsa); err != nil {
+			return sapaInputErr("tanggal kedaluwarsa API key harus format YYYY-MM-DD")
+		}
 	}
 	nama := strings.TrimSpace(in.NamaPengirim)
 	if nama == "" || utf8.RuneCountInString(nama) > 60 {
@@ -923,21 +945,29 @@ func (s *SapaService) SimpanPengaturan(ctx context.Context, actorID int64, in mo
 	if in.Aktif {
 		aktif = 1
 	}
-	cur, err := s.querier.GetSapaPengaturan(ctx)
-	if err != nil {
-		return err
-	}
-	ujiSapa := int64(0)
-	if uji != "" {
-		ujiSapa = 1
+	// Test mode is per message kind and needs a test number.
+	flag := func(b bool) int64 {
+		if b && uji != "" {
+			return 1
+		}
+		return 0
 	}
 	return s.querier.UpdateSapaPengaturan(ctx, queries.UpdateSapaPengaturanParams{
 		Aktif: aktif, KuotaHarian: in.KuotaHarian, JamMulai: in.JamMulai, JamSelesai: in.JamSelesai,
 		JedaMinDetik: in.JedaMinDetik, JedaMaxDetik: in.JedaMaxDetik, LewatiHari: in.LewatiHari,
 		NamaPengirim: nama, NoUji: uji, UpdatedBy: sql.NullInt64{Int64: actorID, Valid: actorID > 0}, UpdatedAt: s.nowUTC(),
-		KuotaPerJam: cur.KuotaPerJam, KuotaHarianTotal: cur.KuotaHarianTotal, KuotaHarianKeras: cur.KuotaHarianKeras,
-		UjiSapa: ujiSapa, UjiPengingat: cur.UjiPengingat, ApiKeyKedaluwarsa: cur.ApiKeyKedaluwarsa,
+		KuotaPerJam: in.KuotaPerJam, KuotaHarianTotal: in.KuotaHarianTotal, KuotaHarianKeras: in.KuotaHarianKeras,
+		UjiSapa: flag(in.UjiSapa), UjiPengingat: flag(in.UjiPengingat), ApiKeyKedaluwarsa: in.APIKeyKedaluwarsa,
 	})
+}
+
+// SetSaklar is the emergency switch for every send from the Admin Kelas number.
+func (s *SapaService) SetSaklar(ctx context.Context, actorID int64, aktif bool) error {
+	v := int64(0)
+	if aktif {
+		v = 1
+	}
+	return s.querier.SetSapaKirimAktif(ctx, queries.SetSapaKirimAktifParams{KirimAktif: v, UpdatedBy: sql.NullInt64{Int64: actorID, Valid: actorID > 0}, UpdatedAt: s.nowUTC()})
 }
 
 func sapaValidTemplate(in *models.SapaTemplateInput) error {

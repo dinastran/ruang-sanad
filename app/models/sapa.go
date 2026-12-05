@@ -13,6 +13,14 @@ type SapaPengaturan struct {
 	NamaPengirim string `json:"nama_pengirim"`
 	NoUji        string `json:"no_uji"`
 	UpdatedAt    string `json:"updated_at"`
+	// Shared send engine for the Admin Kelas number.
+	KirimAktif        bool   `json:"kirim_aktif"`
+	KuotaPerJam       int64  `json:"kuota_per_jam"`
+	KuotaHarianTotal  int64  `json:"kuota_harian_total"`
+	KuotaHarianKeras  int64  `json:"kuota_harian_keras"`
+	UjiSapa           bool   `json:"uji_sapa"`
+	UjiPengingat      bool   `json:"uji_pengingat"`
+	APIKeyKedaluwarsa string `json:"api_key_kedaluwarsa"`
 }
 
 type SapaTemplate struct {
@@ -81,14 +89,15 @@ type SapaOptout struct {
 }
 
 type SapaHalaman struct {
-	Pengaturan   SapaPengaturan    `json:"pengaturan"`
-	Ringkasan    SapaRingkasan     `json:"ringkasan"`
-	HariIni      []SapaAntreanItem `json:"hari_ini"`
-	Besok        []SapaAntreanItem `json:"besok"`
-	TanggalBesok string            `json:"tanggal_besok"`
-	Template     []SapaTemplate    `json:"template"`
-	Optout       []SapaOptout      `json:"optout"`
-	Variabel     []string          `json:"variabel"`
+	Pengaturan   SapaPengaturan        `json:"pengaturan"`
+	Status       AdminKelasKirimStatus `json:"status"`
+	Ringkasan    SapaRingkasan         `json:"ringkasan"`
+	HariIni      []SapaAntreanItem     `json:"hari_ini"`
+	Besok        []SapaAntreanItem     `json:"besok"`
+	TanggalBesok string                `json:"tanggal_besok"`
+	Template     []SapaTemplate        `json:"template"`
+	Optout       []SapaOptout          `json:"optout"`
+	Variabel     []string              `json:"variabel"`
 	// GuruTanpaJenisKelamin: guru aktif yang jenis kelaminnya kosong, sehingga
 	// {guru} tampil tanpa Ustadz/Ustadzah.
 	GuruTanpaJenisKelamin []string `json:"guru_tanpa_jenis_kelamin"`
