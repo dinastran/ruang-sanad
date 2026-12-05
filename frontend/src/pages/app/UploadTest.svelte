@@ -285,9 +285,9 @@
 			</div>
 			<div class="flex items-start justify-between gap-4 flex-wrap">
 				<div>
-					<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white mb-2 tracking-tight">File Upload Test</h1>
+					<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white mb-2 tracking-tight">File Upload Test</h1>
 					<p class="text-neutral-600 dark:text-neutral-400 max-w-xl">
-						Test the TUS resumable upload protocol. Big files, chunked uploads, progress tracking —
+						Test the TUS resumable upload protocol. Big files, chunked uploads, progress tracking,
 						all powered by <a href="https://github.com/maulanashalihin/tusdfiber" target="_blank" rel="noopener" class="text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300 font-medium underline underline-offset-2">tusdfiber</a>.
 					</p>
 				</div>
@@ -301,15 +301,15 @@
 		<div class="grid grid-cols-3 gap-4" in:fly={{ y: 20, duration: 600 }}>
 			<div class="rounded-2xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 p-5">
 				<p class="text-sm text-neutral-500 dark:text-neutral-400 mb-1">Uploaded Files</p>
-				<p class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white font-mono">{totalUploaded}</p>
+				<p class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tabular-nums lining-nums">{totalUploaded}</p>
 			</div>
 			<div class="rounded-2xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 p-5">
 				<p class="text-sm text-neutral-500 dark:text-neutral-400 mb-1">Total Size</p>
-				<p class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white font-mono">{formatBytes(totalBytes)}</p>
+				<p class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tabular-nums lining-nums">{formatBytes(totalBytes)}</p>
 			</div>
 			<div class="rounded-2xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 p-5">
 				<p class="text-sm text-neutral-500 dark:text-neutral-400 mb-1">Active Uploads</p>
-				<p class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white font-mono">{activeUploads}</p>
+				<p class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tabular-nums lining-nums">{activeUploads}</p>
 			</div>
 		</div>
 
@@ -325,7 +325,7 @@
 				</div>
 				<div class="text-center">
 					<p class="text-lg font-semibold text-neutral-900 dark:text-white mb-1">{isDragOver ? "Drop files here" : "Drop files or click to upload"}</p>
-					<p class="text-sm text-neutral-500 dark:text-neutral-400">Any file type — up to 1GB per upload via TUS resumable protocol</p>
+					<p class="text-sm text-neutral-500 dark:text-neutral-400">Any file type, up to 1GB per upload via TUS resumable protocol</p>
 				</div>
 			</button>
 		</div>
@@ -386,7 +386,7 @@
 			<div class="rounded-2xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 p-12 text-center" in:fly={{ y: 20, duration: 700, delay: 200 }}>
 				<div class="w-16 h-16 rounded-2xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center mx-auto mb-4"><Upload class="w-8 h-8 text-neutral-500" /></div>
 				<h3 class="text-lg font-semibold text-neutral-900 dark:text-white mb-2">No uploads yet</h3>
-				<p class="text-neutral-500 dark:text-neutral-400 max-w-md mx-auto text-sm">Drag & drop files above or click the drop zone to select files. Uploads use the TUS resumable protocol — you can pause and resume big uploads.</p>
+				<p class="text-neutral-500 dark:text-neutral-400 max-w-md mx-auto text-sm">Drag & drop files above or click the drop zone to select files. Uploads use the TUS resumable protocol, so you can pause and resume big uploads.</p>
 			</div>
 		{/if}
 
@@ -399,8 +399,8 @@
 			<div class="grid sm:grid-cols-2 gap-3 text-sm">
 				{#each tusEndpoints as item}
 					<div class="flex items-center gap-3 p-2.5 rounded-lg bg-neutral-50 dark:bg-neutral-900/50 border border-neutral-200/80 dark:border-white/[0.04]">
-						<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-bold {item.method === 'GET' ? 'bg-green-500/10 text-green-600 dark:text-green-400' : item.method === 'POST' ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400' : item.method === 'PATCH' ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400' : item.method === 'DELETE' ? 'bg-red-500/10 text-red-600 dark:text-red-400' : 'bg-neutral-200/80 dark:bg-neutral-700 text-neutral-600 dark:text-neutral-400'}">{item.method}</span>
-						<code class="text-xs text-neutral-700 dark:text-neutral-300 font-mono shrink min-w-0 truncate">{item.path}</code>
+						<span class="inline-flex items-center px-2 py-0.5 rounded text-xs tabular-nums lining-nums font-bold {item.method === 'GET' ? 'bg-green-500/10 text-green-600 dark:text-green-400' : item.method === 'POST' ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400' : item.method === 'PATCH' ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400' : item.method === 'DELETE' ? 'bg-red-500/10 text-red-600 dark:text-red-400' : 'bg-neutral-200/80 dark:bg-neutral-700 text-neutral-600 dark:text-neutral-400'}">{item.method}</span>
+						<code class="text-xs text-neutral-700 dark:text-neutral-300 tabular-nums lining-nums shrink min-w-0 truncate">{item.path}</code>
 						<span class="text-neutral-500 dark:text-neutral-400 ml-auto shrink-0">{item.desc}</span>
 					</div>
 				{/each}

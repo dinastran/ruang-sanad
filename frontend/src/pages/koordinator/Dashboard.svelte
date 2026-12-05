@@ -111,8 +111,9 @@
 <AppLayout {user} group="koordinator">
 	<div class="mx-auto max-w-3xl space-y-6 px-4 pt-6 pb-10 sm:px-6 sm:pt-8">
 		<header>
-			<p class="text-sm text-neutral-500 dark:text-neutral-400">{tanggalPanjang(d?.tanggal ?? "")}</p>
-			<h1 class="mt-1 text-2xl font-bold tracking-tight text-neutral-900 dark:text-white">Assalamu'alaikum{user?.name ? `, ${user.name}` : ""}</h1>
+			<p class="text-sm font-medium text-neutral-600 dark:text-neutral-300">{tanggalPanjang(d?.tanggal ?? "")}</p>
+			<h1 class="mt-2 text-[clamp(1.75rem,4vw,2.4rem)] leading-[1.12] text-neutral-900 dark:text-neutral-50">Assalamu'alaikum{#if user?.name}, <em class="font-medium text-gold-600 dark:text-gold-300">{user.name}</em>{/if}</h1>
+			<div class="ornament mt-4 max-w-[160px]" aria-hidden="true"><span class="block h-1.5 w-1.5 rotate-45 bg-gold-500"></span></div>
 		</header>
 
 		{#if flash?.success}<div role="status" class="rounded-xl border border-success/20 bg-success/10 p-4 text-sm font-medium text-emerald-700 dark:text-emerald-400">{flash.success}</div>{/if}

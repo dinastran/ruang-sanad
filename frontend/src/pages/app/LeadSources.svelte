@@ -61,9 +61,9 @@
 	}
 
 	const panel = "rounded-xl border border-neutral-200/80 bg-white dark:border-white/[0.07] dark:bg-neutral-925/60";
-	const field = "h-9 w-full rounded-md border border-neutral-200 bg-neutral-50 px-2.5 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 dark:border-white/10 dark:bg-neutral-950 dark:text-white";
-	const btn = "inline-flex h-9 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50";
-	const btnPrimary = btn + " bg-brand-600 text-white hover:bg-brand-700 dark:bg-brand-500";
+	const field = "h-9 w-full rounded-md border border-neutral-200 bg-neutral-50 px-2.5 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/35 dark:border-white/10 dark:bg-neutral-950 dark:text-white";
+	const btn = "inline-flex h-9 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 disabled:opacity-50";
+	const btnPrimary = btn + " bg-brand-700 text-white hover:bg-brand-800 dark:bg-gold-500 dark:text-neutral-950";
 	const btnGhost = btn + " border border-neutral-200 text-neutral-700 hover:bg-neutral-50 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/[0.04]";
 	const lbl = "block text-[11px] font-medium text-neutral-500 dark:text-neutral-400";
 </script>
@@ -135,7 +135,7 @@
 									<p class="mt-0.5 text-xs text-amber-700 dark:text-amber-400">URL LP belum diisi. Event Meta CAPI dari sumber ini memakai URL default (META_CAPI_EVENT_SOURCE_URL) bila ada; tanpa URL, Meta bisa memblokir event.</p>
 								{/if}
 							</div>
-							<a href={`/app/leads?status=all&sumber=${s.id}`} use:inertia class="shrink-0 rounded text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+							<a href={`/app/leads?status=all&sumber=${s.id}`} use:inertia class="shrink-0 rounded text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500">
 								<span class="block text-xl font-semibold tabular-nums text-neutral-950 dark:text-white">{fmt(s.total_leads)}</span>
 								<span class="block text-[11px] text-brand-700 hover:underline dark:text-brand-400">lead tercatat</span>
 							</a>
@@ -150,7 +150,7 @@
 									{#each s.patterns as p (p.id)}
 										<li class="inline-flex max-w-full items-center gap-1 rounded-md border border-neutral-200 bg-neutral-50 py-1 pl-2 pr-1 text-xs text-neutral-700 dark:border-white/10 dark:bg-white/[0.03] dark:text-neutral-300">
 											<span class="break-words">“{p.teks}”</span>
-											{#if canEdit}<button type="button" class="rounded p-0.5 text-neutral-400 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500" aria-label={`Hapus teks pemicu ${p.teks}`} disabled={busy} onclick={() => removePattern(p)}><X size={12} /></button>{/if}
+											{#if canEdit}<button type="button" class="rounded p-0.5 text-neutral-400 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500" aria-label={`Hapus teks pemicu ${p.teks}`} disabled={busy} onclick={() => removePattern(p)}><X size={12} /></button>{/if}
 										</li>
 									{/each}
 								</ul>

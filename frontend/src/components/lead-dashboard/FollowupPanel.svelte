@@ -15,7 +15,7 @@
 			<p class="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">Follow-up yang terkirim dalam periode.</p>
 		</div>
 		{#if canApproveFollowup}
-			<a href="/app/leads/followups" use:inertia class="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-brand-700 transition-colors hover:bg-brand-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-brand-400">Kelola <ArrowUpRight size={13} /></a>
+			<a href="/app/leads/followups" use:inertia class="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-brand-700 transition-colors hover:bg-brand-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:text-brand-400">Kelola <ArrowUpRight size={13} /></a>
 		{/if}
 	</div>
 

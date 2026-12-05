@@ -671,7 +671,7 @@
 					</div>
 					<div class="min-w-0">
 						<div class="flex items-center gap-2.5 flex-wrap mb-1">
-							<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight break-words">{kelas.nama_kelas}</h1>
+							<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white tracking-tight break-words">{kelas.nama_kelas}</h1>
 							<GenderBadge gender={kelas.jenis_kelamin} />
 							{#if kelas.is_aktif}
 								<span class="px-2 py-0.5 rounded-md bg-green-500/10 text-green-700 dark:text-green-400 text-xs font-semibold">Aktif</span>
@@ -760,7 +760,7 @@
 							</div>
 							<p class="mt-1 max-w-2xl text-xs leading-5 text-neutral-600 dark:text-neutral-400">Slot di bawah menjadi sumber jadwal mingguan otomatis untuk Guru dan Monitoring Koordinator. Satu kelas boleh memiliki beberapa jadwal dalam satu pekan.</p>
 						</div>
-						<button onclick={openRoutineModal} class="shrink-0 rounded-xl bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-700 dark:bg-brand-500 dark:hover:bg-brand-400">
+						<button onclick={openRoutineModal} class="shrink-0 rounded-xl bg-brand-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-800 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400">
 							{jadwal_rutin.length > 0 ? "Atur jadwal rutin" : "Aktifkan jadwal rutin"}
 						</button>
 					</div>
@@ -785,7 +785,7 @@
 								<h3 class="text-sm font-semibold text-neutral-900 dark:text-white">Progres materi per mahasantri</h3>
 								<p class="mt-1 text-xs text-neutral-600 dark:text-neutral-400">Gunakan untuk kelas seperti Talaqqi ketika batas materi setiap mahasantri berbeda.</p>
 							</div>
-							<button onclick={toggleMateriIndividual} disabled={isMateriIndividualLoading} class="inline-flex items-center justify-center rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors disabled:cursor-wait disabled:opacity-50 {kelas.materi_individual ? 'bg-brand-600 text-white hover:bg-brand-700 dark:bg-brand-500 dark:hover:bg-brand-400' : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700'}">
+							<button onclick={toggleMateriIndividual} disabled={isMateriIndividualLoading} class="inline-flex items-center justify-center rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors disabled:cursor-wait disabled:opacity-50 {kelas.materi_individual ? 'bg-brand-700 text-white hover:bg-brand-800 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400' : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700'}">
 								{kelas.materi_individual ? "Aktif" : "Nonaktif"}
 							</button>
 						</div>
@@ -803,7 +803,7 @@
 										Bila level terlambat diganti sehingga nomornya mulai dari 1 lagi, koreksi di sini. Nomor total dan tagihan tidak berubah.
 									</p>
 								</div>
-								<button onclick={openKoreksiLevel} disabled={koreksi_level.ada_pertemuan_berlangsung} class="shrink-0 rounded-xl bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-brand-500 dark:hover:bg-brand-400">Koreksi nomor level</button>
+								<button onclick={openKoreksiLevel} disabled={koreksi_level.ada_pertemuan_berlangsung} class="shrink-0 rounded-xl bg-brand-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400">Koreksi nomor level</button>
 							</div>
 							{#if koreksi_level.ada_pertemuan_berlangsung}
 								<p class="mt-3 text-xs text-amber-700 dark:text-amber-400">Koreksi sementara diblokir karena ada pertemuan yang sedang berlangsung.</p>
@@ -820,11 +820,11 @@
 								<p class="mt-1 text-xs text-neutral-600 dark:text-neutral-400">Isi nomor pertemuan riil kelas lama. Pertemuan berikutnya akan menjadi {pertemuanTerakhir + 1}, dan periode tagihan tetap mengikuti nomor riil.</p>
 							</div>
 							<div class="flex items-center gap-2">
-								<input type="number" min="0" bind:value={pertemuanTerakhir} disabled={has_pertemuan} aria-label="Pertemuan terakhir sebelum sistem" class="w-24 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-mono text-neutral-900 outline-none focus:border-brand-400 disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-700 dark:bg-neutral-800 dark:text-white" />
+								<input type="number" min="0" bind:value={pertemuanTerakhir} disabled={has_pertemuan} aria-label="Pertemuan terakhir sebelum sistem" class="w-24 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm tabular-nums lining-nums text-neutral-900 outline-none focus:border-gold-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-700 dark:bg-neutral-800 dark:text-white" />
 								{#if has_pertemuan}
 									<button onclick={openKoreksiPertemuan} disabled={!koreksi_pertemuan || koreksi_pertemuan.ada_pertemuan_berlangsung} class="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-sm font-semibold text-amber-700 hover:bg-amber-500/15 disabled:cursor-not-allowed disabled:opacity-50 dark:text-amber-400">Koreksi nomor total</button>
 								{:else}
-									<button onclick={simpanPertemuanTerakhir} disabled={isPertemuanLoading || pertemuanTerakhir < 0} class="rounded-xl bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50 dark:bg-brand-500 dark:hover:bg-brand-400">Simpan</button>
+									<button onclick={simpanPertemuanTerakhir} disabled={isPertemuanLoading || pertemuanTerakhir < 0} class="rounded-xl bg-brand-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400">Simpan</button>
 								{/if}
 							</div>
 						</div>
@@ -860,7 +860,7 @@
 				<div class="mt-6 pt-6 border-t border-neutral-200/80 dark:border-white/[0.04]">
 					<div class="flex items-center justify-between mb-2">
 						<span class="text-sm font-medium text-neutral-700 dark:text-neutral-300">Kapasitas</span>
-						<span class="text-sm font-mono text-neutral-700 dark:text-neutral-300">
+						<span class="text-sm tabular-nums lining-nums text-neutral-700 dark:text-neutral-300">
 							{kelas.jumlah_santri} / {kelas.kapasitas}
 							<span class="text-neutral-500 ml-1">({capacityPercent}%)</span>
 						</span>
@@ -880,13 +880,13 @@
 								step="1"
 								bind:value={kapasitasBaru}
 								aria-label="Kapasitas maksimal kelas"
-								class="mt-1.5 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-mono text-neutral-900 outline-none focus:border-brand-400 dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
+								class="mt-1.5 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm tabular-nums lining-nums text-neutral-900 outline-none focus:border-gold-500 dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
 							/>
 						</label>
 						<button
 							onclick={simpanKapasitas}
 							disabled={isKapasitasLoading || !Number.isInteger(Number(kapasitasBaru)) || Number(kapasitasBaru) < Math.max(1, kelas.jumlah_santri) || Number(kapasitasBaru) === kelas.kapasitas}
-							class="rounded-xl bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-brand-500 dark:hover:bg-brand-400"
+							class="rounded-xl bg-brand-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400"
 						>
 							{isKapasitasLoading ? "Menyimpan..." : "Simpan kapasitas"}
 						</button>
@@ -910,7 +910,7 @@
 
 				{#if kelas.guru_nama}
 					<div class="flex items-center gap-3 p-3 rounded-xl bg-brand-400/5 border border-brand-400/15 mb-4">
-						<div class="w-9 h-9 rounded-full bg-brand-600 dark:bg-brand-500 flex items-center justify-center text-white font-bold text-sm shrink-0">
+						<div class="w-9 h-9 rounded-full bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 flex items-center justify-center text-white font-bold text-sm shrink-0">
 							{kelas.guru_nama.charAt(0).toUpperCase()}
 						</div>
 						<div class="min-w-0">
@@ -930,7 +930,7 @@
 				<div class="relative">
 					<button
 						onclick={() => (showGuruDropdown = !showGuruDropdown)}
-						class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold transition-all dark:bg-brand-500 dark:hover:bg-brand-400 shadow-lg shadow-brand-600/25 text-sm"
+						class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-semibold transition-all dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 shadow-lg shadow-brand-600/25 text-sm"
 					>
 						<UserCheck class="w-4 h-4" />
 						Assign Guru
@@ -964,19 +964,19 @@
 		<div class="grid grid-cols-2 sm:grid-cols-4 gap-4" in:fly={{ y: 20, duration: 600, delay: 100 }}>
 			<div class="rounded-2xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 p-5">
 				<p class="text-sm text-neutral-500 dark:text-neutral-400 mb-1">Aktif</p>
-				<p class="text-3xl font-bold text-green-600 dark:text-green-400 font-mono">{santriAktif.length}</p>
+				<p class="text-3xl font-bold text-green-600 dark:text-green-400 tabular-nums lining-nums">{santriAktif.length}</p>
 			</div>
 			<div class="rounded-2xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 p-5">
 				<p class="text-sm text-neutral-500 dark:text-neutral-400 mb-1">Cuti</p>
-				<p class="text-3xl font-bold text-amber-600 dark:text-amber-400 font-mono">{santriCuti.length}</p>
+				<p class="text-3xl font-bold text-amber-600 dark:text-amber-400 tabular-nums lining-nums">{santriCuti.length}</p>
 			</div>
 			<div class="rounded-2xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 p-5">
 				<p class="text-sm text-neutral-500 dark:text-neutral-400 mb-1">Nonaktif</p>
-				<p class="text-3xl font-bold text-neutral-600 dark:text-neutral-300 font-mono">{santriNonaktif.length}</p>
+				<p class="text-3xl font-bold text-neutral-600 dark:text-neutral-300 tabular-nums lining-nums">{santriNonaktif.length}</p>
 			</div>
 			<div class="rounded-2xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 p-5">
 				<p class="text-sm text-neutral-500 dark:text-neutral-400 mb-1">Tidak Lanjut</p>
-				<p class="text-3xl font-bold text-red-600 dark:text-red-400 font-mono">{santriTidakLanjut.length}</p>
+				<p class="text-3xl font-bold text-red-600 dark:text-red-400 tabular-nums lining-nums">{santriTidakLanjut.length}</p>
 			</div>
 		</div>
 
@@ -988,7 +988,7 @@
 					<span class="text-sm font-normal text-neutral-500">({santriAktif.length} aktif{santriCuti.length > 0 ? `, ${santriCuti.length} cuti` : ""})</span>
 				</div>
 				{#if selectedSantri.length > 0}
-					<button onclick={() => openLevelSantriModal(selectedSantri)} class="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-700 dark:bg-brand-500 dark:hover:bg-brand-400">
+					<button onclick={() => openLevelSantriModal(selectedSantri)} class="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-800 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400">
 						<ArrowUpCircle class="w-4 h-4" />
 						Ganti level ({selectedSantri.length} santri)
 					</button>
@@ -1001,7 +1001,7 @@
 						<thead>
 							<tr class="text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider bg-neutral-50 dark:bg-neutral-900/50">
 								<th class="pl-6 py-3 w-10">
-									<input type="checkbox" checked={santriRoster.length > 0 && selectedSantri.length === santriRoster.length} onchange={toggleSemuaSantri} aria-label="Pilih semua santri" class="h-4 w-4 rounded border-neutral-300 text-brand-600 focus:ring-brand-400 dark:border-neutral-600" />
+									<input type="checkbox" checked={santriRoster.length > 0 && selectedSantri.length === santriRoster.length} onchange={toggleSemuaSantri} aria-label="Pilih semua santri" class="h-4 w-4 rounded border-neutral-300 text-brand-600 focus:ring-gold-500 dark:border-neutral-600" />
 								</th>
 								<th class="text-left px-6 py-3 w-12">No</th>
 								<th class="text-left px-6 py-3">ID Mahasantri</th>
@@ -1017,9 +1017,9 @@
 							{#each santriRoster as s, i (s.id)}
 								<tr class="hover:bg-neutral-50/50 dark:hover:bg-white/[0.015] transition-colors">
 									<td class="pl-6 py-3.5">
-										<input type="checkbox" checked={selectedSantri.includes(s.id)} onchange={() => toggleSantri(s.id)} aria-label={`Pilih ${s.nama}`} class="h-4 w-4 rounded border-neutral-300 text-brand-600 focus:ring-brand-400 dark:border-neutral-600" />
+										<input type="checkbox" checked={selectedSantri.includes(s.id)} onchange={() => toggleSantri(s.id)} aria-label={`Pilih ${s.nama}`} class="h-4 w-4 rounded border-neutral-300 text-brand-600 focus:ring-gold-500 dark:border-neutral-600" />
 									</td>
-									<td class="px-6 py-3.5 text-sm text-neutral-500 dark:text-neutral-400 font-mono">{i + 1}</td>
+									<td class="px-6 py-3.5 text-sm text-neutral-500 dark:text-neutral-400 tabular-nums lining-nums">{i + 1}</td>
 									<td class="px-6 py-3.5 text-sm font-mono text-neutral-700 dark:text-neutral-300">{s.id_mahasantri}</td>
 									<td class="px-6 py-3.5">
 										<a href={"/app/santri/" + s.id} use:inertia class="text-sm font-medium text-neutral-900 dark:text-white hover:text-brand-600 dark:hover:text-brand-400 transition-colors">
@@ -1034,9 +1034,9 @@
 											<p class="mt-1 text-xs text-amber-600 dark:text-amber-400 whitespace-nowrap" title={s.status_alasan}>Cuti mulai {formatTanggal(s.cuti_mulai)}</p>
 										{/if}
 									</td>
-									<td class="px-6 py-3.5 text-center text-sm font-mono text-green-600 dark:text-green-400">{s.total_hadir}</td>
-									<td class="px-6 py-3.5 text-center text-xs font-mono text-neutral-500 dark:text-neutral-400">{s.total_izin}/{s.total_sakit}/{s.total_alpa}/{s.total_telat}</td>
-									<td class="px-6 py-3.5 text-center text-sm font-mono text-neutral-700 dark:text-neutral-300">{s.persen_hadir.toFixed(0)}%</td>
+									<td class="px-6 py-3.5 text-center text-sm tabular-nums lining-nums text-green-600 dark:text-green-400">{s.total_hadir}</td>
+									<td class="px-6 py-3.5 text-center text-xs tabular-nums lining-nums text-neutral-500 dark:text-neutral-400">{s.total_izin}/{s.total_sakit}/{s.total_alpa}/{s.total_telat}</td>
+									<td class="px-6 py-3.5 text-center text-sm tabular-nums lining-nums text-neutral-700 dark:text-neutral-300">{s.persen_hadir.toFixed(0)}%</td>
 									<td class="px-6 py-3.5 text-right whitespace-nowrap">
 										<button
 											onclick={() => openStatusModal(s)}
@@ -1097,7 +1097,7 @@
 						<tbody class="divide-y divide-neutral-200/80 dark:divide-white/[0.04]">
 							{#each santriKeluar as s, i (s.id)}
 								<tr class="opacity-70 hover:opacity-100 hover:bg-neutral-50/50 dark:hover:bg-white/[0.015] transition-all">
-									<td class="px-6 py-3.5 text-sm text-neutral-500 dark:text-neutral-400 font-mono">{i + 1}</td>
+									<td class="px-6 py-3.5 text-sm text-neutral-500 dark:text-neutral-400 tabular-nums lining-nums">{i + 1}</td>
 									<td class="px-6 py-3.5 text-sm font-mono text-neutral-700 dark:text-neutral-300">{s.id_mahasantri}</td>
 									<td class="px-6 py-3.5">
 										<a href={"/app/santri/" + s.id} use:inertia class="text-sm font-medium text-neutral-700 dark:text-neutral-300 hover:text-brand-600 dark:hover:text-brand-400 transition-colors line-through decoration-neutral-400/60">
@@ -1220,7 +1220,7 @@
 
 			<label class="mt-5 block">
 				<span class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Pertemuan terakhir sebelum sistem yang benar</span>
-				<input type="number" min="0" step="1" bind:value={koreksiAnchor} aria-invalid={koreksiAnchorNegatif} class="mt-1.5 w-full rounded-xl border {koreksiAnchorNegatif ? 'border-red-500' : 'border-neutral-300'} bg-white px-3 py-2.5 font-mono text-sm text-neutral-900 outline-none focus:border-brand-400 dark:border-neutral-700 dark:bg-neutral-800 dark:text-white" />
+				<input type="number" min="0" step="1" bind:value={koreksiAnchor} aria-invalid={koreksiAnchorNegatif} class="mt-1.5 w-full rounded-xl border {koreksiAnchorNegatif ? 'border-red-500' : 'border-neutral-300'} bg-white px-3 py-2.5 tabular-nums lining-nums text-sm text-neutral-900 outline-none focus:border-gold-500 dark:border-neutral-700 dark:bg-neutral-800 dark:text-white" />
 				{#if koreksiAnchorNegatif}<span class="mt-1 block text-xs text-red-600 dark:text-red-400">Nomor tidak boleh negatif.</span>{/if}
 			</label>
 
@@ -1228,26 +1228,26 @@
 			<div class="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-neutral-50 p-4 text-sm dark:bg-neutral-900/60">
 				<div>
 					<p class="text-xs text-neutral-500">Anchor</p>
-					<p class="mt-1 font-mono font-semibold text-neutral-900 dark:text-white">{koreksi_pertemuan.anchor_sebelum_sistem} → {Number(koreksiAnchor)}</p>
+					<p class="mt-1 tabular-nums lining-nums font-semibold text-neutral-900 dark:text-white">{koreksi_pertemuan.anchor_sebelum_sistem} → {Number(koreksiAnchor)}</p>
 				</div>
 				<div>
 					<p class="text-xs text-neutral-500">Pertemuan terdampak</p>
-					<p class="mt-1 font-mono font-semibold text-neutral-900 dark:text-white">{koreksi_pertemuan.jumlah_pertemuan}</p>
+					<p class="mt-1 tabular-nums lining-nums font-semibold text-neutral-900 dark:text-white">{koreksi_pertemuan.jumlah_pertemuan}</p>
 				</div>
 				<div>
 					<p class="text-xs text-neutral-500">Nomor global terakhir</p>
-					<p class="mt-1 font-mono font-semibold text-neutral-900 dark:text-white">{koreksi_pertemuan.pertemuan_global_terakhir} → {koreksiGlobalBaru}</p>
+					<p class="mt-1 tabular-nums lining-nums font-semibold text-neutral-900 dark:text-white">{koreksi_pertemuan.pertemuan_global_terakhir} → {koreksiGlobalBaru}</p>
 				</div>
 				<div>
 					<p class="text-xs text-neutral-500">Pertemuan berikutnya</p>
-					<p class="mt-1 font-mono font-semibold text-neutral-900 dark:text-white">Ke-{koreksiGlobalBaru + 1}</p>
+					<p class="mt-1 tabular-nums lining-nums font-semibold text-neutral-900 dark:text-white">Ke-{koreksiGlobalBaru + 1}</p>
 				</div>
 			</div>
 			{/if}
 
 			<label class="mt-4 block">
 				<span class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Alasan koreksi <span class="text-red-500">*</span></span>
-				<textarea bind:value={koreksiAlasan} maxlength="500" rows="3" placeholder="Contoh: nomor riil dari rekap admin sebelumnya adalah pertemuan ke-15" class="mt-1.5 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-brand-400 dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"></textarea>
+				<textarea bind:value={koreksiAlasan} maxlength="500" rows="3" placeholder="Contoh: nomor riil dari rekap admin sebelumnya adalah pertemuan ke-15" class="mt-1.5 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-gold-500 dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"></textarea>
 				<p class="mt-1 text-right text-xs text-neutral-400">{koreksiAlasan.trim().length}/500</p>
 			</label>
 
@@ -1255,7 +1255,7 @@
 
 			<div class="mt-5 flex gap-3">
 				<button onclick={() => { koreksiModalOpen = false; }} class="flex-1 rounded-xl border border-neutral-300 px-4 py-2.5 text-sm font-medium text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800">Batal</button>
-				<button onclick={submitKoreksiPertemuan} disabled={!koreksiFormValid || isKoreksiLoading} class="flex-1 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-brand-500 dark:hover:bg-brand-400">{isKoreksiLoading ? "Mengoreksi..." : "Terapkan koreksi"}</button>
+				<button onclick={submitKoreksiPertemuan} disabled={!koreksiFormValid || isKoreksiLoading} class="flex-1 rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400">{isKoreksiLoading ? "Mengoreksi..." : "Terapkan koreksi"}</button>
 			</div>
 		</div>
 	</div>
@@ -1270,7 +1270,7 @@
 
 			<label class="mt-5 block">
 				<span class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Pertemuan {koreksi_level.level_nama} terakhir yang benar</span>
-				<input type="number" min="0" max={koreksi_level.maks_terakhir} step="1" bind:value={levelTerakhir} aria-invalid={!!levelInputError} aria-describedby="hint-koreksi-level" class="mt-1.5 w-full rounded-xl border {levelInputError ? 'border-red-500' : 'border-neutral-300 dark:border-neutral-700'} bg-white px-3 py-2.5 font-mono text-sm text-neutral-900 outline-none focus:border-brand-400 dark:bg-neutral-800 dark:text-white" />
+				<input type="number" min="0" max={koreksi_level.maks_terakhir} step="1" bind:value={levelTerakhir} aria-invalid={!!levelInputError} aria-describedby="hint-koreksi-level" class="mt-1.5 w-full rounded-xl border {levelInputError ? 'border-red-500' : 'border-neutral-300 dark:border-neutral-700'} bg-white px-3 py-2.5 tabular-nums lining-nums text-sm text-neutral-900 outline-none focus:border-gold-500 dark:bg-neutral-800 dark:text-white" />
 				<span id="hint-koreksi-level" class="mt-1 block text-xs {levelInputError ? 'text-red-600 dark:text-red-400' : 'text-neutral-500'}">
 					{levelInputError || `Sekarang tercatat ke-${koreksi_level.terakhir_sekarang}. Contoh: isi 6 bila pertemuan terakhir sebenarnya ${koreksi_level.level_nama} ke-6.`}
 				</span>
@@ -1280,7 +1280,7 @@
 				<div class="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-neutral-50 p-4 text-sm dark:bg-neutral-900/60">
 					<div>
 						<p class="text-xs text-neutral-500">Pertemuan terakhir</p>
-						<p class="mt-1 font-mono font-semibold text-neutral-900 dark:text-white">ke-{koreksi_level.terakhir_sekarang} → ke-{Number(levelTerakhir)}</p>
+						<p class="mt-1 tabular-nums lining-nums font-semibold text-neutral-900 dark:text-white">ke-{koreksi_level.terakhir_sekarang} → ke-{Number(levelTerakhir)}</p>
 					</div>
 					<div>
 						<p class="text-xs text-neutral-500">Pertemuan berikutnya</p>
@@ -1304,7 +1304,7 @@
 
 			<label class="mt-4 block">
 				<span class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Alasan koreksi <span class="text-red-500">*</span></span>
-				<textarea bind:value={levelAlasan} maxlength="500" rows="3" placeholder="Contoh: Talaqqi sudah dimulai 4 pertemuan sebelum level kelas diganti" class="mt-1.5 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-brand-400 dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"></textarea>
+				<textarea bind:value={levelAlasan} maxlength="500" rows="3" placeholder="Contoh: Talaqqi sudah dimulai 4 pertemuan sebelum level kelas diganti" class="mt-1.5 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-gold-500 dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"></textarea>
 				<p class="mt-1 text-right text-xs text-neutral-400">{levelAlasan.trim().length}/500</p>
 			</label>
 
@@ -1312,7 +1312,7 @@
 
 			<div class="mt-5 flex gap-3">
 				<button onclick={() => { koreksiLevelOpen = false; }} class="flex-1 rounded-xl border border-neutral-300 px-4 py-2.5 text-sm font-medium text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800">Batal</button>
-				<button onclick={submitKoreksiLevel} disabled={!levelFormValid || isLevelKoreksiLoading} class="flex-1 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-brand-500 dark:hover:bg-brand-400">{isLevelKoreksiLoading ? "Mengoreksi..." : "Terapkan koreksi"}</button>
+				<button onclick={submitKoreksiLevel} disabled={!levelFormValid || isLevelKoreksiLoading} class="flex-1 rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400">{isLevelKoreksiLoading ? "Mengoreksi..." : "Terapkan koreksi"}</button>
 			</div>
 		</div>
 	</div>
@@ -1339,7 +1339,7 @@
 
 			<select
 				bind:value={pindahKelasId}
-				class="w-full px-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white outline-none text-sm mb-4"
+				class="w-full px-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm mb-4"
 			>
 				<option value={null} disabled>Pilih kelas tujuan</option>
 				{#each kelas_lain as kl}
@@ -1357,7 +1357,7 @@
 				<button
 					onclick={handlePindahkanSantri}
 					disabled={!pindahKelasId || isPindahLoading}
-					class="flex-1 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold transition-all dark:bg-brand-500 dark:hover:bg-brand-400 disabled:opacity-50 disabled:cursor-not-allowed text-sm flex items-center justify-center gap-2"
+					class="flex-1 px-4 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-semibold transition-all dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 disabled:opacity-50 disabled:cursor-not-allowed text-sm flex items-center justify-center gap-2"
 				>
 					{#if isPindahLoading}
 						<svg class="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
@@ -1381,7 +1381,7 @@
 			<h3 class="text-lg font-bold text-neutral-900 dark:text-white mb-1">Ganti Level Kelas</h3>
 			<p class="text-sm text-neutral-600 dark:text-neutral-400 mb-4">Seluruh kelas (guru dan {santriRoster.length} santri) pindah dari level <strong>{levelKelasNama}</strong> ke level baru.</p>
 			<label for="level-baru" class="block text-xs font-medium uppercase tracking-wider text-neutral-500 mb-1.5">Level baru</label>
-			<select id="level-baru" bind:value={levelBaru} class="w-full px-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white outline-none text-sm">
+			<select id="level-baru" bind:value={levelBaru} class="w-full px-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm">
 				<option value="" disabled>Pilih level</option>
 				{#each sortedLevels as lv}
 					<option value={lv.kode} disabled={lv.kode === kelas.level}>{lv.nama}{lv.kode === kelas.level ? " (saat ini)" : ""}</option>
@@ -1395,7 +1395,7 @@
 			</ul>
 			<div class="mt-5 flex items-center gap-3">
 				<button onclick={() => (levelModalOpen = false)} class="flex-1 px-4 py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700/80 text-sm font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors">Batal</button>
-				<button onclick={submitGantiLevel} disabled={!levelBaru || levelBaru === kelas.level || isLevelLoading} class="flex-1 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold transition-all dark:bg-brand-500 dark:hover:bg-brand-400 disabled:opacity-50 disabled:cursor-not-allowed text-sm">
+				<button onclick={submitGantiLevel} disabled={!levelBaru || levelBaru === kelas.level || isLevelLoading} class="flex-1 px-4 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-semibold transition-all dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 disabled:opacity-50 disabled:cursor-not-allowed text-sm">
 					{isLevelLoading ? "Menyimpan..." : "Ganti Level"}
 				</button>
 			</div>
@@ -1413,7 +1413,7 @@
 			<div class="max-h-60 overflow-y-auto rounded-xl border border-neutral-300 dark:border-neutral-700/80 divide-y divide-neutral-200/80 dark:divide-white/[0.05]">
 				{#each jadwals as j (j.id)}
 					<label class="flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-900 dark:text-white cursor-pointer hover:bg-neutral-100/80 dark:hover:bg-neutral-800/50">
-						<input type="checkbox" checked={jadwalDipilih.includes(j.nama)} onchange={() => toggleJadwal(j.nama)} class="h-4 w-4 rounded border-neutral-300 text-brand-600 focus:ring-brand-400/20 dark:border-neutral-600" />
+						<input type="checkbox" checked={jadwalDipilih.includes(j.nama)} onchange={() => toggleJadwal(j.nama)} class="h-4 w-4 rounded border-neutral-300 text-brand-600 focus:ring-gold-500/35 dark:border-neutral-600" />
 						<span class="flex-1">{j.nama}</span>
 						{#if j.nama === kelas.jadwal}<span class="text-xs text-neutral-500">saat ini</span>{/if}
 					</label>
@@ -1428,7 +1428,7 @@
 			<p class="mt-3 rounded-xl bg-amber-500/5 border border-amber-500/15 p-3 text-xs text-amber-700 dark:text-amber-400">Jadwal rutin otomatis ikut diganti sesuai hari dan jam yang dipilih{jadwal_rutin.length > 0 ? " (berlaku mulai besok)" : ""}. Sesi yang sudah dijadwalkan manual tidak diubah, tetapi diberi tanda "Jadwal kelas berubah" agar bisa dijadwalkan ulang. Guru kelas mendapat notifikasi.</p>
 			<div class="mt-5 flex items-center gap-3">
 				<button onclick={() => (jadwalModalOpen = false)} class="flex-1 px-4 py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700/80 text-sm font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors">Batal</button>
-				<button onclick={submitGantiJadwal} disabled={!jadwalBaru || jadwalBaru === kelas.jadwal || isJadwalLoading} class="flex-1 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold transition-all dark:bg-brand-500 dark:hover:bg-brand-400 disabled:opacity-50 disabled:cursor-not-allowed text-sm">
+				<button onclick={submitGantiJadwal} disabled={!jadwalBaru || jadwalBaru === kelas.jadwal || isJadwalLoading} class="flex-1 px-4 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-semibold transition-all dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 disabled:opacity-50 disabled:cursor-not-allowed text-sm">
 					{isJadwalLoading ? "Menyimpan..." : "Ganti jadwal"}
 				</button>
 			</div>
@@ -1471,7 +1471,7 @@
 
 			<div class="mt-5 flex items-center gap-3">
 				<button onclick={() => (routineModalOpen = false)} class="flex-1 rounded-xl border border-neutral-300 px-4 py-2.5 text-sm font-medium text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800">Batal</button>
-				<button onclick={submitRoutineSchedule} disabled={!routineFormValid || isRoutineLoading || (jadwal_rutin.length === 0 && routineDraft.length === 0)} class="flex-1 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-brand-500 dark:hover:bg-brand-400">
+				<button onclick={submitRoutineSchedule} disabled={!routineFormValid || isRoutineLoading || (jadwal_rutin.length === 0 && routineDraft.length === 0)} class="flex-1 rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400">
 					{isRoutineLoading ? "Menyimpan..." : routineDraft.length === 0 ? "Nonaktifkan" : "Simpan jadwal rutin"}
 				</button>
 			</div>
@@ -1487,7 +1487,7 @@
 			<p class="text-sm text-neutral-600 dark:text-neutral-400 mb-4">Pindahkan <strong>{namaSantriTerpilih}</strong> dari level {levelKelasNama} ke kelas level lain. Santri lain tetap di kelas ini.</p>
 
 			<label for="level-santri" class="block text-xs font-medium uppercase tracking-wider text-neutral-500 mb-1.5">Level tujuan</label>
-			<select id="level-santri" value={levelSantriTujuan} onchange={(e) => pilihLevelSantri(e.currentTarget.value)} class="w-full px-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white outline-none text-sm">
+			<select id="level-santri" value={levelSantriTujuan} onchange={(e) => pilihLevelSantri(e.currentTarget.value)} class="w-full px-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm">
 				<option value="" disabled>Pilih level</option>
 				{#each sortedLevels as lv}
 					<option value={lv.kode} disabled={lv.kode === kelas.level}>{lv.nama}{lv.kode === kelas.level ? " (saat ini)" : ""}</option>
@@ -1500,7 +1500,7 @@
 					{#each kelasTujuanLevel as kl (kl.id)}
 						{@const sisa = kl.kapasitas - kl.jumlah_santri}
 						<label class="flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm transition-colors {levelSantriMode === 'kelas' && levelSantriKelasId === kl.id ? 'border-brand-400 bg-brand-400/5' : 'border-neutral-200 dark:border-neutral-700/80'} {sisa < levelSantriModal.santriIds.length ? 'opacity-50' : ''}">
-							<input type="radio" name="kelas-tujuan" checked={levelSantriMode === "kelas" && levelSantriKelasId === kl.id} disabled={sisa < levelSantriModal.santriIds.length} onchange={() => { levelSantriMode = "kelas"; levelSantriKelasId = kl.id; }} class="mt-0.5 text-brand-600 focus:ring-brand-400" />
+							<input type="radio" name="kelas-tujuan" checked={levelSantriMode === "kelas" && levelSantriKelasId === kl.id} disabled={sisa < levelSantriModal.santriIds.length} onchange={() => { levelSantriMode = "kelas"; levelSantriKelasId = kl.id; }} class="mt-0.5 text-brand-600 focus:ring-gold-500" />
 							<span class="min-w-0">
 								<span class="block font-medium text-neutral-900 dark:text-white">{kl.nama_kelas}</span>
 								<span class="block text-xs text-neutral-500">{kl.jadwal} · {kl.guru_nama || "Belum ada guru"} · {kl.jumlah_santri}/{kl.kapasitas} santri</span>
@@ -1508,7 +1508,7 @@
 						</label>
 					{/each}
 					<label class="flex cursor-pointer items-start gap-3 rounded-xl border border-dashed p-3 text-sm transition-colors {levelSantriMode === 'baru' ? 'border-brand-400 bg-brand-400/5' : 'border-neutral-300 dark:border-neutral-700/80'}">
-						<input type="radio" name="kelas-tujuan" checked={levelSantriMode === "baru"} onchange={() => { levelSantriMode = "baru"; levelSantriKelasId = null; }} class="mt-0.5 text-brand-600 focus:ring-brand-400" />
+						<input type="radio" name="kelas-tujuan" checked={levelSantriMode === "baru"} onchange={() => { levelSantriMode = "baru"; levelSantriKelasId = null; }} class="mt-0.5 text-brand-600 focus:ring-gold-500" />
 						<span class="min-w-0">
 							<span class="block font-medium text-neutral-900 dark:text-white">Buat kelas baru level {namaLevel(levelSantriTujuan)}</span>
 							<span class="block text-xs text-neutral-500">Jadwal, jenis kelamin, frekuensi, dan angkatan sama dengan kelas ini. Guru di-assign setelahnya.</span>
@@ -1522,7 +1522,7 @@
 
 			<div class="mt-5 flex items-center gap-3">
 				<button onclick={() => (levelSantriModal = { open: false, santriIds: [] })} class="flex-1 px-4 py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700/80 text-sm font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors">Batal</button>
-				<button onclick={submitLevelSantri} disabled={!levelSantriTujuan || (levelSantriMode === "kelas" && !levelSantriKelasId) || isLevelSantriLoading} class="flex-1 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold transition-all dark:bg-brand-500 dark:hover:bg-brand-400 disabled:opacity-50 disabled:cursor-not-allowed text-sm">
+				<button onclick={submitLevelSantri} disabled={!levelSantriTujuan || (levelSantriMode === "kelas" && !levelSantriKelasId) || isLevelSantriLoading} class="flex-1 px-4 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-semibold transition-all dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 disabled:opacity-50 disabled:cursor-not-allowed text-sm">
 					{isLevelSantriLoading ? "Memproses..." : "Ganti Level"}
 				</button>
 			</div>

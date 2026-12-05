@@ -44,7 +44,7 @@
      <option value="neutral">Abu-abu</option><option value="brand">Toska</option><option value="secondary">Ungu</option>
     </select>
    </label>
-   <button type="submit" disabled={busy || !nama.trim()} class="rounded-lg bg-brand-600 px-3 py-2 text-sm font-medium text-white disabled:opacity-50">{editID ? "Simpan" : "Buat label"}</button>
+   <button type="submit" disabled={busy || !nama.trim()} class="rounded-lg bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-3 py-2 text-sm font-medium text-white disabled:opacity-50">{editID ? "Simpan" : "Buat label"}</button>
    {#if editID}<button type="button" disabled={busy} class="px-2 py-2 text-sm" onclick={reset}>Batal ubah</button>{/if}
   </form>
  </section>

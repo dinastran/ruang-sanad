@@ -24,7 +24,7 @@
 				<li>
 					<svelte:element this={onselect ? "button" : "div"} type={onselect ? "button" : undefined} role={onselect ? undefined : "group"}
 						onclick={onselect ? () => onselect(x.key) : undefined}
-						class={"block w-full rounded-md px-2 py-1.5 text-left " + (onselect ? "transition-colors duration-150 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:hover:bg-white/[0.03]" : "")}>
+						class={"block w-full rounded-md px-2 py-1.5 text-left " + (onselect ? "transition-colors duration-150 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:hover:bg-white/[0.03]" : "")}>
 						<span class="flex items-baseline justify-between gap-3 text-sm">
 							<span class="min-w-0 break-words text-neutral-700 first-letter:uppercase dark:text-neutral-300">{label(x.key)}</span>
 							<span class="shrink-0 tabular-nums"><span class="font-semibold text-neutral-900 dark:text-white">{fmt(x.count)}</span> <span class="text-xs text-neutral-400 dark:text-neutral-500">{share}%</span></span>

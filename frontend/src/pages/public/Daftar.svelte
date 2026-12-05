@@ -254,7 +254,7 @@
 				<span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-500/10">
 					<CircleCheck class="h-9 w-9 text-green-600 dark:text-green-400" aria-hidden="true" />
 				</span>
-				<h1 class="mt-4 text-xl font-bold tracking-tight text-neutral-900 text-balance dark:text-white">Alhamdulillah, pendaftaran Anda sudah kami terima</h1>
+				<h1 class="mt-4 text-xl font-semibold tracking-tight text-neutral-900 text-balance dark:text-white">Alhamdulillah, pendaftaran Anda sudah kami terima</h1>
 				<p class="mt-2 text-sm text-neutral-600 dark:text-neutral-400">Satu langkah lagi: kirim pesan WhatsApp yang sudah kami siapkan agar CS bisa membantu langkah berikutnya.</p>
 				<p class="mt-4 inline-flex items-center gap-2 rounded-lg bg-neutral-100 px-3 py-1.5 text-sm dark:bg-white/5">
 					<span class="text-neutral-500">Nomor pendaftaran</span>
@@ -283,7 +283,7 @@
 			<!-- Offer -->
 			<section class="lg:sticky lg:top-8 lg:self-start" aria-labelledby="judul-daftar">
 				<p class="inline-flex items-center rounded-full bg-brand-700/10 px-3 py-1 text-xs font-semibold text-brand-800 dark:bg-brand-400/10 dark:text-brand-300">{link.program_nama}</p>
-				<h1 id="judul-daftar" class="mt-2.5 text-[1.625rem] font-bold leading-[1.15] tracking-tight text-neutral-900 text-balance sm:text-4xl dark:text-white">{link.judul}</h1>
+				<h1 id="judul-daftar" class="mt-2.5 text-[1.625rem] font-semibold leading-[1.15] tracking-tight text-neutral-900 text-balance sm:text-4xl dark:text-white">{link.judul}</h1>
 				{#each isi.teks as p}<p class="mt-2 max-w-prose lg:mt-3 text-[15px] leading-relaxed text-neutral-600 dark:text-neutral-400">{p}</p>{/each}
 				{#if isi.poin.length}
 					<ul class="mt-4 space-y-2 lg:mt-5 lg:space-y-2.5">
@@ -326,7 +326,7 @@
 						</h2>
 						<p class="mt-0.5 text-sm text-neutral-500 dark:text-neutral-400">
 							{#if !adaLangkah2}Isi data singkat di bawah, lalu CS kami akan menghubungi Anda.
-							{:else if langkah === 1}Mulai dengan data singkat — gratis, tanpa komitmen di langkah ini.
+							{:else if langkah === 1}Mulai dengan data singkat. Gratis, tanpa komitmen di langkah ini.
 							{:else}Pilih yang paling sesuai, lalu kirim.{/if}
 						</p>
 					</div>

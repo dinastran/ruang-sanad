@@ -30,8 +30,8 @@
   failed:"bg-rose-500/10 text-rose-700 dark:text-rose-400",
   skipped:"bg-neutral-100 text-neutral-600 dark:bg-white/10 dark:text-neutral-300",
  };
- const inputStyle="h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-white/10 dark:bg-neutral-900 dark:text-white";
- const actionStyle="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-white/[0.04]";
+ const inputStyle="h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:border-white/10 dark:bg-neutral-900 dark:text-white";
+ const actionStyle="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 disabled:opacity-50 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-white/[0.04]";
  function applyPeriod(f=from,t=to){
   if(!f||!t||f>t){periodError="Masukkan rentang tanggal yang benar.";return;}
   const length=(Date.parse(t+"T00:00:00Z")-Date.parse(f+"T00:00:00Z"))/86400000+1;
@@ -82,11 +82,11 @@
 
 <svelte:head><title>Monitoring Meta CAPI · Ruang Sanad</title></svelte:head>
 <AppLayout user={props.user}>
- <main class="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
+ <div class="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
   <header class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
    <div class="min-w-0">
     <a href="/app/leads/dashboard" use:inertia class="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500 hover:text-brand-700 dark:text-neutral-400 dark:hover:text-brand-400"><ArrowLeft size={14}/> Dashboard CRM</a>
-    <p class="mt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-700 dark:text-brand-400">Integrasi CRM dan Meta</p>
+    <p class="mt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-gold-700 dark:text-gold-300">Integrasi CRM dan Meta</p>
     <h1 class="mt-1 text-[28px] font-semibold leading-tight tracking-[-0.025em] text-neutral-950 dark:text-white">Monitoring Conversions API</h1>
     <p class="mt-1 max-w-2xl text-sm text-neutral-500 dark:text-neutral-400">Pantau perjalanan event CRM ke Meta, parameter yang dikirim, dan masalah yang perlu ditindaklanjuti.</p>
     <div class="mt-3 flex flex-wrap items-center gap-2 text-xs">
@@ -146,17 +146,17 @@
      <p class="text-xs font-semibold text-neutral-800 dark:text-neutral-200">Periode event</p>
      <p class="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">Berdasarkan waktu terjadinya event, bukan waktu pengirimannya.</p>
      <div class="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Preset periode">
-      <button type="button" onclick={()=>recent(1)} disabled={loading} class="rounded-md border border-neutral-200 px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/[0.05]">Hari Ini</button>
-       <button type="button" onclick={yesterday} disabled={loading} class="rounded-md border border-neutral-200 px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/[0.05]">Kemarin</button>
+      <button type="button" onclick={()=>recent(1)} disabled={loading} class="rounded-md border border-neutral-200 px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 disabled:opacity-50 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/[0.05]">Hari Ini</button>
+       <button type="button" onclick={yesterday} disabled={loading} class="rounded-md border border-neutral-200 px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 disabled:opacity-50 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/[0.05]">Kemarin</button>
        {#each [7,14,30,90] as days}
-       <button type="button" onclick={()=>recent(days)} disabled={loading} class="rounded-md border border-neutral-200 px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/[0.05]">{days} hari</button>
+       <button type="button" onclick={()=>recent(days)} disabled={loading} class="rounded-md border border-neutral-200 px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 disabled:opacity-50 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/[0.05]">{days} hari</button>
       {/each}
      </div>
     </div>
     <form class="flex flex-wrap items-end gap-2" onsubmit={e=>{e.preventDefault();applyPeriod();}}>
      <label class="text-xs font-medium text-neutral-600 dark:text-neutral-300">Dari<input type="date" bind:value={from} class={inputStyle+" mt-1"} required/></label>
      <label class="text-xs font-medium text-neutral-600 dark:text-neutral-300">Sampai<input type="date" bind:value={to} class={inputStyle+" mt-1"} required/></label>
-     <button type="submit" disabled={loading} class="h-10 rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50">Terapkan</button>
+     <button type="submit" disabled={loading} class="h-10 rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 disabled:opacity-50">Terapkan</button>
     </form>
    </div>
    {#if periodError}<p role="alert" class="mt-2 text-xs text-rose-700 dark:text-rose-400">{periodError}</p>{/if}
@@ -186,7 +186,7 @@
    <div class="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,0.75fr)]">
     <Trend days={a.days}/>
     <section class={panel+" flex flex-col p-5 sm:p-6"} aria-labelledby="value-title">
-     <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-brand-700 dark:text-brand-400">Nilai yang tercatat</p>
+     <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-gold-700 dark:text-gold-300">Nilai yang tercatat</p>
      <h2 id="value-title" class="mt-1 text-base font-semibold text-neutral-950 dark:text-white">Purchase terkirim</h2>
      <p class="mt-4 break-words text-[30px] font-semibold leading-tight tracking-tight tabular-nums text-neutral-950 dark:text-white">{currency(a.purchase_value)}</p>
      <p class="mt-2 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">Jumlah `value` pada event Purchase berstatus terkirim ke produksi dalam periode. Bukan omzet seluruh santri dan bukan pendapatan yang diatribusikan Meta.</p>
@@ -285,14 +285,14 @@
            <a href={"/app/leads/"+e.lead_id} use:inertia class="font-semibold text-neutral-900 hover:text-brand-700 dark:text-white dark:hover:text-brand-400">{e.lead_nama}</a>
            <p class="mt-0.5 text-[11px] tabular-nums text-neutral-400">Lead L-{e.lead_id}</p>
            <details class="mt-2 max-w-[22rem]">
-            <summary class="w-fit cursor-pointer rounded text-xs font-semibold text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-brand-400">Lihat parameter tersimpan</summary>
+            <summary class="w-fit cursor-pointer rounded text-xs font-semibold text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:text-brand-400">Lihat parameter tersimpan</summary>
             <dl class="mt-2 space-y-1 rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-[11px] dark:border-white/10 dark:bg-neutral-900">
              <div><dt class="text-neutral-500">event_id</dt><dd class="break-all font-mono text-neutral-800 dark:text-neutral-200">{e.event_id}</dd></div>
              <div><dt class="text-neutral-500">event_name</dt><dd class="font-mono">{e.event}</dd></div>
              <div><dt class="text-neutral-500">event_time (WIB)</dt><dd>{formatDateTime(e.event_time)}</dd></div>
-             <div><dt class="text-neutral-500">action_source</dt><dd class="font-mono">system_generated</dd></div>
+             <div><dt class="text-neutral-500">action_source</dt><dd class="tabular-nums lining-nums">system_generated</dd></div>
              <div><dt class="text-neutral-500">custom_data.value (snapshot)</dt><dd>{e.event==="Purchase" ? currency(e.value) : "Tidak disimpan per event"}</dd></div>
-             <div><dt class="text-neutral-500">fbtrace_id (respons Meta)</dt><dd class="break-all font-mono">{e.fbtrace_id||"Belum tersedia"}</dd></div>
+             <div><dt class="text-neutral-500">fbtrace_id (respons Meta)</dt><dd class="break-all tabular-nums lining-nums">{e.fbtrace_id||"Belum tersedia"}</dd></div>
              <div><dt class="text-neutral-500">waktu terkirim</dt><dd>{e.sent_at||"Belum tercatat"}</dd></div>
              <p class="pt-1 text-neutral-500">URL sumber, nilai non-Purchase, dan data hash tidak disimpan sebagai snapshot payload historis.</p>
             </dl>
@@ -344,7 +344,7 @@
        {name:"custom_data.event_source",desc:"crm"},
       ] as param}
        <div class="grid gap-1 py-2.5 sm:grid-cols-[11.5rem_minmax(0,1fr)] sm:gap-3">
-        <dt class="break-all font-mono text-xs font-semibold text-neutral-800 dark:text-neutral-200">{param.name}</dt>
+        <dt class="break-all tabular-nums lining-nums text-xs font-semibold text-neutral-800 dark:text-neutral-200">{param.name}</dt>
         <dd class="text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">{param.desc}</dd>
        </div>
       {/each}
@@ -378,5 +378,5 @@
 
    <p class="pb-3 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">Indikator di halaman ini berasal dari database antrean CAPI lokal. Status “terkirim” berarti API Meta menerima request, bukan jaminan event berhasil dicocokkan, diatribusikan, atau dilaporkan sebagai konversi di Ads Manager. Nilai dan status dapat berubah setelah pengiriman atau retry.</p>
   </div>
- </main>
+ </div>
 </AppLayout>

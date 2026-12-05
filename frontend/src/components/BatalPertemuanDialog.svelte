@@ -28,7 +28,7 @@
 		<p class="mt-1 text-sm leading-6 text-neutral-600 dark:text-neutral-400">{label}. Pertemuan dihapus tanpa absensi dan tanpa tagihan. Gunakan hanya bila kelas <strong>tidak</strong> berlangsung. Bila kelas benar berlangsung, isi absensi lalu selesaikan.</p>
 		<label class="mt-4 block">
 			<span class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Alasan <span class="text-red-500">*</span></span>
-			<textarea bind:value={alasan} rows="3" maxlength="500" placeholder="Contoh: salah klik Mulai, kelas diliburkan" class="mt-1.5 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-brand-400 dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"></textarea>
+			<textarea bind:value={alasan} rows="3" maxlength="500" placeholder="Contoh: salah klik Mulai, kelas diliburkan" class="mt-1.5 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-gold-500 dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"></textarea>
 		</label>
 		<div class="mt-5 flex gap-3">
 			<button onclick={onclose} class="flex-1 rounded-xl border border-neutral-300 px-4 py-2.5 text-sm font-medium text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800">Kembali</button>

@@ -51,16 +51,16 @@
  <div class="mx-auto max-w-7xl space-y-4 px-4 py-6 sm:px-6 lg:py-8">
   <header class="flex flex-col gap-4 pb-2 sm:flex-row sm:items-end sm:justify-between">
    <div class="min-w-0">
-    <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-700 dark:text-brand-400">CRM Leads</p>
+    <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-gold-700 dark:text-gold-300">CRM Leads</p>
     <h1 class="mt-1 text-[28px] font-semibold leading-tight tracking-[-0.02em] text-neutral-950 [text-wrap:balance] dark:text-white">Dashboard CRM & akuisisi</h1>
     <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-neutral-500 dark:text-neutral-400">
      <span class="tabular-nums">{periodLabel} · WIB</span>
-     <a href={leadsHref} use:inertia class="inline-flex items-center gap-1 font-medium text-neutral-700 underline-offset-4 hover:text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-neutral-300 dark:hover:text-brand-400">Daftar lead <ArrowUpRight size={14} /></a>
+     <a href={leadsHref} use:inertia class="inline-flex items-center gap-1 font-medium text-neutral-700 underline-offset-4 hover:text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:text-neutral-300 dark:hover:text-brand-400">Daftar lead <ArrowUpRight size={14} /></a>
     </p>
    </div>
    <div class="flex flex-wrap items-center gap-2">
-    <a href="/app/leads/prioritas" use:inertia class="inline-flex h-10 items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 text-sm font-medium text-neutral-700 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-200"><ClipboardList size={15}/> Prioritas CS</a>
-    {#if canViewAds}<a href="/app/leads/iklan" use:inertia class="inline-flex h-10 items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 text-sm font-medium text-neutral-700 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-200"><Megaphone size={15}/> Iklan</a>{/if}
+    <a href="/app/leads/prioritas" use:inertia class="inline-flex h-10 items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 text-sm font-medium text-neutral-700 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-200"><ClipboardList size={15}/> Prioritas CS</a>
+    {#if canViewAds}<a href="/app/leads/iklan" use:inertia class="inline-flex h-10 items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 text-sm font-medium text-neutral-700 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-200"><Megaphone size={15}/> Iklan</a>{/if}
     <PeriodPicker from={d.from} to={d.to} {loading} onapply={applyRange} />
    </div>
   </header>
@@ -86,7 +86,7 @@
     <section class={panel+" p-5 sm:p-6"} aria-labelledby="capi-heading">
      <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
-       <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-brand-700 dark:text-brand-400">Kesehatan integrasi</p>
+       <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-gold-700 dark:text-gold-300">Kesehatan integrasi</p>
        <h2 id="capi-heading" class="mt-1 flex items-center gap-2 text-base font-semibold text-neutral-950 dark:text-white"><Activity size={17}/> Meta Conversions API</h2>
        <p class="mt-1 text-xs text-neutral-500 dark:text-neutral-400">Status antrean event yang dikirim ke Meta, bukan jumlah konversi yang diatribusikan.</p>
       </div>
@@ -143,7 +143,7 @@
      <ol class="mt-4 grid gap-x-8 gap-y-3 md:grid-cols-2">
       {#each d.insights as insight, i}
        <li class="flex gap-3 text-sm leading-relaxed text-neutral-700 [text-wrap:pretty] dark:text-neutral-300">
-        <span class="mt-px font-mono text-xs tabular-nums text-neutral-400 dark:text-neutral-500">{String(i + 1).padStart(2, "0")}</span><span>{insight}</span>
+        <span class="mt-px tabular-nums lining-nums text-xs text-neutral-400 dark:text-neutral-500">{String(i + 1).padStart(2, "0")}</span><span>{insight}</span>
        </li>
       {/each}
      </ol>

@@ -156,9 +156,9 @@
 	function gender(value: string) { return genderLabels[value] || "Tidak diketahui"; }
 
 	const panel = "rounded-xl border border-neutral-200/80 bg-white dark:border-white/[0.06] dark:bg-neutral-925/60";
-	const select = "h-9 w-full rounded-md border border-neutral-200 bg-neutral-50 px-2.5 text-sm text-neutral-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 dark:border-white/10 dark:bg-neutral-950 dark:text-white";
-	const pager = "inline-flex h-8 w-8 items-center justify-center rounded-md border border-neutral-200 text-neutral-600 transition-colors hover:bg-neutral-50 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-white/[0.08] dark:text-neutral-300 dark:hover:bg-white/[0.04]";
-	const chip = "inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500";
+	const select = "h-9 w-full rounded-md border border-neutral-200 bg-neutral-50 px-2.5 text-sm text-neutral-900 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/35 dark:border-white/10 dark:bg-neutral-950 dark:text-white";
+	const pager = "inline-flex h-8 w-8 items-center justify-center rounded-md border border-neutral-200 text-neutral-600 transition-colors hover:bg-neutral-50 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:border-white/[0.08] dark:text-neutral-300 dark:hover:bg-white/[0.04]";
+	const chip = "inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500";
 	const chipIdle = " border-neutral-200 text-neutral-600 hover:border-neutral-300 hover:text-neutral-900 dark:border-white/[0.08] dark:text-neutral-400 dark:hover:text-white";
 	const chipOn = " border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-900";
 </script>
@@ -230,7 +230,7 @@
 				<ul class="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
 					{#each ["aktif", "cuti", "nonaktif", "tidak_lanjut"] as s}
 						<li>
-							<button type="button" onclick={() => setSegment("segment_status", s)} class="flex w-full items-center gap-2 rounded text-left hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:hover:text-brand-300">
+							<button type="button" onclick={() => setSegment("segment_status", s)} class="flex w-full items-center gap-2 rounded text-left hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:hover:text-brand-300">
 								<i class={"h-2 w-2 shrink-0 rounded-full " + statusMeta[s].dot}></i>
 								<span class="text-neutral-600 dark:text-neutral-400">{statusMeta[s].label}</span>
 								<span class="ml-auto font-medium text-neutral-900 tabular-nums dark:text-white">{fmt(summary[s as "aktif"])}</span>
@@ -363,7 +363,7 @@
 											{#if r.guru}<p class="truncate text-xs text-neutral-500">{r.guru}</p>{/if}
 										</td>
 										<td class="max-w-[12rem] px-3 py-3 text-neutral-700 dark:text-neutral-300"><p class="line-clamp-2" title={r.alasan}>{r.alasan || "-"}</p></td>
-										<td class="whitespace-nowrap px-5 py-3 text-right"><a href={`/app/santri/${r.id}`} use:inertia class="inline-flex items-center gap-1 rounded text-xs font-semibold text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-brand-300">Detail <ArrowRight size={13} /></a></td>
+										<td class="whitespace-nowrap px-5 py-3 text-right"><a href={`/app/santri/${r.id}`} use:inertia class="inline-flex items-center gap-1 rounded text-xs font-semibold text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:text-brand-300">Detail <ArrowRight size={13} /></a></td>
 									</tr>
 								{/each}
 								{#if !off.rows.length}
@@ -394,7 +394,7 @@
 								{#each off.months as m}
 									<li>
 										<button type="button" onclick={() => setOff("off_bulan", filters.off_bulan === m.value ? "" : m.value)} aria-pressed={filters.off_bulan === m.value}
-											class={"group grid w-full grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 rounded-md px-2 py-1.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 " + (filters.off_bulan === m.value ? "bg-white shadow-[0_0_0_1px_rgba(15,23,42,.08)] dark:bg-neutral-800" : "hover:bg-white/70 dark:hover:bg-white/[0.04]")}>
+											class={"group grid w-full grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 rounded-md px-2 py-1.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 " + (filters.off_bulan === m.value ? "bg-white shadow-[0_0_0_1px_rgba(15,23,42,.08)] dark:bg-neutral-800" : "hover:bg-white/70 dark:hover:bg-white/[0.04]")}>
 											<span class={"truncate " + (m.value === "tanpa" ? "text-neutral-500" : "text-neutral-700 dark:text-neutral-300")}>{m.label}</span>
 											<span class="font-medium text-neutral-900 tabular-nums dark:text-white">{fmt(m.total)}</span>
 											<span class="col-span-2 h-1 overflow-hidden rounded-full bg-neutral-200/70 dark:bg-neutral-800"><span class="block h-full rounded-full bg-rose-400/80" style={`width:${pct(m.total, maxM)}%`}></span></span>

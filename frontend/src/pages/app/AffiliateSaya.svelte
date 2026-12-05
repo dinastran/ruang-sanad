@@ -49,7 +49,7 @@
 	}
 
 	const panel = "rounded-xl border border-neutral-200/80 bg-white dark:border-white/[0.07] dark:bg-neutral-925/60";
-	const field = "h-10 w-full rounded-md border border-neutral-200 bg-neutral-50 px-3 text-sm text-neutral-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 dark:border-white/10 dark:bg-neutral-950 dark:text-white";
+	const field = "h-10 w-full rounded-md border border-neutral-200 bg-neutral-50 px-3 text-sm text-neutral-900 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/35 dark:border-white/10 dark:bg-neutral-950 dark:text-white";
 </script>
 
 <svelte:head><title>Affiliate Saya · Ruang Sanad</title></svelte:head>
@@ -86,7 +86,7 @@
 					</button>
 				</div>
 				<a href={`https://wa.me/?text=${encodeURIComponent(pesanBagikan)}`} target="_blank" rel="noopener"
-					class="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-600 text-sm font-semibold text-white transition hover:bg-brand-700 active:scale-[0.98] dark:bg-brand-500">
+					class="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-700 text-sm font-semibold text-white transition hover:bg-brand-800 active:scale-[0.98] dark:bg-gold-500 dark:text-neutral-950">
 					<MessageCircle size={17} /> Bagikan ke WhatsApp
 				</a>
 				{#if a.aturan}

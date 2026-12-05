@@ -32,7 +32,7 @@
 						type="button"
 						onclick={() => onpilih(g.guru_id)}
 						aria-pressed={dipilih}
-						class="group block w-full rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-neutral-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/60 dark:hover:bg-white/[0.03] {dipilih ? 'bg-brand-400/10' : ''}"
+						class="group block w-full rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-neutral-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500/35 dark:hover:bg-white/[0.03] {dipilih ? 'bg-brand-400/10' : ''}"
 					>
 						<div class="flex items-baseline justify-between gap-3 text-sm">
 							<span class="truncate font-medium text-neutral-800 group-hover:text-brand-700 dark:text-neutral-200 dark:group-hover:text-brand-300">{g.guru_nama}</span>

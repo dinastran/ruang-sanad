@@ -38,6 +38,6 @@
 	{/if}
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<p class="text-xs text-neutral-500">Kosongkan semua pilihan untuk mencabut seluruh izin mengajar level. Tidak mengubah kelas aktif.</p>
-		<button type="button" disabled={saving || levels.length===0} onclick={save} class="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"><Save class="w-4 h-4"/> {saving?"Menyimpan...":"Simpan persetujuan"}</button>
+		<button type="button" disabled={saving || levels.length===0} onclick={save} class="inline-flex items-center gap-2 rounded-lg bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"><Save class="w-4 h-4"/> {saving?"Menyimpan...":"Simpan persetujuan"}</button>
 	</div>
 </section>

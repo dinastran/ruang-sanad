@@ -98,7 +98,7 @@
 					{#if r.accounts.length}<span class="block text-neutral-400">{r.accounts.join(", ")}</span>{/if}
 				</span>
 				{#if isSuperAdmin && r.enabled}
-					<button type="button" onclick={sync} disabled={syncing} class="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-neutral-200 bg-white px-3 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-50 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50 dark:border-white/10 dark:bg-neutral-925 dark:text-neutral-300 dark:hover:bg-white/[0.04]">
+					<button type="button" onclick={sync} disabled={syncing} class="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-neutral-200 bg-white px-3 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-50 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 disabled:opacity-50 dark:border-white/10 dark:bg-neutral-925 dark:text-neutral-300 dark:hover:bg-white/[0.04]">
 						<RefreshCw size={15} class={syncing ? "animate-spin motion-reduce:animate-none" : ""} /> {syncing ? "Menyinkron…" : "Sinkron"}
 					</button>
 				{/if}
@@ -110,7 +110,7 @@
 		{#if !r.enabled}
 			<div class="rounded-xl border border-amber-500/30 bg-amber-500/[0.06] px-4 py-4 text-sm text-amber-900 sm:px-5 dark:text-amber-200">
 				<p class="font-semibold">Belum terhubung ke Meta Ads</p>
-				<p class="mt-1">Isi <code class="font-mono text-xs">META_ADS_TOKEN</code> dan <code class="font-mono text-xs">META_AD_ACCOUNT_IDS</code> di <code class="font-mono text-xs">.env</code> server lalu restart (panduan <code class="font-mono text-xs">docs/panduan/meta-ads-api.md</code>, Langkah 1–9).</p>
+				<p class="mt-1">Isi <code class="font-mono text-xs">META_ADS_TOKEN</code> dan <code class="tabular-nums lining-nums text-xs">META_AD_ACCOUNT_IDS</code> di <code class="tabular-nums lining-nums text-xs">.env</code> server lalu restart (panduan <code class="tabular-nums lining-nums text-xs">docs/panduan/meta-ads-api.md</code>, Langkah 1–9).</p>
 			</div>
 		{:else if r.last_run?.status === "failed"}
 			<div role="alert" class="rounded-xl border border-red-500/30 bg-red-500/[0.05] px-4 py-3 text-sm text-red-800 sm:px-5 dark:text-red-300"><strong class="font-semibold">Sinkron terakhir gagal:</strong> <span class="break-words">{r.last_run.error}</span>. Data yang tampil adalah hasil sinkron berhasil sebelumnya.</div>

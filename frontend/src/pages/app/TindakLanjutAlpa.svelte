@@ -44,9 +44,9 @@
 
   const KEMBALI = "/app/kelas/tindak-lanjut-alpa" as const;
   const dasarPanel = "rounded-xl border border-neutral-200/80 bg-white dark:border-white/[0.08] dark:bg-neutral-925/70";
-  const kontrol = "min-h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-800 outline-none focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500/25 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-100";
-  const tombolRingan = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-neutral-200 px-3 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-white/10 dark:text-neutral-200 dark:hover:bg-white/[0.04]";
-  const tombolUtama = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-brand-700 px-3 text-sm font-semibold text-white transition-colors hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:bg-brand-600 dark:hover:bg-brand-500";
+  const kontrol = "min-h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-800 outline-none focus-visible:border-gold-500 focus-visible:ring-2 focus-visible:ring-gold-500/35 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-100";
+  const tombolRingan = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-neutral-200 px-3 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:border-white/10 dark:text-neutral-200 dark:hover:bg-white/[0.04]";
+  const tombolUtama = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-brand-700 px-3 text-sm font-semibold text-white transition-colors hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:bg-brand-600 dark:hover:bg-brand-500";
 
   const jejak: Record<string, { warna: string; label: string; singkat: string; teks: string }> = {
     hadir: { warna: "bg-emerald-600", label: "Hadir", singkat: "H", teks: "text-white" },
@@ -200,13 +200,13 @@
 </svelte:head>
 
 <AppLayout {user} group="tindak-lanjut-alpa">
-  <main class="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
+  <div class="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
     <header class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div class="min-w-0">
-        <a href="/app/kelas" use:inertia class="inline-flex min-h-9 items-center gap-1.5 text-xs font-medium text-neutral-500 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-neutral-400 dark:hover:text-brand-400">
+        <a href="/app/kelas" use:inertia class="inline-flex min-h-9 items-center gap-1.5 text-xs font-medium text-neutral-500 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:text-neutral-400 dark:hover:text-brand-400">
           <ArrowLeft size={14} /> Kembali ke manajemen kelas
         </a>
-        <p class="mt-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-700 dark:text-brand-400">Riayah mahasantri / Admin Kelas</p>
+        <p class="mt-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-gold-700 dark:text-gold-300">Riayah mahasantri / Admin Kelas</p>
         <h1 class="mt-1 text-[28px] font-semibold leading-tight tracking-[-0.025em] text-neutral-950 dark:text-white sm:text-[32px]">Tindak lanjut alpa</h1>
         <p class="mt-2 max-w-2xl text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
           Kasus dimulai setelah dua alpa berturut-turut. Kehadiran berikutnya tidak otomatis menyelesaikannya, sehingga setiap kasus tetap mendapat tindak lanjut yang tercatat.
@@ -292,7 +292,7 @@
         <div class="border-b border-neutral-200/75 px-4 pt-5 pb-4 dark:border-white/[0.07] sm:px-5">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-brand-700 dark:text-brand-400">Daftar kerja</p>
+              <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-gold-700 dark:text-gold-300">Daftar kerja</p>
               <h2 id="antrean-heading" class="mt-1 text-lg font-semibold tracking-tight text-neutral-950 dark:text-white">Antrean mahasantri</h2>
               <p class="mt-1 text-xs text-neutral-500 dark:text-neutral-400">Pilih kasus, hubungi mahasantri, lalu dokumentasikan hasilnya.</p>
             </div>
@@ -300,10 +300,10 @@
           </div>
 
           <div class="mt-5 flex flex-wrap gap-1 border-b border-neutral-200 dark:border-white/[0.07]" role="group" aria-label="Status tindak lanjut">
-            <button type="button" aria-pressed={tab === "perlu"} onclick={() => gantiTab("perlu")} class={"-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 " + (tab === "perlu" ? "border-brand-600 text-brand-800 dark:text-brand-300" : "border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-200")}>
+            <button type="button" aria-pressed={tab === "perlu"} onclick={() => gantiTab("perlu")} class={"-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 " + (tab === "perlu" ? "border-brand-600 text-brand-800 dark:text-brand-300" : "border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-200")}>
               Perlu ditangani <span class={"rounded-md px-1.5 py-0.5 text-xs tabular-nums " + (tab === "perlu" ? "bg-brand-50 text-brand-800 dark:bg-brand-500/15 dark:text-brand-300" : "bg-neutral-100 text-neutral-500 dark:bg-white/10")}>{perlu.length}</span>
             </button>
-            <button type="button" aria-pressed={tab === "sudah"} onclick={() => gantiTab("sudah")} class={"-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 " + (tab === "sudah" ? "border-brand-600 text-brand-800 dark:text-brand-300" : "border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-200")}>
+            <button type="button" aria-pressed={tab === "sudah"} onclick={() => gantiTab("sudah")} class={"-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 " + (tab === "sudah" ? "border-brand-600 text-brand-800 dark:text-brand-300" : "border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-200")}>
               Selesai <span class={"rounded-md px-1.5 py-0.5 text-xs tabular-nums " + (tab === "sudah" ? "bg-brand-50 text-brand-800 dark:bg-brand-500/15 dark:text-brand-300" : "bg-neutral-100 text-neutral-500 dark:bg-white/10")}>{sudah.length}</span>
             </button>
           </div>
@@ -352,7 +352,7 @@
             </div>
             {#if adaFilter}
               <div class="flex justify-end">
-                <button type="button" onclick={resetFilter} class="inline-flex min-h-9 items-center gap-1.5 text-xs font-medium text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-brand-400">
+                <button type="button" onclick={resetFilter} class="inline-flex min-h-9 items-center gap-1.5 text-xs font-medium text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:text-brand-400">
                   <FilterX size={14}/> Hapus semua filter
                 </button>
               </div>
@@ -447,7 +447,7 @@
                         <CheckCircle2 size={15}/> Tutup dengan alasan
                       </button>
                     {/if}
-                    <a href={`/app/guru/santri/${s.id}`} use:inertia class="ml-auto inline-flex min-h-10 items-center gap-1 text-xs font-semibold text-brand-700 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-brand-400">
+                    <a href={`/app/guru/santri/${s.id}`} use:inertia class="ml-auto inline-flex min-h-10 items-center gap-1 text-xs font-semibold text-brand-700 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:text-brand-400">
                       Profil santri <ChevronRight size={15}/>
                     </a>
                   </div>
@@ -490,7 +490,7 @@
         <section class={dasarPanel + " p-4 sm:p-5"} aria-labelledby="kelas-terbanyak-heading">
           <div class="flex items-start justify-between gap-2">
             <div>
-              <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-brand-700 dark:text-brand-400">Sebaran antrean</p>
+              <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-gold-700 dark:text-gold-300">Sebaran antrean</p>
               <h2 id="kelas-terbanyak-heading" class="mt-1 text-base font-semibold text-neutral-950 dark:text-white">Kelas dengan kasus terbanyak</h2>
             </div>
             <UsersRound size={18} class="shrink-0 text-neutral-400"/>
@@ -499,7 +499,7 @@
           {#if kelasTerbanyak.length}
             <div class="mt-5 space-y-4">
               {#each kelasTerbanyak as k (k.id)}
-                <button type="button" onclick={() => pilihKelas(k.id)} class="block w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+                <button type="button" onclick={() => pilihKelas(k.id)} class="block w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500">
                   <span class="flex items-start justify-between gap-2">
                     <span class="min-w-0 truncate text-xs font-semibold text-neutral-800 dark:text-neutral-200" title={k.nama}>{k.nama}</span>
                     <span class="shrink-0 text-xs font-semibold tabular-nums text-neutral-900 dark:text-white">{k.jumlah}</span>
@@ -522,7 +522,7 @@
         <section class={dasarPanel + " p-4 sm:p-5"} aria-labelledby="penyelesaian-heading">
           <div class="flex items-start justify-between gap-2">
             <div>
-              <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-brand-700 dark:text-brand-400">Jejak penyelesaian</p>
+              <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-gold-700 dark:text-gold-300">Jejak penyelesaian</p>
               <h2 id="penyelesaian-heading" class="mt-1 text-base font-semibold text-neutral-950 dark:text-white">Cara kasus diselesaikan</h2>
             </div>
             <CheckCheck size={18} class="shrink-0 text-emerald-700 dark:text-emerald-400"/>
@@ -558,7 +558,7 @@
         </section>
       </aside>
     </div>
-  </main>
+  </div>
 
   {#if tutupSantri}
     <RiayahDialog title="Tutup kasus tindak lanjut alpa" subtitle={tutupSantri.nama} busy={sedangMenutup} onclose={() => { tutupSantri = null; }}>

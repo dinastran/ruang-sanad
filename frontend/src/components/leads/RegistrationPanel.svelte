@@ -63,7 +63,7 @@
 						{#if tolakID === p.id}
 							<form class="mt-2 flex gap-2" onsubmit={tolak}>
 								<input bind:value={alasan} required maxlength="300" placeholder="Alasan, mis. nominal kurang" aria-label="Alasan penolakan"
-									class="h-8 min-w-0 flex-1 rounded-md border border-neutral-200 bg-neutral-50 px-2 text-xs focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 dark:border-white/10 dark:bg-neutral-950 dark:text-white" />
+									class="h-8 min-w-0 flex-1 rounded-md border border-neutral-200 bg-neutral-50 px-2 text-xs focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/35 dark:border-white/10 dark:bg-neutral-950 dark:text-white" />
 								<button type="submit" disabled={menyimpan || !alasan.trim()} class="h-8 rounded-md bg-red-600 px-2.5 text-xs font-semibold text-white disabled:opacity-50">Tolak</button>
 								<button type="button" class="h-8 px-1 text-xs text-neutral-500" onclick={() => (tolakID = 0)}>Batal</button>
 							</form>

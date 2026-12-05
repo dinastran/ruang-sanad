@@ -33,5 +33,5 @@
 		</div>
 		<span class="text-sm font-medium text-neutral-500 dark:text-neutral-400">{title}</span>
 	</div>
-	<div class="text-3xl font-bold text-neutral-900 dark:text-white tracking-tight font-mono">{value}</div>
+	<div class="text-3xl font-bold text-neutral-900 dark:text-white tracking-tight tabular-nums lining-nums">{value}</div>
 </div>

@@ -34,13 +34,13 @@
 		Angkatan Pendaftaran: <strong>{props.tagihan.angkatan || "-"}</strong> · Angkatan Kelas: <strong>{props.tagihan.angkatan_kelas || "-"}</strong>
 	</div>
 
-	<main class="max-w-3xl mx-auto px-4 sm:px-6 py-8 space-y-5">
+	<div class="max-w-3xl mx-auto px-4 sm:px-6 py-8 space-y-5">
 		<a href="/app/keuangan/tagihan" use:inertia class="inline-flex items-center gap-2 text-sm text-neutral-500 hover:text-brand-600"><ArrowLeft size="16" /> Kembali ke daftar</a>
 
 		<section class="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-925 overflow-hidden">
 			<header class="p-6 border-b border-neutral-200 dark:border-neutral-800">
-				<p class="text-xs font-bold tracking-[0.15em] text-brand-600 uppercase">Tagihan SPP</p>
-				<h1 class="mt-2 text-2xl font-bold text-neutral-900 dark:text-white">{props.tagihan.santri_nama}</h1>
+				<p class="text-xs font-semibold tracking-[0.15em] text-gold-700 dark:text-gold-300 uppercase">Tagihan SPP</p>
+				<h1 class="mt-2 text-2xl font-semibold text-neutral-900 dark:text-white">{props.tagihan.santri_nama}</h1>
 				<p class="mt-1 text-sm text-neutral-500">{props.tagihan.id_mahasantri || "Tanpa ID"} · {props.tagihan.kelas_nama || "Tanpa kelas"}</p>
 				<div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400">
 					<span>Status santri:</span>
@@ -62,7 +62,7 @@
 				<div class="p-5 space-y-3">
 					<div>
 						<dt class="text-xs text-neutral-500">Nominal</dt>
-						<dd class="font-mono font-bold text-lg text-neutral-900 dark:text-white">{rupiah(props.tagihan.nominal)}</dd>
+						<dd class="tabular-nums lining-nums font-bold text-lg text-neutral-900 dark:text-white">{rupiah(props.tagihan.nominal)}</dd>
 						{#if props.tagihan.nominal_override}<span class="inline-flex mt-1 px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-xs font-semibold">Nominal khusus</span>{/if}
 					</div>
 					<div><dt class="text-xs text-neutral-500">Periode</dt><dd>Bulan ke-{props.tagihan.bulan_ke} · Pertemuan ke-{props.tagihan.pertemuan_ke}</dd></div>
@@ -82,7 +82,7 @@
 
 		<section class="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-925 overflow-hidden">
 			<header class="px-5 py-4 border-b border-neutral-200 dark:border-neutral-800">
-				<h2 class="font-bold text-neutral-900 dark:text-white">Riwayat Follow-up WhatsApp</h2>
+				<h2 class="font-semibold text-neutral-900 dark:text-white">Riwayat Follow-up WhatsApp</h2>
 				<p class="mt-1 text-xs text-neutral-500">Mencatat template dan pesan yang dibuka melalui tombol follow-up.</p>
 			</header>
 			<div class="divide-y divide-neutral-100 dark:divide-neutral-800/70">
@@ -100,7 +100,7 @@
 				{/each}
 			</div>
 		</section>
-	</main>
+	</div>
 </AppLayout>
 
 {#if statusOpen}

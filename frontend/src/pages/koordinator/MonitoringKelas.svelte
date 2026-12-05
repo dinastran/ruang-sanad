@@ -465,12 +465,12 @@
 			<a href="/app/koordinator-guru" use:inertia class="mb-4 inline-flex items-center gap-1.5 text-sm text-neutral-500 hover:text-brand-600 dark:hover:text-brand-400">
 				<ArrowLeft class="h-4 w-4" /> Dashboard koordinator
 			</a>
-			<h1 class="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl dark:text-white">Monitoring Kelas</h1>
+			<h1 class="text-2xl font-semibold tracking-tight text-neutral-900 sm:text-3xl dark:text-white">Monitoring Kelas</h1>
 			<p class="mt-2 max-w-2xl text-neutral-600 dark:text-neutral-400">Pantau kesiapan guru, pelaksanaan sesi, dan kelengkapan absensi dalam satu tampilan operasional.</p>
 		</div>
 	</header>
 
-	<main class="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6">
+	<div class="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6">
 		{#if flash?.success}
 			<div role="status" class="rounded-xl border border-success/20 bg-success/10 p-4 text-sm font-medium text-emerald-700 dark:text-emerald-400">{flash.success}</div>
 		{/if}
@@ -570,7 +570,7 @@
 			</div>
 			<div class="mt-4 flex flex-wrap justify-end gap-2 border-t border-neutral-200/70 pt-4 dark:border-white/[0.05]">
 				<button type="button" onclick={() => runFilter(true)} disabled={filtering} class="rounded-lg px-4 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-100 disabled:opacity-50 dark:text-neutral-300 dark:hover:bg-neutral-800">Reset</button>
-				<button type="submit" disabled={filtering} class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50 dark:bg-brand-500 dark:hover:bg-brand-400">{filtering ? "Memuat..." : "Terapkan filter"}</button>
+				<button type="submit" disabled={filtering} class="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400">{filtering ? "Memuat..." : "Terapkan filter"}</button>
 			</div>
 		</form>
 
@@ -594,10 +594,10 @@
 								<div>
 									<div class="mb-2 flex items-center justify-between gap-3"><p class="text-sm font-semibold text-neutral-800 dark:text-neutral-200">{week.label}</p><span class="text-xs text-neutral-500">{week.total} jadwal dinilai</span></div>
 									<div class="space-y-2">
-										<div class="grid grid-cols-[112px_minmax(0,1fr)_28px] items-center gap-2 text-xs"><span class="text-neutral-500">Sesuai jadwal</span><div class="h-2 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"><div class="h-full rounded-full bg-emerald-500" style={"width: " + ((week.sesuai / weeklyMax) * 100) + "%"}></div></div><span class="text-right font-mono text-neutral-600 dark:text-neutral-300">{week.sesuai}</span></div>
-										<div class="grid grid-cols-[112px_minmax(0,1fr)_28px] items-center gap-2 text-xs"><span class="text-neutral-500">Reschedule</span><div class="h-2 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"><div class="h-full rounded-full bg-amber-500" style={"width: " + ((week.reschedule / weeklyMax) * 100) + "%"}></div></div><span class="text-right font-mono text-neutral-600 dark:text-neutral-300">{week.reschedule}</span></div>
-										<div class="grid grid-cols-[112px_minmax(0,1fr)_28px] items-center gap-2 text-xs"><span class="text-neutral-500">Badal</span><div class="h-2 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"><div class="h-full rounded-full bg-blue-500" style={"width: " + ((week.badal / weeklyMax) * 100) + "%"}></div></div><span class="text-right font-mono text-neutral-600 dark:text-neutral-300">{week.badal}</span></div>
-										<div class="grid grid-cols-[112px_minmax(0,1fr)_28px] items-center gap-2 text-xs"><span class="text-neutral-500">Tidak terlaksana</span><div class="h-2 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"><div class="h-full rounded-full bg-red-500" style={"width: " + ((week.tidakTerlaksana / weeklyMax) * 100) + "%"}></div></div><span class="text-right font-mono text-neutral-600 dark:text-neutral-300">{week.tidakTerlaksana}</span></div>
+										<div class="grid grid-cols-[112px_minmax(0,1fr)_28px] items-center gap-2 text-xs"><span class="text-neutral-500">Sesuai jadwal</span><div class="h-2 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"><div class="h-full rounded-full bg-emerald-500" style={"width: " + ((week.sesuai / weeklyMax) * 100) + "%"}></div></div><span class="text-right tabular-nums lining-nums text-neutral-600 dark:text-neutral-300">{week.sesuai}</span></div>
+										<div class="grid grid-cols-[112px_minmax(0,1fr)_28px] items-center gap-2 text-xs"><span class="text-neutral-500">Reschedule</span><div class="h-2 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"><div class="h-full rounded-full bg-amber-500" style={"width: " + ((week.reschedule / weeklyMax) * 100) + "%"}></div></div><span class="text-right tabular-nums lining-nums text-neutral-600 dark:text-neutral-300">{week.reschedule}</span></div>
+										<div class="grid grid-cols-[112px_minmax(0,1fr)_28px] items-center gap-2 text-xs"><span class="text-neutral-500">Badal</span><div class="h-2 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"><div class="h-full rounded-full bg-blue-500" style={"width: " + ((week.badal / weeklyMax) * 100) + "%"}></div></div><span class="text-right tabular-nums lining-nums text-neutral-600 dark:text-neutral-300">{week.badal}</span></div>
+										<div class="grid grid-cols-[112px_minmax(0,1fr)_28px] items-center gap-2 text-xs"><span class="text-neutral-500">Tidak terlaksana</span><div class="h-2 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"><div class="h-full rounded-full bg-red-500" style={"width: " + ((week.tidakTerlaksana / weeklyMax) * 100) + "%"}></div></div><span class="text-right tabular-nums lining-nums text-neutral-600 dark:text-neutral-300">{week.tidakTerlaksana}</span></div>
 									</div>
 								</div>
 							{/each}
@@ -620,13 +620,13 @@
 									{#each teacherPerformance as item (item.guruID ?? item.nama)}
 										<tr class="hover:bg-neutral-50/70 dark:hover:bg-white/[0.02]">
 											<td class="px-4 py-3 font-medium text-neutral-800 dark:text-neutral-200">{#if item.guruID}<button type="button" onclick={() => filterByGuru(item.guruID)} class="text-left hover:text-brand-600 dark:hover:text-brand-400">{item.nama}</button>{:else}{item.nama}{/if}</td>
-											<td class="px-3 py-3 text-right font-mono text-neutral-600 dark:text-neutral-300">{item.dinilai}</td>
-											<td class="px-3 py-3 text-right font-mono text-neutral-600 dark:text-neutral-300">{item.sesuai}</td>
-											<td class="px-3 py-3 text-right font-mono text-neutral-600 dark:text-neutral-300">{item.reschedule}</td>
-											<td class="px-3 py-3 text-right font-mono text-neutral-600 dark:text-neutral-300">{item.badal}</td>
-											<td class="px-3 py-3 text-right font-mono {item.tidakTerlaksana > 0 ? 'font-semibold text-red-600 dark:text-red-400' : 'text-neutral-600 dark:text-neutral-300'}">{item.tidakTerlaksana}</td>
-											<td class="px-3 py-3 text-right font-mono {item.belumFinal > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-neutral-400'}">{item.belumFinal}</td>
-											<td class="px-3 py-3 text-right font-mono text-neutral-400">{item.dibatalkan}</td>
+											<td class="px-3 py-3 text-right tabular-nums lining-nums text-neutral-600 dark:text-neutral-300">{item.dinilai}</td>
+											<td class="px-3 py-3 text-right tabular-nums lining-nums text-neutral-600 dark:text-neutral-300">{item.sesuai}</td>
+											<td class="px-3 py-3 text-right tabular-nums lining-nums text-neutral-600 dark:text-neutral-300">{item.reschedule}</td>
+											<td class="px-3 py-3 text-right tabular-nums lining-nums text-neutral-600 dark:text-neutral-300">{item.badal}</td>
+											<td class="px-3 py-3 text-right tabular-nums lining-nums {item.tidakTerlaksana > 0 ? 'font-semibold text-red-600 dark:text-red-400' : 'text-neutral-600 dark:text-neutral-300'}">{item.tidakTerlaksana}</td>
+											<td class="px-3 py-3 text-right tabular-nums lining-nums {item.belumFinal > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-neutral-400'}">{item.belumFinal}</td>
+											<td class="px-3 py-3 text-right tabular-nums lining-nums text-neutral-400">{item.dibatalkan}</td>
 											<td class="px-3 py-3 text-right">{#if item.dinilai > 0}<span class="font-semibold {percentClass(item.keterlaksanaan)}">{formatPercent(item.keterlaksanaan)}</span>{:else}<span class="text-neutral-400">-</span>{/if}</td>
 											<td class="px-4 py-3 text-right">{#if item.dinilai > 0}<span class="font-semibold {percentClass(item.ketepatan)}">{formatPercent(item.ketepatan)}</span>{:else}<span class="text-neutral-400">-</span>{/if}</td>
 										</tr>
@@ -813,7 +813,7 @@
 									{#if !item.tanpa_jadwal}
 									<section aria-label="Catatan koordinator">
 										<div class="flex items-center justify-between gap-3"><h4 class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-neutral-500"><MessageSquarePlus class="h-3.5 w-3.5" /> Catatan koordinator</h4><button onclick={() => openAction("note", item)} class="text-xs font-semibold text-brand-700 hover:text-brand-600 dark:text-brand-300">Tambah catatan</button></div>
-										<div class="mt-3 space-y-3">{#each item.notes as entry (entry.id)}<article class="border-l-2 border-brand-400/40 pl-3"><p class="whitespace-pre-wrap text-sm text-neutral-700 dark:text-neutral-300">{entry.note}</p><p class="mt-1 text-xs text-neutral-500">{entry.author_name || "Koordinator"} / {formatDateTime(entry.created_at)}</p></article>{:else}<p class="rounded-lg bg-neutral-100/70 p-3 text-sm text-neutral-500 dark:bg-neutral-800/40">Belum ada catatan tindak lanjut.</p>{/each}</div>
+										<div class="mt-3 space-y-3">{#each item.notes as entry (entry.id)}<article class="rounded-xl border border-neutral-200 bg-neutral-50 dark:border-white/[0.07] dark:bg-white/[0.03] px-3 py-2.5"><p class="whitespace-pre-wrap text-sm text-neutral-700 dark:text-neutral-300">{entry.note}</p><p class="mt-1 text-xs text-neutral-500">{entry.author_name || "Koordinator"} / {formatDateTime(entry.created_at)}</p></article>{:else}<p class="rounded-lg bg-neutral-100/70 p-3 text-sm text-neutral-500 dark:bg-neutral-800/40">Belum ada catatan tindak lanjut.</p>{/each}</div>
 									</section>
 
 									<section aria-label="Riwayat perubahan">
@@ -829,7 +829,7 @@
 				</div>
 			{/if}
 		</section>
-	</main>
+	</div>
 
 	{#if action}
 		<div class="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -859,7 +859,7 @@
 
 					<div class="flex justify-end gap-2 border-t border-neutral-200/80 pt-4 dark:border-white/[0.05]">
 						<button type="button" onclick={closeAction} disabled={actionBusy} class="rounded-lg px-4 py-2.5 text-sm font-medium text-neutral-600 hover:bg-neutral-100 disabled:opacity-50 dark:text-neutral-300 dark:hover:bg-neutral-800">Batal</button>
-						<button type="submit" disabled={actionBusy || !canSubmit()} class="inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50 {action.type === 'cancel' ? 'bg-error hover:bg-red-600' : 'bg-brand-600 hover:bg-brand-700 dark:bg-brand-500 dark:hover:bg-brand-400'}"><Send class="h-4 w-4" /> {actionBusy ? "Memproses..." : action.type === "cancel" ? "Batalkan jadwal" : action.type === "note" ? "Simpan catatan" : action.type.startsWith("reminder") ? "Kirim pengingat" : "Simpan perubahan"}</button>
+						<button type="submit" disabled={actionBusy || !canSubmit()} class="inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50 {action.type === 'cancel' ? 'bg-error hover:bg-red-600' : 'bg-brand-700 hover:bg-brand-800 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400'}"><Send class="h-4 w-4" /> {actionBusy ? "Memproses..." : action.type === "cancel" ? "Batalkan jadwal" : action.type === "note" ? "Simpan catatan" : action.type.startsWith("reminder") ? "Kirim pengingat" : "Simpan perubahan"}</button>
 					</div>
 				</form>
 			</div>

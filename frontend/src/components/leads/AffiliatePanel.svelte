@@ -30,10 +30,10 @@
 		{#if ubah}
 			<form class="mt-2 flex gap-2" onsubmit={simpan}>
 				<select bind:value={pilihan} aria-label="Pilih affiliate" class="h-8 min-w-0 flex-1 rounded-md border border-neutral-200 bg-neutral-50 px-2 text-xs dark:border-white/10 dark:bg-neutral-950 dark:text-white">
-					<option value={0}>— Tanpa affiliate —</option>
+					<option value={0}>Tanpa affiliate</option>
 					{#each panel.options as o (o.id)}<option value={o.id}>{o.nama}</option>{/each}
 				</select>
-				<button type="submit" class="h-8 rounded-md bg-brand-600 px-2.5 text-xs font-semibold text-white">Simpan</button>
+				<button type="submit" class="h-8 rounded-md bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-2.5 text-xs font-semibold text-white">Simpan</button>
 				<button type="button" class="h-8 px-1 text-xs text-neutral-500" onclick={() => (ubah = false)}>Batal</button>
 			</form>
 		{:else if panel.current}

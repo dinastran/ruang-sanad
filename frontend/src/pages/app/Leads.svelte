@@ -113,7 +113,7 @@
 		});
 	}
 
-	const seg = "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500";
+	const seg = "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500";
 	const segOn = " bg-white text-neutral-900 shadow-[0_0_0_1px_rgba(15,23,42,.08),0_1px_2px_rgba(15,23,42,.08)] dark:bg-neutral-800 dark:text-white dark:shadow-[0_0_0_1px_rgba(255,255,255,.08)]";
 	const segIdle = " text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white";
 </script>
@@ -122,7 +122,7 @@
 	<div class="mx-auto max-w-7xl space-y-4 px-4 py-6 sm:px-6 lg:py-8">
 		<header class="flex flex-col gap-3 pb-1 sm:flex-row sm:items-end sm:justify-between">
 			<div class="min-w-0">
-				<p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-700 dark:text-brand-400">CRM Leads</p>
+				<p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-gold-700 dark:text-gold-300">CRM Leads</p>
 				<h1 class="mt-1 text-[28px] font-semibold leading-tight tracking-[-0.02em] text-neutral-950 dark:text-white">Daftar lead</h1>
 				<p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Calon santri dari chat CS, dari pertanyaan pertama sampai jadi santri.</p>
 			</div>
@@ -146,7 +146,7 @@
 				<span class="mr-1 text-xs font-medium text-neutral-500 dark:text-neutral-400">Program</span>
 				{#each [{ id: 0, nama: "Semua" }, ...programs] as p (p.id)}
 					<button type="button" onclick={() => go({ program: p.id })} aria-pressed={programAktif === p.id}
-						class="rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 {programAktif === p.id ? 'border-brand-600 bg-brand-600 text-white dark:border-brand-500 dark:bg-brand-500' : 'border-neutral-200 text-neutral-700 hover:border-brand-400 dark:border-white/10 dark:text-neutral-300'}">
+						class="rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 {programAktif === p.id ? 'border-brand-600 bg-brand-700 text-white dark:border-brand-500 dark:bg-gold-500 dark:text-neutral-950' : 'border-neutral-200 text-neutral-700 hover:border-brand-400 dark:border-white/10 dark:text-neutral-300'}">
 						{p.nama}
 					</button>
 				{/each}
@@ -180,7 +180,7 @@
 
 		{#if props.next}
 			<div class="flex justify-center pt-2">
-				<button type="button" onclick={loadMore} disabled={loadingMore} class="rounded-md border border-neutral-200 px-4 py-2 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-50 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/[0.04]">
+				<button type="button" onclick={loadMore} disabled={loadingMore} class="rounded-md border border-neutral-200 px-4 py-2 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-50 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 disabled:opacity-50 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/[0.04]">
 					{loadingMore ? "Memuat…" : `Muat lagi · ${fmt(total - items.length)} tersisa`}
 				</button>
 			</div>

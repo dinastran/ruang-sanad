@@ -21,7 +21,7 @@
 <AppLayout {user} group="guru-tsi">
 	<div class="pt-8 pb-10 border-b border-neutral-200/80 dark:border-white/[0.04]">
 		<div class="max-w-4xl mx-auto px-4 sm:px-6">
-			<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight">Nilai TSI Saya</h1>
+			<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white tracking-tight">Nilai TSI Saya</h1>
 			<p class="mt-2 text-neutral-600 dark:text-neutral-400">Rincian penilaian kinerja Anda beserta angka mentah tiap indikator otomatis.</p>
 		</div>
 	</div>
@@ -31,13 +31,13 @@
 
 		{#if penilaian}
 			<div class="rounded-2xl border border-brand-400/20 bg-brand-400/5 p-6 flex items-center justify-between gap-4 flex-wrap" in:fly={{ y: 10, duration: 300 }}>
-				<div class="flex items-center gap-3"><div class="w-12 h-12 rounded-xl bg-brand-400/15 flex items-center justify-center"><Award class="w-6 h-6 text-brand-600 dark:text-brand-400" /></div><div><p class="text-sm text-neutral-600 dark:text-neutral-400">Total TSI — {penilaian.bulan}</p><p class="text-3xl font-bold text-neutral-900 dark:text-white font-mono">{penilaian.total.toFixed(1)}</p></div></div>
+				<div class="flex items-center gap-3"><div class="w-12 h-12 rounded-xl bg-brand-400/15 flex items-center justify-center"><Award class="w-6 h-6 text-brand-600 dark:text-brand-400" /></div><div><p class="text-sm text-neutral-600 dark:text-neutral-400">Total TSI · {penilaian.bulan}</p><p class="text-3xl font-bold text-neutral-900 dark:text-white tabular-nums lining-nums">{penilaian.total.toFixed(1)}</p></div></div>
 				<div class="text-right"><p class="text-sm text-neutral-500">Predikat</p><p class="text-lg font-bold {predColor(penilaian.predikat)}">{penilaian.predikat}</p></div>
 			</div>
 
 			<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
 				{#each penilaian.kategori as kat (kat.kategori)}
-					<div class="rounded-xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 p-4"><p class="text-xs text-neutral-500">{KAT_LABEL[kat.kategori]}</p><p class="mt-1 text-xl font-bold text-neutral-900 dark:text-white font-mono">{kat.skor.toFixed(1)}<span class="text-xs text-neutral-400">/{kat.bobot}</span></p></div>
+					<div class="rounded-xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 p-4"><p class="text-xs text-neutral-500">{KAT_LABEL[kat.kategori]}</p><p class="mt-1 text-xl font-bold text-neutral-900 dark:text-white tabular-nums lining-nums">{kat.skor.toFixed(1)}<span class="text-xs text-neutral-400">/{kat.bobot}</span></p></div>
 				{/each}
 			</div>
 
@@ -49,7 +49,7 @@
 							<div class="flex items-start gap-2.5 p-4">
 								{#if k.sumber === "auto"}<Bot class="w-4 h-4 text-brand-500 mt-0.5 shrink-0" />{:else}<Hand class="w-4 h-4 text-neutral-400 mt-0.5 shrink-0" />{/if}
 								<div class="min-w-0 flex-1"><p class="text-sm text-neutral-800 dark:text-neutral-200">{k.nama}</p>{#if k.sumber === "auto" && k.raw_display}<p class="text-xs text-neutral-500 mt-0.5">{k.raw_display}</p>{/if}</div>
-								<span class="text-sm font-mono font-semibold text-neutral-900 dark:text-white shrink-0">{fmt(k.nilai)}</span>
+								<span class="text-sm tabular-nums lining-nums font-semibold text-neutral-900 dark:text-white shrink-0">{fmt(k.nilai)}</span>
 							</div>
 						{/each}
 					</div>

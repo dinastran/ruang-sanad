@@ -54,7 +54,7 @@
 				{#each points as p, i (p.key)}
 					{@const off = p.cuti + p.nonaktif + p.tidak_lanjut}
 					<button type="button" role="listitem"
-						class="group relative flex min-w-[10px] flex-1 flex-col items-stretch rounded-[3px] outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+						class="group relative flex min-w-[10px] flex-1 flex-col items-stretch rounded-[3px] outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
 						aria-label={`${long(p.key)}: ${p.masuk} daftar, ${p.cuti} cuti, ${p.nonaktif} nonaktif, ${p.tidak_lanjut} tidak lanjut`}
 						onmouseenter={() => (active = p.key)} onmouseleave={() => (active = null)}
 						onfocus={() => (active = p.key)} onblur={() => (active = null)}

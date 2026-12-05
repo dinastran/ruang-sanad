@@ -147,7 +147,7 @@
 <AppLayout {user} group="guru-riayah">
 	<div class="pt-8 pb-8 border-b border-neutral-200/80 dark:border-white/[0.04]">
 		<div class="max-w-6xl mx-auto px-4 sm:px-6">
-			<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white mb-2 tracking-tight">Riayah Santri</h1>
+			<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white mb-2 tracking-tight">Riayah Santri</h1>
 			<p class="text-neutral-600 dark:text-neutral-400">{is_koordinator ? "Pantau pelaksanaan riayah per guru, lalu telusuri santri yang belum terjangkau." : "Santri yang perlu disapa dan dibimbing lebih dulu ada di urutan teratas."}</p>
 		</div>
 	</div>
@@ -173,8 +173,8 @@
 
 		{#if is_koordinator}
 			<div class="inline-flex rounded-xl border border-neutral-200 bg-white p-1 dark:border-neutral-800 dark:bg-neutral-925/50" role="group" aria-label="Mode monitoring riayah">
-				<button type="button" onclick={() => (mode = "guru")} class="rounded-lg px-4 py-2 text-sm font-semibold transition {mode === 'guru' ? 'bg-brand-600 text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800'}">Per Guru</button>
-				<button type="button" onclick={() => (mode = "santri")} class="rounded-lg px-4 py-2 text-sm font-semibold transition {mode === 'santri' ? 'bg-brand-600 text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800'}">Per Santri</button>
+				<button type="button" onclick={() => (mode = "guru")} class="rounded-lg px-4 py-2 text-sm font-semibold transition {mode === 'guru' ? 'bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800'}">Per Guru</button>
+				<button type="button" onclick={() => (mode = "santri")} class="rounded-lg px-4 py-2 text-sm font-semibold transition {mode === 'santri' ? 'bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800'}">Per Santri</button>
 			</div>
 		{/if}
 
@@ -191,7 +191,7 @@
 			<label class="relative block">
 				<span class="sr-only">Cari guru</span>
 				<Search class="absolute left-3 top-3 w-4 h-4 text-neutral-400" />
-				<input bind:value={guruSearch} placeholder="Cari nama guru" class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white dark:bg-neutral-925 border border-neutral-200 dark:border-neutral-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400/40" />
+				<input bind:value={guruSearch} placeholder="Cari nama guru" class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white dark:bg-neutral-925 border border-neutral-200 dark:border-neutral-800 text-sm focus:outline-none focus:ring-2 focus:ring-gold-500/35" />
 			</label>
 
 			<section class="space-y-3" aria-label="Monitoring riayah per guru">
@@ -214,7 +214,7 @@
 
 							<div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
 								<div class="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/50">
-									<div class="flex items-center justify-between gap-2"><p class="text-xs text-neutral-500">Coverage 14 hari</p><p class="font-mono text-sm font-semibold text-neutral-900 dark:text-white">{Math.round(row.coverage_riayah)}%</p></div>
+									<div class="flex items-center justify-between gap-2"><p class="text-xs text-neutral-500">Coverage 14 hari</p><p class="tabular-nums lining-nums text-sm font-semibold text-neutral-900 dark:text-white">{Math.round(row.coverage_riayah)}%</p></div>
 									<div class="mt-2 h-1.5 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800"><div class="h-full rounded-full bg-brand-500" style={"width: " + Math.max(0, Math.min(100, row.coverage_riayah)) + "%"}></div></div>
 								</div>
 								<div class="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/50"><p class="text-xs text-neutral-500">Perlu perhatian</p><p class="mt-1 text-lg font-bold text-neutral-900 dark:text-white">{row.perlu_perhatian}</p></div>
@@ -248,7 +248,7 @@
 					>
 						<span class="h-2 w-2 rounded-full {chip.dot}" aria-hidden="true"></span>
 						{chip.label}
-						<span class="font-mono text-xs text-neutral-500">{chip.count}</span>
+						<span class="tabular-nums lining-nums text-xs text-neutral-500">{chip.count}</span>
 					</button>
 				{/each}
 			</div>
@@ -257,12 +257,12 @@
 				<label class="relative">
 					<span class="sr-only">Cari santri</span>
 					<Search class="absolute left-3 top-3 w-4 h-4 text-neutral-400" />
-					<input bind:value={search} placeholder="Cari nama, ID, atau kelas" class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white dark:bg-neutral-925 border border-neutral-200 dark:border-neutral-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400/40" />
+					<input bind:value={search} placeholder="Cari nama, ID, atau kelas" class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white dark:bg-neutral-925 border border-neutral-200 dark:border-neutral-800 text-sm focus:outline-none focus:ring-2 focus:ring-gold-500/35" />
 				</label>
 				{#if is_koordinator}
 					<label>
 						<span class="sr-only">Filter guru</span>
-						<select bind:value={guruID} onchange={() => (kelasID = "")} class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-neutral-925 border border-neutral-200 dark:border-neutral-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400/40">
+						<select bind:value={guruID} onchange={() => (kelasID = "")} class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-neutral-925 border border-neutral-200 dark:border-neutral-800 text-sm focus:outline-none focus:ring-2 focus:ring-gold-500/35">
 							<option value="">Semua guru</option>
 							{#each guruOptions as item (item.guru_id)}<option value={String(item.guru_id)}>{item.guru_nama}</option>{/each}
 						</select>
@@ -270,7 +270,7 @@
 				{/if}
 				<label>
 					<span class="sr-only">Filter kelas</span>
-					<select bind:value={kelasID} class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-neutral-925 border border-neutral-200 dark:border-neutral-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400/40">
+					<select bind:value={kelasID} class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-neutral-925 border border-neutral-200 dark:border-neutral-800 text-sm focus:outline-none focus:ring-2 focus:ring-gold-500/35">
 						<option value="">Semua kelas</option>
 						{#each kelasOptions as [id, nama] (id)}<option value={String(id)}>{nama}</option>{/each}
 					</select>
@@ -318,7 +318,7 @@
 										</div>
 
 										<dl class="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-neutral-500">
-											<div class="flex gap-1"><dt>Hadir 30 hari:</dt><dd class="font-mono text-neutral-700 dark:text-neutral-300">{persen(s.persen_hadir_30)}{s.total_pertemuan_30 ? " (" + s.total_pertemuan_30 + "x)" : ""}</dd></div>
+											<div class="flex gap-1"><dt>Hadir 30 hari:</dt><dd class="tabular-nums lining-nums text-neutral-700 dark:text-neutral-300">{persen(s.persen_hadir_30)}{s.total_pertemuan_30 ? " (" + s.total_pertemuan_30 + "x)" : ""}</dd></div>
 											<div class="flex gap-1 min-w-0"><dt>Batas materi:</dt><dd class="truncate text-neutral-700 dark:text-neutral-300">{s.batas_materi_terakhir || "–"}</dd></div>
 											<div class="flex gap-1"><dt>{is_koordinator ? "Disapa guru:" : "Disapa:"}</dt><dd class="text-neutral-700 dark:text-neutral-300">{(is_koordinator ? s.kontak_guru_terakhir : s.kontak_terakhir) ? hariLalu(is_koordinator ? s.kontak_guru_terakhir : s.kontak_terakhir) : "belum pernah"}</dd></div>
 											{#if is_koordinator ? s.guru_rapor_terkirim : s.rapor_terkirim}<div class="flex items-center gap-1 text-sky-700 dark:text-sky-400"><FileText class="w-3 h-3" /><dt class="sr-only">Rapor</dt><dd>Rapor {labelPeriode(ringkasan?.rapor_periode ?? "").split(" ")[0]} terkirim</dd></div>{/if}
@@ -329,11 +329,11 @@
 								{#if can_write}
 									<div class="flex shrink-0 items-center gap-2 pr-4">
 										{#if s.no_wa}
-											<button type="button" onclick={() => (waSantri = s)} class="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-600 px-3 text-xs font-semibold text-white hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/60" aria-label={"Sapa " + s.nama + " via WhatsApp"}>
+											<button type="button" onclick={() => (waSantri = s)} class="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-3 text-xs font-semibold text-white hover:bg-brand-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500/35" aria-label={"Sapa " + s.nama + " via WhatsApp"}>
 												<MessageCircle class="w-3.5 h-3.5" /><span class="hidden sm:inline">WA</span>
 											</button>
 										{/if}
-										<button type="button" onclick={() => (kontakSantri = s)} class="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-xl border border-neutral-200 px-3 text-xs font-semibold text-neutral-700 hover:border-brand-400/40 hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:text-brand-300" aria-label={"Catat sapaan untuk " + s.nama}>
+										<button type="button" onclick={() => (kontakSantri = s)} class="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-xl border border-neutral-200 px-3 text-xs font-semibold text-neutral-700 hover:border-brand-400/40 hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500/35 dark:border-neutral-700 dark:text-neutral-300 dark:hover:text-brand-300" aria-label={"Catat sapaan untuk " + s.nama}>
 											<NotebookPen class="w-3.5 h-3.5" /><span class="hidden sm:inline">Catat sapaan</span>
 										</button>
 									</div>

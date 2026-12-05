@@ -134,11 +134,11 @@
 		return `/app/koordinator-guru/riwayat-absensi/export?${p}`;
 	});
 	const bisaExport = $derived(periode !== "custom" || customValid);
-	const inputTanggal = "min-h-9 rounded-lg border border-neutral-200 bg-white px-2.5 text-sm outline-none focus:border-brand-400 dark:border-neutral-800 dark:bg-neutral-925 dark:text-white dark:[color-scheme:dark]";
+	const inputTanggal = "min-h-9 rounded-lg border border-neutral-200 bg-white px-2.5 text-sm outline-none focus:border-gold-500 dark:border-neutral-800 dark:bg-neutral-925 dark:text-white dark:[color-scheme:dark]";
 
 	const segmen = "inline-flex rounded-xl bg-neutral-100 p-1 text-xs font-semibold dark:bg-neutral-800/70";
 	const segmenItem = (aktif: boolean) =>
-		`min-h-8 shrink-0 whitespace-nowrap rounded-lg px-3 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/60 ${aktif ? "bg-white text-neutral-900 shadow-sm dark:bg-neutral-925 dark:text-white" : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"}`;
+		`min-h-8 shrink-0 whitespace-nowrap rounded-lg px-3 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500/35 ${aktif ? "bg-white text-neutral-900 shadow-sm dark:bg-neutral-925 dark:text-white" : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"}`;
 	const kartu = "rounded-2xl border border-neutral-200/80 bg-white p-4 sm:p-5 dark:border-white/[0.06] dark:bg-neutral-925/50";
 </script>
 
@@ -161,9 +161,9 @@
 			<div class="grid gap-2 sm:grid-cols-2 lg:w-[26rem] lg:shrink-0">
 				<label class="relative">
 					<Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-					<input bind:value={search} placeholder="Cari guru atau judul" aria-label="Cari guru atau judul kegiatan" class="w-full rounded-xl border border-neutral-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-400 dark:border-neutral-800 dark:bg-neutral-925 dark:text-white" />
+					<input bind:value={search} placeholder="Cari guru atau judul" aria-label="Cari guru atau judul kegiatan" class="w-full rounded-xl border border-neutral-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-gold-500 dark:border-neutral-800 dark:bg-neutral-925 dark:text-white" />
 				</label>
-				<select bind:value={guruID} aria-label="Filter guru" class="rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-400 dark:border-neutral-800 dark:bg-neutral-925 dark:text-white">
+				<select bind:value={guruID} aria-label="Filter guru" class="rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm outline-none focus:border-gold-500 dark:border-neutral-800 dark:bg-neutral-925 dark:text-white">
 					<option value="">Semua guru</option>
 					{#each guruList as g (g.id)}<option value={String(g.id)}>{g.nama}</option>{/each}
 				</select>

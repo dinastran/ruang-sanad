@@ -92,7 +92,7 @@
 				</svg>
 				<span class="text-neutral-700 dark:text-neutral-300">{isAllGuruView ? "Kelas Guru" : "Kelas Saya"}</span>
 			</div>
-			<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white mb-2 tracking-tight">
+			<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white mb-2 tracking-tight">
 				{isAllGuruView ? "Kelas Guru" : "Kelas Saya"}
 			</h1>
 			<p class="text-neutral-600 dark:text-neutral-400">{isAllGuruView ? "Daftar seluruh kelas, dikelompokkan berdasarkan guru" : "Daftar kelas yang Anda ajar"}</p>
@@ -122,33 +122,33 @@
 							bind:value={searchQuery}
 							type="search"
 							placeholder="Cari nama mahasantri..."
-							class="w-full rounded-xl border border-neutral-300 bg-neutral-50 py-2.5 pl-9 pr-3 text-sm text-neutral-900 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-400/15 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white"
+							class="w-full rounded-xl border border-neutral-300 bg-neutral-50 py-2.5 pl-9 pr-3 text-sm text-neutral-900 outline-none transition focus:border-gold-500 focus:ring-2 focus:ring-gold-500/35 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white"
 						/>
 					</label>
 
 					<select bind:value={selectedLevel} aria-label="Filter level"
-						class="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-brand-400 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white"
+						class="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-gold-500 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white"
 					>
 						<option value="">Semua level</option>
 						{#each levelOptions as level}<option value={level}>{level}</option>{/each}
 					</select>
 
 					<select bind:value={selectedType} aria-label="Filter tipe kelas"
-						class="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-brand-400 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white"
+						class="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-gold-500 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white"
 					>
 						<option value="">Semua tipe</option>
 						{#each typeOptions as type}<option value={type}>{type}</option>{/each}
 					</select>
 
 					<select bind:value={selectedFrequency} aria-label="Filter frekuensi"
-						class="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-brand-400 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white"
+						class="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-gold-500 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white"
 					>
 						<option value="">Semua frekuensi</option>
 						{#each frequencyOptions as frequency}<option value={frequency}>{frequency}</option>{/each}
 					</select>
 
 					<select bind:value={selectedDay} aria-label="Filter hari"
-						class="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-brand-400 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white"
+						class="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-gold-500 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white"
 					>
 						<option value="">Semua hari</option>
 						{#each dayOptions as day}<option value={day}>{day}</option>{/each}
@@ -156,7 +156,7 @@
 
 					{#if isAllGuruView}
 						<select bind:value={selectedGuru} aria-label="Filter guru"
-							class="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-brand-400 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white"
+							class="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-gold-500 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white"
 						>
 							<option value="">Semua guru</option>
 							{#each guruOptions as guru}<option value={guru.id}>{guru.nama}</option>{/each}

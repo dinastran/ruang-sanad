@@ -62,7 +62,7 @@
 			<a href={"/app/guru/kelas/" + kelas.id} use:inertia class="inline-flex items-center gap-1.5 text-sm text-neutral-500 hover:text-brand-600 dark:hover:text-brand-400 mb-4">
 				<ArrowLeft class="w-4 h-4" /> Kembali ke kelas
 			</a>
-			<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight">Riwayat Pertemuan</h1>
+			<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white tracking-tight">Riwayat Pertemuan</h1>
 			<p class="mt-2 text-neutral-600 dark:text-neutral-400">
 				{kelas.nama_kelas} · {pertemuan.length} pertemuan selesai{#if dibatalkan.length > 0} · <span class="text-red-600 dark:text-red-400">{dibatalkan.length} dibatalkan</span>{/if}
 			</p>
@@ -79,7 +79,7 @@
 						onclick={() => (filter = f.value)}
 						class="inline-flex min-h-10 items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-medium transition-colors {filter === f.value ? 'border-brand-400/40 bg-brand-400/10 text-brand-700 dark:text-brand-300' : 'border-neutral-200/80 bg-white text-neutral-600 hover:border-neutral-300 dark:border-white/[0.06] dark:bg-neutral-925/50 dark:text-neutral-300'}"
 					>
-						{f.label}<span class="font-mono text-xs opacity-70">{count(f.value)}</span>
+						{f.label}<span class="tabular-nums lining-nums text-xs opacity-70">{count(f.value)}</span>
 					</button>
 				{/each}
 			</div>

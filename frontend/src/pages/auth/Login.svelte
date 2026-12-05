@@ -2,6 +2,7 @@
     import { router, inertia } from "@inertiajs/svelte";
     import { Lock, Mail, Eye, EyeOff } from "lucide-svelte";
     import AuthLayout from "@layouts/AuthLayout.svelte";
+    import { authInput, authLabel, authPrimary, authSecondary } from "@lib/authUi";
     import type { Flash } from "@lib/types";
 
     let form = $state({
@@ -44,7 +45,7 @@
 >
     <a
         href="/auth/google"
-        class="flex min-h-12 w-full items-center justify-center gap-3 rounded-full border border-neutral-300 bg-white px-4 font-medium text-neutral-800 transition-colors duration-200 hover:border-gold-500 dark:border-white/[0.12] dark:bg-neutral-850 dark:text-neutral-100 dark:hover:border-gold-500"
+        class={authSecondary}
     >
         <svg class="h-5 w-5" viewBox="0 0 24 24">
             <path
@@ -77,7 +78,7 @@
         <div class="space-y-2">
             <label
                 for="email"
-                class="block text-sm font-medium text-neutral-800 dark:text-neutral-200"
+                class={authLabel}
             >Email</label>
             <div class="relative">
                 <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
@@ -89,7 +90,7 @@
                     type="email"
                     name="email"
                     id="email"
-                    class="min-h-12 w-full rounded-lg border border-neutral-400/70 bg-white pl-12 pr-4 text-neutral-900 placeholder-neutral-500 transition-[border-color,box-shadow] duration-200 focus:border-gold-500 focus:outline-none focus:ring-[3px] focus:ring-gold-500/30 dark:border-white/[0.16] dark:bg-neutral-950 dark:text-neutral-50 dark:placeholder-neutral-400"
+                    class={authInput}
                     placeholder="nama@email.com"
                 />
             </div>
@@ -98,7 +99,7 @@
         <div class="space-y-2">
             <label
                 for="password"
-                class="block text-sm font-medium text-neutral-800 dark:text-neutral-200"
+                class={authLabel}
             >Kata Sandi</label>
             <div class="relative">
                 <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
@@ -111,7 +112,7 @@
                     name="password"
                     id="password"
                     placeholder="••••••••"
-                    class="min-h-12 w-full rounded-lg border border-neutral-400/70 bg-white pl-12 pr-12 text-neutral-900 placeholder-neutral-500 transition-[border-color,box-shadow] duration-200 focus:border-gold-500 focus:outline-none focus:ring-[3px] focus:ring-gold-500/30 dark:border-white/[0.16] dark:bg-neutral-950 dark:text-neutral-50 dark:placeholder-neutral-400"
+                    class="{authInput} pr-12"
                 />
                 <button
                     type="button"
@@ -141,7 +142,7 @@
         <button
             type="submit"
             disabled={isLoading}
-            class="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-brand-700 px-4 font-semibold text-white shadow-button transition-[background-color,transform] duration-200 hover:bg-brand-800 active:translate-y-px active:scale-[.985] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-gold-500 dark:text-neutral-950 dark:shadow-none dark:hover:bg-gold-400"
+            class={authPrimary}
         >
             {#if isLoading}
                 <svg class="animate-spin h-5 w-5" viewBox="0 0 24 24">

@@ -122,16 +122,16 @@
 	}
 
 	const card = "rounded-xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 p-4";
-	const field = "w-full px-3 py-2 rounded-lg bg-white dark:bg-neutral-900/60 border border-neutral-300 dark:border-neutral-700/80 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-400/30";
+	const field = "w-full px-3 py-2 rounded-lg bg-white dark:bg-neutral-900/60 border border-neutral-300 dark:border-neutral-700/80 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-gold-500/35";
 	const btn = "inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 whitespace-nowrap";
 	const btnGhost = `${btn} border border-neutral-300 dark:border-neutral-700/80 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800`;
-	const btnPrimary = `${btn} bg-brand-600 hover:bg-brand-700 text-white dark:bg-brand-500 dark:hover:bg-brand-400`;
+	const btnPrimary = `${btn} bg-brand-700 hover:bg-brand-800 text-white dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400`;
 </script>
 
 <AppLayout user={props.user}>
 	<div class="max-w-4xl mx-auto px-4 sm:px-6 py-6 space-y-5">
 		<div>
-			<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight">Follow-up</h1>
+			<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white tracking-tight">Follow-up</h1>
 			<p class="mt-1 text-sm text-neutral-600 dark:text-neutral-400">Follow-up dari AI dan CS langsung disetujui otomatis dan terkirim sesuai jadwal lewat nomor CS, dengan jam kirim, jeda, dan batas harian. Ubah jadwal atau batalkan di daftar Terjadwal.</p>
 		</div>
 

@@ -302,10 +302,10 @@
 	}
 
 	const card = "rounded-xl border border-neutral-200/80 bg-white dark:border-white/[0.06] dark:bg-neutral-925/50";
-	const field = "w-full rounded-lg border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-400/30 dark:border-neutral-700/80 dark:bg-neutral-900/60 dark:text-white";
+	const field = "w-full rounded-lg border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/35 dark:border-neutral-700/80 dark:bg-neutral-900/60 dark:text-white";
 	const labelCls = "block text-xs font-medium text-neutral-600 dark:text-neutral-400";
 	const btnGhost = "inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 active:scale-[0.97] disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800";
-	const btnPrimary = "inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-700 active:scale-[0.97] disabled:opacity-50 dark:bg-brand-500";
+	const btnPrimary = "inline-flex items-center gap-1.5 rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-800 active:scale-[0.97] disabled:opacity-50 dark:bg-gold-500 dark:text-neutral-950";
 	const meta = "text-[11px] font-medium uppercase tracking-wider text-neutral-500";
 	// --- Kotak masuk ---------------------------------------------------------------
 	interface Percakapan {
@@ -703,7 +703,7 @@
 		{#if (a.masalah ?? []).length > 0}
 			<ul class="space-y-1">
 				{#each a.masalah ?? [] as m, i (i)}
-					<li class="text-xs text-neutral-700 dark:text-neutral-300"><span class="font-medium {URGENSI_CLS[m.urgensi]}">{KATEGORI[m.kategori] ?? m.kategori} · {m.urgensi}</span> — {m.deskripsi}</li>
+					<li class="text-xs text-neutral-700 dark:text-neutral-300"><span class="font-medium {URGENSI_CLS[m.urgensi]}">{KATEGORI[m.kategori] ?? m.kategori} · {m.urgensi}</span>: {m.deskripsi}</li>
 				{/each}
 			</ul>
 		{/if}
@@ -774,7 +774,7 @@
 		<!-- Header -->
 		<div class="flex flex-wrap items-start justify-between gap-4">
 			<div class="min-w-0">
-				<h1 class="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl dark:text-white" style="text-wrap: balance">Sapa Mahasantri</h1>
+				<h1 class="text-2xl font-semibold tracking-tight text-neutral-900 sm:text-3xl dark:text-white" style="text-wrap: balance">Sapa Mahasantri</h1>
 				<p class="mt-1 max-w-2xl text-sm text-neutral-600 dark:text-neutral-400" style="text-wrap: pretty">Setiap hari, nomor Admin Kelas menyapa {p.pengaturan.kuota_harian} santri secara bergiliran sampai semua santri aktif tersapa. Pesan pembuka dikirim otomatis dari template yang Anda setujui; balasan santri tetap dijawab Admin.</p>
 			</div>
 			<div class="flex items-center gap-2">
@@ -838,7 +838,7 @@
 		{:else if tab === "kotak-masuk"}
 			{#if !p.ringkasan.kotak_masuk_aktif}
 				<div class="rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-neutral-700 dark:text-neutral-300">
-					Balasan santri belum bisa masuk ke sini: <span class="font-mono text-xs">SAPA_GOWA_WEBHOOK_SECRET</span> belum diisi dan webhook GOWA device <span class="font-mono text-xs">{p.ringkasan.perangkat || "admin-kelas"}</span> belum diarahkan ke <span class="font-mono text-xs">/integrations/gowa/admin-kelas</span>.
+					Balasan santri belum bisa masuk ke sini: <span class="tabular-nums lining-nums text-xs">SAPA_GOWA_WEBHOOK_SECRET</span> belum diisi dan webhook GOWA device <span class="tabular-nums lining-nums text-xs">{p.ringkasan.perangkat || "admin-kelas"}</span> belum diarahkan ke <span class="tabular-nums lining-nums text-xs">/integrations/gowa/admin-kelas</span>.
 				</div>
 			{/if}
 			<div class="grid min-h-[32rem] gap-4 lg:grid-cols-[20rem_1fr] 2xl:grid-cols-[20rem_1fr_22rem]">
@@ -1026,7 +1026,7 @@
 						</label>
 						<div class="flex flex-wrap gap-1.5">
 							{#each p.variabel as v (v)}
-								<button type="button" class="rounded-md border border-neutral-300 px-2 py-1 font-mono text-[11px] text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800" onclick={() => sisipkan(v)}>{v}</button>
+								<button type="button" class="rounded-md border border-neutral-300 px-2 py-1 tabular-nums lining-nums text-[11px] text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800" onclick={() => sisipkan(v)}>{v}</button>
 							{/each}
 						</div>
 						<p class="text-xs text-neutral-500">{"{guru}"} sudah termasuk sapaan: <span class="font-medium text-neutral-700 dark:text-neutral-300">Ustadz</span> untuk guru ikhwan, <span class="font-medium text-neutral-700 dark:text-neutral-300">Ustadzah</span> untuk guru akhwat, diikuti nama depan. Tidak perlu menulis "Ustadz" sendiri.</p>
@@ -1092,7 +1092,7 @@
 					<p class="mt-2 text-xs text-neutral-600 dark:text-neutral-400">Selama diisi, semua sapaan dikirim ke nomor ini, bukan ke santri, dan tidak dicatat sebagai kontak riayah. Kosongkan untuk mulai menyapa santri sungguhan.</p>
 				</div>
 				<div class="flex items-center justify-between gap-3">
-					<p class="text-xs text-neutral-500">Device: <span class="font-mono">{p.ringkasan.perangkat || "belum diatur"}</span> · terakhir diubah {p.pengaturan.updated_at}</p>
+					<p class="text-xs text-neutral-500">Device: <span class="tabular-nums lining-nums">{p.ringkasan.perangkat || "belum diatur"}</span> · terakhir diubah {p.pengaturan.updated_at}</p>
 					<button type="submit" class={btnPrimary} disabled={busy}>Simpan pengaturan</button>
 				</div>
 			</form>

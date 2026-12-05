@@ -22,7 +22,7 @@
  let hover=$state<number|null>(null);
  let step=$derived(Math.max(1,Math.ceil(days.length/Math.max(2,Math.floor(width/72)))));
  const total=$derived(days.reduce((sum,d)=>sum+d[metric],0));
- const tab="rounded-md px-2.5 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500";
+ const tab="rounded-md px-2.5 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500";
  function move(e:PointerEvent){
   if(!days.length) return;
   const svg=e.currentTarget as SVGSVGElement;
@@ -69,7 +69,7 @@
   </svg>
  </div>
  <details class="mt-3 text-xs text-neutral-500 dark:text-neutral-400">
-  <summary class="w-fit cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">Lihat data harian</summary>
+  <summary class="w-fit cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500">Lihat data harian</summary>
   <div class="mt-2 max-h-56 overflow-auto rounded-lg border border-neutral-200 dark:border-white/10">
    <table class="w-full text-left tabular-nums">
     <thead><tr class="border-b border-neutral-200 dark:border-white/10"><th class="p-2 font-medium">Tanggal</th><th class="p-2 text-right font-medium">{selected.name}</th></tr></thead>

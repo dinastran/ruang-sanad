@@ -25,7 +25,7 @@
 			{#each stats as s (s.id)}
 				<li>
 					<button type="button" onclick={() => onselect(selected === s.id ? 0 : s.id)} aria-pressed={selected === s.id}
-						class={"grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 px-5 py-3 text-left transition-colors duration-150 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500 sm:px-6 dark:hover:bg-white/[0.03] " + (selected === s.id ? "bg-brand-500/[0.06]" : "")}>
+						class={"grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 px-5 py-3 text-left transition-colors duration-150 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold-500 sm:px-6 dark:hover:bg-white/[0.03] " + (selected === s.id ? "bg-brand-500/[0.06]" : "")}>
 						<span class="flex min-w-0 items-center gap-2">
 							<span class="truncate text-sm font-medium text-neutral-900 dark:text-white">{s.nama}</span>
 							{#if s.id === best}<span class="shrink-0 rounded bg-emerald-500/10 px-1.5 py-px text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">termurah/santri</span>{/if}

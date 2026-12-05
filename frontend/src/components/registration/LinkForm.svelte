@@ -148,9 +148,9 @@
 	}
 
 	const panel = "rounded-xl border border-neutral-200/80 bg-white dark:border-white/[0.07] dark:bg-neutral-925/60";
-	const field = "h-9 w-full rounded-md border border-neutral-200 bg-neutral-50 px-2.5 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 dark:border-white/10 dark:bg-neutral-950 dark:text-white";
+	const field = "h-9 w-full rounded-md border border-neutral-200 bg-neutral-50 px-2.5 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/35 dark:border-white/10 dark:bg-neutral-950 dark:text-white";
 	const lbl = "block text-[11px] font-medium text-neutral-500 dark:text-neutral-400";
-	const btn = "inline-flex h-9 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50";
+	const btn = "inline-flex h-9 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 disabled:opacity-50";
 	const seg = "flex-1 cursor-pointer rounded-md px-2 py-1.5 text-center text-xs font-medium text-neutral-600 transition has-[:checked]:bg-white has-[:checked]:text-neutral-900 has-[:checked]:shadow-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-500 dark:text-neutral-400 dark:has-[:checked]:bg-neutral-800 dark:has-[:checked]:text-white";
 </script>
 
@@ -277,7 +277,7 @@
 		{#if galat}<p class="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">{galat}</p>{/if}
 		<div class="flex justify-end gap-2 border-t border-neutral-100 pt-4 dark:border-white/[0.06]">
 			<button type="button" class={btn + " border border-neutral-200 text-neutral-700 hover:bg-neutral-50 dark:border-white/10 dark:text-neutral-300"} onclick={onclose}>Batal</button>
-			<button type="submit" class={btn + " bg-brand-600 text-white hover:bg-brand-700 dark:bg-brand-500"} disabled={menyimpan}>{initial ? "Simpan" : "Buat link"}</button>
+			<button type="submit" class={btn + " bg-brand-700 text-white hover:bg-brand-800 dark:bg-gold-500 dark:text-neutral-950"} disabled={menyimpan}>{initial ? "Simpan" : "Buat link"}</button>
 		</div>
 	</form>
 

@@ -122,7 +122,7 @@
 	]);
 
 	const inputCls =
-		"w-full px-3 py-2 rounded-lg bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none text-sm";
+		"w-full px-3 py-2 rounded-lg bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none text-sm";
 </script>
 
 <AppLayout {user} group="keuangan">
@@ -140,7 +140,7 @@
 					<Wallet class="w-5 h-5 text-brand-600 dark:text-brand-400" />
 				</div>
 				<div>
-					<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight">Keuangan</h1>
+					<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white tracking-tight">Keuangan</h1>
 					<p class="text-sm text-neutral-600 dark:text-neutral-400">Catat infaq bulanan & keterangan tidak lanjut per santri · {total} santri</p>
 				</div>
 			</div>
@@ -164,7 +164,7 @@
 					type="text"
 					bind:value={searchQuery}
 					placeholder="Cari nama santri..."
-					class="w-full pl-12 pr-4 py-3 rounded-xl bg-white dark:bg-neutral-925/50 border border-neutral-200/80 dark:border-white/[0.06] text-neutral-900 dark:text-white placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-brand-400/40 transition-all"
+					class="w-full pl-12 pr-4 py-3 rounded-xl bg-white dark:bg-neutral-925/50 border border-neutral-200/80 dark:border-white/[0.06] text-neutral-900 dark:text-white placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-gold-500/35 transition-all"
 				/>
 			</div>
 		</form>
@@ -195,7 +195,7 @@
 										<a href={`/app/santri/${s.id}`} use:inertia class="font-medium text-neutral-900 dark:text-white hover:text-brand-600 dark:hover:text-brand-400 transition-colors">{s.nama}</a>
 						<p class="text-xs text-neutral-500 dark:text-neutral-400 font-mono">{s.id_mahasantri || '-'} · Daftar {s.angkatan || '-'} · Kelas {s.angkatan_kelas || '-'}</p>
 									</td>
-									<td class="px-4 py-3 text-right font-mono text-neutral-700 dark:text-neutral-300 whitespace-nowrap">{rupiah(s.nominal)}</td>
+									<td class="px-4 py-3 text-right tabular-nums lining-nums text-neutral-700 dark:text-neutral-300 whitespace-nowrap">{rupiah(s.nominal)}</td>
 									<td class="px-4 py-3">
 										<input bind:value={form.infaq_terakhir} placeholder="mis. Juli 2026" class={inputCls} />
 									</td>
@@ -205,7 +205,7 @@
 									<td class="px-4 py-3 text-center"><StatusBadge status={s.status} /></td>
 									<td class="px-4 py-3 text-right">
 										<button onclick={() => save(s)} disabled={savingId === s.id}
-											class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 dark:bg-brand-500 dark:hover:bg-brand-400 text-white text-xs font-semibold transition-colors disabled:opacity-50">
+											class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-brand-700 hover:bg-brand-800 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 text-white text-xs font-semibold transition-colors disabled:opacity-50">
 											<Save class="w-3.5 h-3.5" /> Simpan
 										</button>
 									</td>
@@ -227,7 +227,7 @@
 					</button>
 					{#each Array.from({ length: totalPages }, (_, i) => i + 1) as p}
 						<button onclick={() => goToPage(p)}
-							class="w-9 h-9 rounded-lg text-sm font-medium transition-all {p === page ? 'bg-brand-600 text-white dark:bg-brand-500 shadow-lg shadow-brand-600/25' : 'border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'}">
+							class="w-9 h-9 rounded-lg text-sm font-medium transition-all {p === page ? 'bg-brand-700 text-white dark:bg-gold-500 dark:text-neutral-950 shadow-lg shadow-brand-600/25' : 'border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'}">
 							{p}
 						</button>
 					{/each}

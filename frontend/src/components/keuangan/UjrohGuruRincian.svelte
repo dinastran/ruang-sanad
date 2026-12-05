@@ -16,7 +16,7 @@
 	const rupiah = (n: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
 	const tanggalPendek = (t: string) => (t ? new Date(t + "T00:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short" }) : "");
 	const tanggalPanjang = (t: string) => (t ? new Date(t + "T00:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "");
-	const inputClass = "w-full rounded-lg border border-neutral-300 bg-neutral-50 px-2.5 py-1.5 text-sm text-neutral-900 outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/15 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white";
+	const inputClass = "w-full rounded-lg border border-neutral-300 bg-neutral-50 px-2.5 py-1.5 text-sm text-neutral-900 outline-none focus:border-gold-500 focus:ring-2 focus:ring-gold-500/35 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white";
 
 	let bisaUbah = $derived(canEdit && !terkunci);
 	let komponenAktif = $derived(komponen.filter((k) => k.is_aktif));
@@ -125,7 +125,7 @@
 								{#if l.total === 0}Tidak diberikan bulan ini{:else if l.jumlah !== 1}{l.jumlah} × {rupiah(l.tarif)}{:else}{rupiah(l.tarif)}{/if}{l.catatan ? ` · ${l.catatan}` : ""}
 							</p>
 						</div>
-						<p class="font-mono font-semibold text-neutral-900 dark:text-white">{rupiah(l.total)}</p>
+						<p class="tabular-nums lining-nums font-semibold text-neutral-900 dark:text-white">{rupiah(l.total)}</p>
 						{#if bisaUbah}
 							<div class="flex items-center gap-0.5">
 								<button onclick={() => mulaiUbah(l)} title="Ubah untuk bulan ini" class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"><Pencil size="14" /></button>
@@ -163,7 +163,7 @@
 							<p class="text-xs text-neutral-500">Total {rupiah(Number(form.jumlah || 0) * Number(form.tarif || 0))} · hanya untuk bulan ini</p>
 							<div class="flex gap-2">
 								<button onclick={() => (form = null)} class="rounded-lg px-3 py-1.5 text-xs font-medium text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800">Batal</button>
-								<button onclick={simpan} disabled={busy || !formValid} class="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50">Simpan</button>
+								<button onclick={simpan} disabled={busy || !formValid} class="rounded-lg bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800 disabled:opacity-50">Simpan</button>
 							</div>
 						</div>
 					</div>
@@ -189,7 +189,7 @@
 									<p class="text-xs text-warning">Ujroh bulan ini tidak cukup; dipotong bulan berikutnya.</p>
 								{/if}
 							</div>
-							<p class="font-mono font-semibold text-error">−{rupiah(k.potongan)}</p>
+							<p class="tabular-nums lining-nums font-semibold text-error">−{rupiah(k.potongan)}</p>
 						</div>
 					{/each}
 				</div>
@@ -200,14 +200,14 @@
 	<aside class="h-fit rounded-xl border border-neutral-200 bg-white p-4 text-sm dark:border-neutral-800 dark:bg-neutral-925">
 		<p class="text-xs font-semibold uppercase tracking-wide text-neutral-500">Slip {guru.guru_nama}</p>
 		<dl class="mt-3 space-y-1.5">
-			<div class="flex justify-between gap-3"><dt class="text-neutral-600 dark:text-neutral-400">Pokok ({guru.jumlah_pertemuan} pertemuan)</dt><dd class="font-mono">{rupiah(guru.total)}</dd></div>
+			<div class="flex justify-between gap-3"><dt class="text-neutral-600 dark:text-neutral-400">Pokok ({guru.jumlah_pertemuan} pertemuan)</dt><dd class="tabular-nums lining-nums">{rupiah(guru.total)}</dd></div>
 			{#each guru.komponen.filter((l) => l.total > 0) as l (l.komponen_id)}
-				<div class="flex justify-between gap-3"><dt class="text-neutral-600 dark:text-neutral-400">{l.komponen_nama}</dt><dd class="font-mono">{rupiah(l.total)}</dd></div>
+				<div class="flex justify-between gap-3"><dt class="text-neutral-600 dark:text-neutral-400">{l.komponen_nama}</dt><dd class="tabular-nums lining-nums">{rupiah(l.total)}</dd></div>
 			{/each}
 			{#if guru.total_kasbon > 0}
-				<div class="flex justify-between gap-3"><dt class="text-neutral-600 dark:text-neutral-400">Potongan kasbon</dt><dd class="font-mono text-error">−{rupiah(guru.total_kasbon)}</dd></div>
+				<div class="flex justify-between gap-3"><dt class="text-neutral-600 dark:text-neutral-400">Potongan kasbon</dt><dd class="tabular-nums lining-nums text-error">−{rupiah(guru.total_kasbon)}</dd></div>
 			{/if}
-			<div class="mt-2 flex justify-between gap-3 border-t border-neutral-200 pt-2 font-semibold dark:border-neutral-800"><dt class="text-neutral-900 dark:text-white">Diterima</dt><dd class="font-mono text-neutral-900 dark:text-white">{rupiah(guru.diterima)}</dd></div>
+			<div class="mt-2 flex justify-between gap-3 border-t border-neutral-200 pt-2 font-semibold dark:border-neutral-800"><dt class="text-neutral-900 dark:text-white">Diterima</dt><dd class="tabular-nums lining-nums text-neutral-900 dark:text-white">{rupiah(guru.diterima)}</dd></div>
 		</dl>
 	</aside>
 </div>

@@ -52,7 +52,7 @@
 		const i = n <= 1 ? 0 : Math.round(((px - L) / (W - L - R)) * (n - 1));
 		hover = Math.min(n - 1, Math.max(0, i));
 	}
-	const tab = "rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500";
+	const tab = "rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500";
 </script>
 
 <section class="min-w-0 rounded-xl border border-neutral-200/80 bg-white p-5 sm:p-6 dark:border-white/[0.07] dark:bg-neutral-925/60" aria-labelledby="tren-title">

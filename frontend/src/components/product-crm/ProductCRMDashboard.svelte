@@ -401,27 +401,27 @@
 	<form onsubmit={applyFilters} class="space-y-4 p-4 sm:p-5">
 		<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
 			<label class="space-y-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-400">Dari tanggal
-				<input name="date_from" type="date" value={filters?.date_from || ""} class="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm font-normal text-neutral-900 outline-none focus:border-brand-400 dark:border-white/[0.08] dark:bg-neutral-900 dark:text-white" />
+				<input name="date_from" type="date" value={filters?.date_from || ""} class="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm font-normal text-neutral-900 outline-none focus:border-gold-500 dark:border-white/[0.08] dark:bg-neutral-900 dark:text-white" />
 			</label>
 			<label class="space-y-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-400">Sampai tanggal
-				<input name="date_to" type="date" value={filters?.date_to || ""} class="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm font-normal text-neutral-900 outline-none focus:border-brand-400 dark:border-white/[0.08] dark:bg-neutral-900 dark:text-white" />
+				<input name="date_to" type="date" value={filters?.date_to || ""} class="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm font-normal text-neutral-900 outline-none focus:border-gold-500 dark:border-white/[0.08] dark:bg-neutral-900 dark:text-white" />
 			</label>
 			<label class="space-y-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-400">Kategori
-				<select name="category" bind:value={draftCategory} onchange={() => { const current = products.find((p) => p.id === Number(draftProductID)); if (current && draftCategory && current.kategori !== draftCategory) { draftProductID = 0; draftBatchID = 0; } }} class="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm font-normal text-neutral-900 outline-none focus:border-brand-400 dark:border-white/[0.08] dark:bg-neutral-900 dark:text-white"><option value="">Semua kategori</option><option value="buku">Buku</option><option value="program">Program</option></select>
+				<select name="category" bind:value={draftCategory} onchange={() => { const current = products.find((p) => p.id === Number(draftProductID)); if (current && draftCategory && current.kategori !== draftCategory) { draftProductID = 0; draftBatchID = 0; } }} class="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm font-normal text-neutral-900 outline-none focus:border-gold-500 dark:border-white/[0.08] dark:bg-neutral-900 dark:text-white"><option value="">Semua kategori</option><option value="buku">Buku</option><option value="program">Program</option></select>
 			</label>
 			<label class="space-y-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-400">Status Mahasantri
-				<select name="status" value={filters?.status || ""} class="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm font-normal text-neutral-900 outline-none focus:border-brand-400 dark:border-white/[0.08] dark:bg-neutral-900 dark:text-white"><option value="">Semua status</option><option value="aktif">Aktif</option><option value="cuti">Cuti</option><option value="nonaktif">Nonaktif</option><option value="tidak_lanjut">Tidak lanjut</option></select>
+				<select name="status" value={filters?.status || ""} class="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm font-normal text-neutral-900 outline-none focus:border-gold-500 dark:border-white/[0.08] dark:bg-neutral-900 dark:text-white"><option value="">Semua status</option><option value="aktif">Aktif</option><option value="cuti">Cuti</option><option value="nonaktif">Nonaktif</option><option value="tidak_lanjut">Tidak lanjut</option></select>
 			</label>
 		</div>
 		<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
 			<label class="space-y-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-400">Produk / program
-				<select name="product_id" bind:value={draftProductID} onchange={() => (draftBatchID = 0)} class="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm font-normal text-neutral-900 outline-none focus:border-brand-400 dark:border-white/[0.08] dark:bg-neutral-900 dark:text-white"><option value={0}>Semua produk</option>{#each products.filter((p) => p.is_aktif && (!draftCategory || p.kategori === draftCategory)) as p}<option value={p.id}>{p.nama}</option>{/each}</select>
+				<select name="product_id" bind:value={draftProductID} onchange={() => (draftBatchID = 0)} class="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm font-normal text-neutral-900 outline-none focus:border-gold-500 dark:border-white/[0.08] dark:bg-neutral-900 dark:text-white"><option value={0}>Semua produk</option>{#each products.filter((p) => p.is_aktif && (!draftCategory || p.kategori === draftCategory)) as p}<option value={p.id}>{p.nama}</option>{/each}</select>
 			</label>
 			<label class="space-y-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-400">Batch / edisi
-				<select name="dashboard_batch_id" bind:value={draftBatchID} disabled={!draftProduct?.batches?.length} class="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm font-normal text-neutral-900 outline-none focus:border-brand-400 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[0.08] dark:bg-neutral-900 dark:text-white"><option value={0}>Semua batch / edisi</option>{#each draftProduct?.batches || [] as b}<option value={b.id}>{b.nama}</option>{/each}</select>
+				<select name="dashboard_batch_id" bind:value={draftBatchID} disabled={!draftProduct?.batches?.length} class="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm font-normal text-neutral-900 outline-none focus:border-gold-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[0.08] dark:bg-neutral-900 dark:text-white"><option value={0}>Semua batch / edisi</option>{#each draftProduct?.batches || [] as b}<option value={b.id}>{b.nama}</option>{/each}</select>
 			</label>
 			<label class="space-y-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-400">Angkatan
-				<select name="angkatan" value={filters?.angkatan || ""} class="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm font-normal text-neutral-900 outline-none focus:border-brand-400 dark:border-white/[0.08] dark:bg-neutral-900 dark:text-white"><option value="">Semua angkatan</option>{#each angkatan as a}<option value={a.kode}>{a.keterangan || a.kode}</option>{/each}</select>
+				<select name="angkatan" value={filters?.angkatan || ""} class="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm font-normal text-neutral-900 outline-none focus:border-gold-500 dark:border-white/[0.08] dark:bg-neutral-900 dark:text-white"><option value="">Semua angkatan</option>{#each angkatan as a}<option value={a.kode}>{a.keterangan || a.kode}</option>{/each}</select>
 			</label>
 		</div>
 		<div class="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -432,7 +432,7 @@
 				{#if filters?.angkatan}<button type="button" onclick={() => removeFilter("angkatan")} class="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-1.5 text-xs text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">{filters.angkatan} <X size="12" /></button>{/if}
 				{#if filters?.status}<button type="button" onclick={() => removeFilter("status")} class="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-1.5 text-xs capitalize text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">{filters.status.replaceAll("_", " ")} <X size="12" /></button>{/if}
 			</div>
-			<button type="submit" class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 sm:w-auto"><Filter size="15" /> Terapkan Filter & Tampilkan Mahasantri</button>
+			<button type="submit" class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 sm:w-auto"><Filter size="15" /> Terapkan Filter & Tampilkan Mahasantri</button>
 		</div>
 	</form>
 </section>
@@ -485,8 +485,8 @@
 				<button type="button" onclick={() => selectTrendPeriod(item.period)} class="grid w-full gap-2 rounded-xl p-2 text-left hover:bg-neutral-50 dark:hover:bg-white/[0.03] sm:grid-cols-[88px_1fr] sm:items-center">
 					<p class="text-xs font-medium text-neutral-500">{periodLabel(item.period)}</p>
 					<div class="space-y-1.5">
-						<div class="flex items-center gap-2"><span class="w-11 text-[11px] text-neutral-500">Masuk</span><div class="h-2 flex-1 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"><div class="h-full rounded-full bg-green-500" style={`width:${Math.max(item.masuk / movementMax * 100, item.masuk ? 2 : 0)}%`}></div></div><span class="w-9 text-right font-mono text-xs">{fmt(item.masuk)}</span></div>
-						<div class="flex items-center gap-2"><span class="w-11 text-[11px] text-neutral-500">Keluar</span><div class="h-2 flex-1 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"><div class="h-full rounded-full bg-red-500" style={`width:${Math.max(item.keluar / movementMax * 100, item.keluar ? 2 : 0)}%`}></div></div><span class="w-9 text-right font-mono text-xs">{fmt(item.keluar)}</span></div>
+						<div class="flex items-center gap-2"><span class="w-11 text-[11px] text-neutral-500">Masuk</span><div class="h-2 flex-1 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"><div class="h-full rounded-full bg-green-500" style={`width:${Math.max(item.masuk / movementMax * 100, item.masuk ? 2 : 0)}%`}></div></div><span class="w-9 text-right tabular-nums lining-nums text-xs">{fmt(item.masuk)}</span></div>
+						<div class="flex items-center gap-2"><span class="w-11 text-[11px] text-neutral-500">Keluar</span><div class="h-2 flex-1 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"><div class="h-full rounded-full bg-red-500" style={`width:${Math.max(item.keluar / movementMax * 100, item.keluar ? 2 : 0)}%`}></div></div><span class="w-9 text-right tabular-nums lining-nums text-xs">{fmt(item.keluar)}</span></div>
 					</div>
 				</button>
 			{:else}<div class="py-10 text-center text-sm text-neutral-500">Belum ada pergerakan stok pada periode ini.</div>{/each}
@@ -498,7 +498,7 @@
 		<div class="space-y-2.5">
 			{#each dashboard?.inventory_health || [] as item}
 				<button type="button" onclick={() => setFilter("product_id", item.product_id, "has")} class="w-full rounded-xl border border-neutral-200 p-3 text-left transition hover:border-brand-300 dark:border-white/[0.06]">
-					<div class="flex items-center justify-between gap-3"><div class="min-w-0"><p class="truncate text-sm font-semibold text-neutral-900 dark:text-white">{item.product_name}</p><p class="mt-1 text-xs text-neutral-500">Minimum {fmt(item.minimum_stock)}</p></div><div class="text-right"><p class="font-mono text-lg font-bold">{fmt(item.stock)}</p><span class="rounded-full px-2 py-0.5 text-[11px] font-semibold {healthClass(item.status)}">{healthLabel(item.status)}</span></div></div>
+					<div class="flex items-center justify-between gap-3"><div class="min-w-0"><p class="truncate text-sm font-semibold text-neutral-900 dark:text-white">{item.product_name}</p><p class="mt-1 text-xs text-neutral-500">Minimum {fmt(item.minimum_stock)}</p></div><div class="text-right"><p class="tabular-nums lining-nums text-lg font-bold">{fmt(item.stock)}</p><span class="rounded-full px-2 py-0.5 text-[11px] font-semibold {healthClass(item.status)}">{healthLabel(item.status)}</span></div></div>
 				</button>
 			{:else}<div class="py-10 text-center text-sm text-neutral-500">Belum ada produk yang mengelola stok.</div>{/each}
 		</div>
@@ -509,7 +509,7 @@
 	<section class="rounded-2xl border border-amber-500/20 bg-amber-500/[0.06] p-4 sm:p-5">
 		<div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
 			<div class="flex items-start gap-3"><AlertCircle size="19" class="mt-0.5 shrink-0 text-amber-600" /><div><h3 class="font-semibold text-neutral-900 dark:text-white">Perlu Perhatian</h3><p class="mt-1 text-sm leading-6 text-neutral-600 dark:text-neutral-300">{#if summary.low_stock_products > 0}{summary.low_stock_products} produk sudah menyentuh minimum stok atau habis.{:else}Stok produk pada filter saat ini masih di atas minimum.{/if}</p>{#if selectedProduct}<p class="mt-1 text-xs text-neutral-500">Produk dipilih: {selectedProduct.nama}. Anda bisa membandingkan Mahasantri yang sudah dan belum memilikinya.</p>{/if}</div></div>
-		{#if selectedProduct}<div class="grid grid-cols-2 gap-2 sm:flex"><button type="button" onclick={() => showDrilldown("has")} class="inline-flex items-center justify-center gap-1 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold dark:border-neutral-700 dark:bg-neutral-900">Sudah punya <ArrowRight size="13" /></button><button type="button" onclick={() => showDrilldown("missing")} class="inline-flex items-center justify-center gap-1 rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white">Belum punya <ArrowRight size="13" /></button></div>{/if}
+		{#if selectedProduct}<div class="grid grid-cols-2 gap-2 sm:flex"><button type="button" onclick={() => showDrilldown("has")} class="inline-flex items-center justify-center gap-1 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold dark:border-neutral-700 dark:bg-neutral-900">Sudah punya <ArrowRight size="13" /></button><button type="button" onclick={() => showDrilldown("missing")} class="inline-flex items-center justify-center gap-1 rounded-lg bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-3 py-2 text-xs font-semibold text-white">Belum punya <ArrowRight size="13" /></button></div>{/if}
 		</div>
 	</section>
 {/if}

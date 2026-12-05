@@ -10,7 +10,7 @@
 
 	let base = $derived(`/app/koordinator-guru/kunjungan/${k.id}`);
 	let terkunci = $derived(k.status_kirim !== "draft");
-	const inputClass = "w-full px-3.5 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700 text-sm text-neutral-900 dark:text-white outline-none focus:border-brand-400 disabled:opacity-70";
+	const inputClass = "w-full px-3.5 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700 text-sm text-neutral-900 dark:text-white outline-none focus:border-gold-500 disabled:opacity-70";
 	const SKALA = [
 		{ nilai: 1, label: "Perlu perbaikan" },
 		{ nilai: 2, label: "Cukup" },
@@ -122,7 +122,7 @@
 			<div class="flex items-center gap-2 text-sm text-neutral-500 mb-3"><a href="/app/koordinator-guru/kunjungan" use:inertia class="hover:text-brand-600">Kunjungan Kelas</a><span>/</span><span class="text-neutral-700 dark:text-neutral-300">{k.guru_nama}</span></div>
 			<div class="flex items-end justify-between gap-4 flex-wrap">
 				<div>
-					<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight">{k.guru_nama}</h1>
+					<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white tracking-tight">{k.guru_nama}</h1>
 					<p class="mt-1 text-neutral-600 dark:text-neutral-400">{k.kelas_nama || "Kelas belum dipilih"}{k.tanggal ? ` · ${k.tanggal} ${k.jam}` : ""}</p>
 					{#if k.status === "terlaksana"}
 						<p class="mt-2 inline-flex items-center gap-1.5 text-sm font-medium {terkunci ? 'text-green-700 dark:text-green-400' : 'text-neutral-500'}">{#if terkunci}<Lock class="w-4 h-4" />{/if}{KIRIM[k.status_kirim]}{k.dikirim_at ? ` · dikirim ${k.dikirim_at}` : ""}</p>
@@ -134,7 +134,7 @@
 						<button onclick={bukaKunci} disabled={busy} class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700 text-sm font-semibold text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-50"><LockOpen class="w-4 h-4" /> Buka kunci</button>
 					{:else}
 						{#if k.status === "terlaksana"}
-							<button onclick={kirim} disabled={!bisaKirim || busy} title={dirty ? "Simpan perubahan dulu" : !k.nilai_lengkap ? "Lengkapi nilai semua aspek" : ""} class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"><Send class="w-4 h-4" /> Kirim ke guru</button>
+							<button onclick={kirim} disabled={!bisaKirim || busy} title={dirty ? "Simpan perubahan dulu" : !k.nilai_lengkap ? "Lengkapi nilai semua aspek" : ""} class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 hover:bg-brand-800 text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"><Send class="w-4 h-4" /> Kirim ke guru</button>
 						{/if}
 						<button onclick={hapus} aria-label="Hapus kunjungan" class="p-2.5 rounded-xl hover:bg-red-500/10 text-red-500"><Trash2 class="w-4 h-4" /></button>
 					{/if}
@@ -157,7 +157,7 @@
 					<h2 class="text-base font-semibold text-neutral-900 dark:text-white">Pelaksanaan</h2>
 					<div class="mt-4 grid sm:grid-cols-2 gap-4">
 						<label class="text-sm font-medium text-neutral-700 dark:text-neutral-300">Guru<select bind:value={form.guru_id} onchange={pilihGuru} required class={`${inputClass} mt-1.5`}>{#each guruList as g (g.id)}<option value={g.id}>{g.nama}</option>{/each}</select></label>
-						<label class="text-sm font-medium text-neutral-700 dark:text-neutral-300">Kelas<select bind:value={form.kelas_id} class={`${inputClass} mt-1.5`}><option value={0}>—</option>{#each kelasGuru as kl (kl.id)}<option value={kl.id}>{kl.nama_kelas}</option>{/each}</select>
+						<label class="text-sm font-medium text-neutral-700 dark:text-neutral-300">Kelas<select bind:value={form.kelas_id} class={`${inputClass} mt-1.5`}><option value={0}>Pilih kelas</option>{#each kelasGuru as kl (kl.id)}<option value={kl.id}>{kl.nama_kelas}</option>{/each}</select>
 							{#if kelasGuru.length === 0}<span class="mt-1 block text-xs font-normal text-amber-700 dark:text-amber-400">Guru ini belum punya kelas aktif.</span>{/if}
 						</label>
 						<label class="text-sm font-medium text-neutral-700 dark:text-neutral-300">Target mulai<input type="date" bind:value={form.target_mulai} class={`${inputClass} mt-1.5`} /></label>
@@ -187,7 +187,7 @@
 										{#each SKALA as s (s.nilai)}
 											<label class="cursor-pointer has-[:disabled]:cursor-default">
 												<input type="radio" class="peer sr-only" name={a.kode} value={s.nilai} bind:group={form[nilaiKey(a.kode)]} />
-												<span title={s.label} class="flex flex-col items-center justify-center w-full sm:w-20 rounded-lg border px-2 py-1.5 text-center border-neutral-300 dark:border-neutral-700 text-neutral-600 dark:text-neutral-400 peer-checked:border-brand-600 peer-checked:bg-brand-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-brand-400/40">
+												<span title={s.label} class="flex flex-col items-center justify-center w-full sm:w-20 rounded-lg border px-2 py-1.5 text-center border-neutral-300 dark:border-neutral-700 text-neutral-600 dark:text-neutral-400 peer-checked:border-brand-600 peer-checked:bg-brand-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-gold-500/35">
 													<span class="text-sm font-bold">{s.nilai}</span>
 													<span class="text-[11px] leading-tight">{s.label}</span>
 												</span>
@@ -221,7 +221,7 @@
 					<div><dt class="text-xs text-neutral-500">Dibaca</dt><dd class="text-neutral-800 dark:text-neutral-200">{k.dibaca_at || "Belum dibaca"}</dd></div>
 					<div><dt class="text-xs text-neutral-500">Ditanggapi</dt><dd class="text-neutral-800 dark:text-neutral-200">{k.tanggapan_at || "Belum"}</dd></div>
 				</dl>
-				{#if k.tanggapan_guru}<blockquote class="mt-4 border-l-2 border-brand-400 pl-4 text-sm text-neutral-700 dark:text-neutral-300 whitespace-pre-line">{k.tanggapan_guru}</blockquote>{/if}
+				{#if k.tanggapan_guru}<blockquote class="mt-4 rounded-xl border border-neutral-200 bg-neutral-50 dark:border-white/[0.07] dark:bg-white/[0.03] px-4 py-3 font-display italic text-[15px] text-neutral-700 dark:text-neutral-300 whitespace-pre-line">{k.tanggapan_guru}</blockquote>{/if}
 			</section>
 		{/if}
 

@@ -32,7 +32,7 @@
 <section aria-label="Workspace onboarding" class="space-y-4">
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div>
-      <p class="text-xs font-semibold uppercase tracking-wide text-brand-700 dark:text-brand-400">Akademik / Onboarding</p>
+      <p class="text-xs font-semibold uppercase tracking-wide text-gold-700 dark:text-gold-300">Akademik / Onboarding</p>
       <h1 class="mt-1 text-2xl font-semibold text-neutral-950 dark:text-white">Manajemen Onboarding</h1>
       <p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Proses santri baru, kesiapan kelas, dan SLA 14 hari dalam satu workspace.</p>
     </div>

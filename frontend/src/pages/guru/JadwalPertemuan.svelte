@@ -233,7 +233,7 @@
 			</a>
 			<div class="flex flex-col items-stretch gap-4 sm:flex-row sm:items-end sm:justify-between">
 				<div>
-					<h1 class="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl dark:text-white">Agenda Mengajar</h1>
+					<h1 class="text-2xl font-semibold tracking-tight text-neutral-900 sm:text-3xl dark:text-white">Agenda Mengajar</h1>
 					<p class="mt-2 max-w-2xl text-sm leading-6 text-neutral-600 sm:text-base dark:text-neutral-400">Pusat aktivitas mengajar. Mulai kelas, lanjutkan pertemuan, reschedule, badal, dan pembatalan dilakukan dari agenda ini.</p>
 				</div>
 				{#if kelas.length > 0}
@@ -254,28 +254,28 @@
 			<button onclick={() => (agendaFilter = "attention")} class="min-h-[102px] rounded-2xl border p-3 text-left transition-all sm:min-h-0 sm:p-4 {agendaFilter === 'attention' ? 'border-red-500/35 bg-red-500/5 ring-1 ring-red-500/10' : 'border-neutral-200/80 bg-white hover:border-red-500/25 dark:border-white/[0.06] dark:bg-neutral-925/50'}">
 				<div class="flex items-center justify-between gap-2">
 					<span class="flex h-8 w-8 items-center justify-center rounded-xl sm:h-9 sm:w-9 bg-red-500/10 text-red-600 dark:text-red-400"><AlertTriangle class="h-4 w-4" /></span>
-					<span class="font-mono text-xl font-bold text-neutral-900 sm:text-2xl dark:text-white">{attentionItems.length}</span>
+					<span class="tabular-nums lining-nums text-xl font-bold text-neutral-900 sm:text-2xl dark:text-white">{attentionItems.length}</span>
 				</div>
 				<p class="mt-2 text-[11px] font-semibold leading-tight text-neutral-700 sm:text-xs dark:text-neutral-300">Perlu tindakan</p>
 			</button>
 			<button onclick={() => (agendaFilter = "today")} class="min-h-[102px] rounded-2xl border p-3 text-left transition-all sm:min-h-0 sm:p-4 {agendaFilter === 'today' ? 'border-brand-400/40 bg-brand-400/5 ring-1 ring-brand-400/10' : 'border-neutral-200/80 bg-white hover:border-brand-400/30 dark:border-white/[0.06] dark:bg-neutral-925/50'}">
 				<div class="flex items-center justify-between gap-2">
 					<span class="flex h-8 w-8 items-center justify-center rounded-xl sm:h-9 sm:w-9 bg-brand-400/10 text-brand-600 dark:text-brand-400"><CalendarClock class="h-4 w-4" /></span>
-					<span class="font-mono text-xl font-bold text-neutral-900 sm:text-2xl dark:text-white">{todayItems.length}</span>
+					<span class="tabular-nums lining-nums text-xl font-bold text-neutral-900 sm:text-2xl dark:text-white">{todayItems.length}</span>
 				</div>
 				<p class="mt-2 text-[11px] font-semibold leading-tight text-neutral-700 sm:text-xs dark:text-neutral-300">Hari ini</p>
 			</button>
 			<button onclick={() => (agendaFilter = "week")} class="min-h-[102px] rounded-2xl border p-3 text-left transition-all sm:min-h-0 sm:p-4 {agendaFilter === 'week' ? 'border-sky-500/35 bg-sky-500/5 ring-1 ring-sky-500/10' : 'border-neutral-200/80 bg-white hover:border-sky-500/25 dark:border-white/[0.06] dark:bg-neutral-925/50'}">
 				<div class="flex items-center justify-between gap-2">
 					<span class="flex h-8 w-8 items-center justify-center rounded-xl sm:h-9 sm:w-9 bg-sky-500/10 text-sky-600 dark:text-sky-400"><CalendarDays class="h-4 w-4" /></span>
-					<span class="font-mono text-xl font-bold text-neutral-900 sm:text-2xl dark:text-white">{weekItems.length}</span>
+					<span class="tabular-nums lining-nums text-xl font-bold text-neutral-900 sm:text-2xl dark:text-white">{weekItems.length}</span>
 				</div>
 				<p class="mt-2 text-[11px] font-semibold leading-tight text-neutral-700 sm:text-xs dark:text-neutral-300">7 hari ke depan</p>
 			</button>
 			<button onclick={() => (agendaFilter = "all")} class="min-h-[102px] rounded-2xl border p-3 text-left transition-all sm:min-h-0 sm:p-4 {agendaFilter === 'all' ? 'border-neutral-500/35 bg-neutral-500/5 ring-1 ring-neutral-500/10' : 'border-neutral-200/80 bg-white hover:border-neutral-400/40 dark:border-white/[0.06] dark:bg-neutral-925/50'}">
 				<div class="flex items-center justify-between gap-2">
 					<span class="flex h-8 w-8 items-center justify-center rounded-xl sm:h-9 sm:w-9 bg-neutral-500/10 text-neutral-600 dark:text-neutral-400"><BookOpen class="h-4 w-4" /></span>
-					<span class="font-mono text-xl font-bold text-neutral-900 sm:text-2xl dark:text-white">{byClass.length}</span>
+					<span class="tabular-nums lining-nums text-xl font-bold text-neutral-900 sm:text-2xl dark:text-white">{byClass.length}</span>
 				</div>
 				<p class="mt-2 text-[11px] font-semibold leading-tight text-neutral-700 sm:text-xs dark:text-neutral-300">Semua agenda</p>
 			</button>
@@ -347,7 +347,7 @@
 									<div class="flex items-start justify-between gap-3 sm:gap-4">
 										<div class="min-w-0">
 											<div class="flex flex-wrap items-center gap-2">
-												<span class="font-mono text-xl font-bold text-neutral-900 dark:text-white">{item.jam_mulai}</span>
+												<span class="tabular-nums lining-nums text-xl font-bold text-neutral-900 dark:text-white">{item.jam_mulai}</span>
 												<span class="rounded-full px-2.5 py-1 text-[11px] font-semibold {status.cls}">{status.label}</span>
 											</div>
 											<h3 class="mt-2 break-words text-base font-semibold text-neutral-900 dark:text-white">{item.kelas_nama}</h3>
@@ -387,7 +387,7 @@
 												<Play class="h-4 w-4" /> Lanjutkan Kelas
 											</a>
 										{:else if item.can_start && item.tanggal <= today}
-											<button onclick={() => startSchedule(item)} class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-3 sm:py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 dark:bg-brand-500 dark:hover:bg-brand-400 sm:w-auto">
+											<button onclick={() => startSchedule(item)} class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 py-3 sm:py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-800 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 sm:w-auto">
 												<Play class="h-4 w-4" /> Mulai Kelas
 											</button>
 										{:else if item.can_susulan}
@@ -444,7 +444,7 @@
 					</label>
 					<div class="flex justify-end gap-2">
 						<button onclick={closeAction} class="rounded-xl px-4 py-2 text-sm text-neutral-600 dark:text-neutral-300">{action.type === "batal" ? "Kembali" : "Batal"}</button>
-						<button onclick={submitAction} disabled={!canSubmitAction || submitting} class="rounded-xl px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 {action.type === 'batal' ? 'bg-red-600 hover:bg-red-700' : action.type === 'susulan' ? 'bg-amber-600 hover:bg-amber-700' : 'bg-brand-600'}">{action.type === "batal" ? "Batalkan Kelas" : action.type === "susulan" ? "Lanjut ke Absen" : "Simpan"}</button>
+						<button onclick={submitAction} disabled={!canSubmitAction || submitting} class="rounded-xl px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 {action.type === 'batal' ? 'bg-red-600 hover:bg-red-700' : action.type === 'susulan' ? 'bg-amber-600 hover:bg-amber-700' : 'bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400'}">{action.type === "batal" ? "Batalkan Kelas" : action.type === "susulan" ? "Lanjut ke Absen" : "Simpan"}</button>
 					</div>
 				</div>
 			</div>

@@ -28,7 +28,7 @@
 			{#each parts as p, i}
 				<li>
 					<svelte:element this={p.other ? "div" : "button"} type={p.other ? undefined : "button"} role={p.other ? "group" : undefined} onclick={p.other ? undefined : () => onselect(p.id)}
-						class={"grid w-full grid-cols-[0.625rem_minmax(0,1fr)_auto] items-baseline gap-x-2.5 rounded text-left text-sm " + (p.other ? "" : "hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:hover:text-brand-400")}>
+						class={"grid w-full grid-cols-[0.625rem_minmax(0,1fr)_auto] items-baseline gap-x-2.5 rounded text-left text-sm " + (p.other ? "" : "hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:hover:text-brand-400")}>
 						<i class={"h-2.5 w-2.5 self-center rounded-sm " + tones[p.other ? 4 : i]}></i>
 						<span class="truncate text-neutral-700 dark:text-neutral-300">{p.name}</span>
 						<span class="tabular-nums"><strong class="font-semibold text-neutral-900 dark:text-white">{pct(p.spend / total, 0)}</strong> <span class="text-xs text-neutral-500">{rpShort(p.spend)}</span></span>

@@ -107,7 +107,7 @@
 			</div>
 			<div class="flex items-start justify-between gap-4 flex-wrap">
 				<div>
-					<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white mb-2 tracking-tight">
+					<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white mb-2 tracking-tight">
 						Import CSV Santri
 					</h1>
 					<p class="text-neutral-600 dark:text-neutral-400">
@@ -165,7 +165,7 @@
 							<div class="text-center">
 								{#if selectedFile}
 									<p class="text-lg font-semibold text-green-700 dark:text-green-400 mb-1">{selectedFile.name}</p>
-									<p class="text-sm text-neutral-500">{(selectedFile.size / 1024).toFixed(1)} KB — klik atau drop ulang untuk ganti file</p>
+									<p class="text-sm text-neutral-500">{(selectedFile.size / 1024).toFixed(1)} KB · klik atau drop ulang untuk ganti file</p>
 								{:else}
 									<p class="text-lg font-semibold text-neutral-900 dark:text-white mb-1">
 										{isDragOver ? "Lepaskan file di sini" : "Drop file CSV atau klik untuk upload"}
@@ -180,7 +180,7 @@
 						<button
 							onclick={handleSubmit}
 							disabled={!selectedFile || isUploading}
-							class="flex-1 px-6 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold transition-all dark:bg-brand-500 dark:hover:bg-brand-400 shadow-lg shadow-brand-600/25 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+							class="flex-1 px-6 py-3 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-semibold transition-all dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 shadow-lg shadow-brand-600/25 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
 						>
 							{#if isUploading}
 								<svg class="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
@@ -214,21 +214,21 @@
 							<div class="grid grid-cols-3 gap-4 mb-4">
 								<div class="rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 p-4 text-center">
 									<p class="text-xs font-medium text-neutral-500 dark:text-neutral-400 mb-1">Total</p>
-									<p class="text-2xl font-bold text-neutral-900 dark:text-white font-mono">{result.total}</p>
+									<p class="text-2xl font-bold text-neutral-900 dark:text-white tabular-nums lining-nums">{result.total}</p>
 								</div>
 								<div class="rounded-xl bg-green-500/10 p-4 text-center">
 									<div class="flex items-center justify-center gap-1.5 mb-1">
 										<CheckCircle class="w-4 h-4 text-green-600 dark:text-green-400" />
 										<span class="text-xs font-medium text-green-700 dark:text-green-400">Berhasil</span>
 									</div>
-									<p class="text-2xl font-bold text-green-700 dark:text-green-400 font-mono">{result.berhasil}</p>
+									<p class="text-2xl font-bold text-green-700 dark:text-green-400 tabular-nums lining-nums">{result.berhasil}</p>
 								</div>
 								<div class="rounded-xl bg-red-500/10 p-4 text-center">
 									<div class="flex items-center justify-center gap-1.5 mb-1">
 										<XCircle class="w-4 h-4 text-red-600 dark:text-red-400" />
 										<span class="text-xs font-medium text-red-700 dark:text-red-400">Gagal</span>
 									</div>
-									<p class="text-2xl font-bold text-red-700 dark:text-red-400 font-mono">{result.gagal}</p>
+									<p class="text-2xl font-bold text-red-700 dark:text-red-400 tabular-nums lining-nums">{result.gagal}</p>
 								</div>
 							</div>
 
@@ -240,7 +240,7 @@
 									</div>
 									<div class="max-h-48 overflow-y-auto space-y-1">
 										{#each result.catatan.split("\n").filter((l) => l.trim()) as line}
-											<p class="text-xs text-neutral-600 dark:text-neutral-400 font-mono bg-neutral-100/80 dark:bg-neutral-800/50 px-3 py-1.5 rounded-lg">{line}</p>
+											<p class="text-xs text-neutral-600 dark:text-neutral-400 tabular-nums lining-nums bg-neutral-100/80 dark:bg-neutral-800/50 px-3 py-1.5 rounded-lg">{line}</p>
 										{/each}
 									</div>
 								</div>
@@ -286,15 +286,15 @@
 							<span>Nomor WhatsApp aktif (opsional)</span>
 						</div>
 						<div class="flex items-start gap-2">
-							<span class="font-mono font-bold text-brand-600 dark:text-brand-400 shrink-0 w-24">email</span>
+							<span class="tabular-nums lining-nums font-bold text-brand-600 dark:text-brand-400 shrink-0 w-24">email</span>
 							<span>Email santri (opsional)</span>
 						</div>
 						<div class="flex items-start gap-2">
-							<span class="font-mono font-bold text-brand-600 dark:text-brand-400 shrink-0 w-24">jenis_kelamin</span>
+							<span class="tabular-nums lining-nums font-bold text-brand-600 dark:text-brand-400 shrink-0 w-24">jenis_kelamin</span>
 							<span>L untuk Laki-laki, P untuk Perempuan</span>
 						</div>
 						<div class="flex items-start gap-2">
-							<span class="font-mono font-bold text-brand-600 dark:text-brand-400 shrink-0 w-24">nominal</span>
+							<span class="tabular-nums lining-nums font-bold text-brand-600 dark:text-brand-400 shrink-0 w-24">nominal</span>
 							<span>Nominal infaq (angka)</span>
 						</div>
 						<div class="flex items-start gap-2">
@@ -302,11 +302,11 @@
 							<span>Wajib, format YYYY-MM-DD</span>
 						</div>
 						<div class="flex items-start gap-2">
-							<span class="font-mono font-bold text-brand-600 dark:text-brand-400 shrink-0 w-24">angkatan</span>
+							<span class="tabular-nums lining-nums font-bold text-brand-600 dark:text-brand-400 shrink-0 w-24">angkatan</span>
 							<span>Angkatan Pendaftaran, wajib memakai kode persis dari master (contoh: AKA38)</span>
 						</div>
 						<div class="flex items-start gap-2">
-							<span class="font-mono font-bold text-brand-600 dark:text-brand-400 shrink-0 w-24">usia</span>
+							<span class="tabular-nums lining-nums font-bold text-brand-600 dark:text-brand-400 shrink-0 w-24">usia</span>
 							<span>Usia santri (angka)</span>
 						</div>
 						<div class="flex items-start gap-2">

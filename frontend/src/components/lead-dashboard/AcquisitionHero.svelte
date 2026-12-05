@@ -31,7 +31,7 @@
 
 	<div class="grid grid-cols-2 gap-x-6 gap-y-5 px-5 pb-6 pt-4 sm:grid-cols-3 sm:gap-x-8 sm:px-6">
 		{#each headline as k}
-			<button type="button" onclick={k.go} class={"group -m-2 flex min-w-0 flex-col items-start justify-start rounded-lg p-2 text-left transition-colors duration-150 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:hover:bg-white/[0.03] " + (k.hero ? "col-span-2 sm:col-span-1" : "")}>
+			<button type="button" onclick={k.go} class={"group -m-2 flex min-w-0 flex-col items-start justify-start rounded-lg p-2 text-left transition-colors duration-150 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:hover:bg-white/[0.03] " + (k.hero ? "col-span-2 sm:col-span-1" : "")}>
 				<span class="text-sm font-medium text-neutral-600 dark:text-neutral-300">{k.label}</span>
 				<span class={"mt-1 block font-semibold tabular-nums tracking-tight text-neutral-950 dark:text-white " + (k.hero ? "text-[40px] leading-[44px]" : "text-[32px] leading-[40px]")}>{k.value}</span>
 				{#if k.note}
@@ -57,7 +57,7 @@
 	<dl class="grid grid-cols-3 divide-x divide-neutral-100 border-t border-neutral-100 bg-neutral-50/60 dark:divide-white/[0.05] dark:border-white/[0.05] dark:bg-white/[0.015]">
 		{#each secondary as s}
 			<div class="min-w-0">
-				<button type="button" onclick={s.go} class="block w-full px-4 py-3 text-left transition-colors duration-150 hover:bg-neutral-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500 sm:px-6 dark:hover:bg-white/[0.03]">
+				<button type="button" onclick={s.go} class="block w-full px-4 py-3 text-left transition-colors duration-150 hover:bg-neutral-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold-500 sm:px-6 dark:hover:bg-white/[0.03]">
 					<dt class="text-xs leading-tight text-neutral-500 dark:text-neutral-400">{s.label}</dt>
 					<dd class="mt-0.5 text-base font-semibold tabular-nums text-neutral-900 dark:text-white">{s.value}</dd>
 				</button>

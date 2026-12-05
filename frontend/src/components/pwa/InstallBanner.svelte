@@ -31,7 +31,7 @@
 				<p class="text-sm font-semibold text-neutral-900 dark:text-white">Pasang aplikasi Tasbih</p>
 				<p class="text-xs text-neutral-600 dark:text-neutral-400">Buka dari layar utama, tetap jalan tanpa internet.</p>
 			</div>
-			<button type="button" onclick={pasang} class="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-brand-600 px-3 text-sm font-semibold text-white dark:bg-brand-500 dark:text-neutral-950">
+			<button type="button" onclick={pasang} class="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-brand-700 px-3 text-sm font-semibold text-white dark:bg-gold-500 dark:text-neutral-950">
 				<Download size={15} aria-hidden="true" /> Pasang
 			</button>
 			<button type="button" onclick={tutup} class="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-neutral-500 hover:bg-white/60 dark:hover:bg-neutral-800" aria-label="Tutup ajakan pasang">

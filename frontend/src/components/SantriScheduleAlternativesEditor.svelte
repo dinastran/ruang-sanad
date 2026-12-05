@@ -84,7 +84,7 @@
 			<label class="block text-xs font-medium">{status==="approved"?"Catatan rujukan persetujuan santri":status==="revoked"?"Alasan pencabutan":"Catatan usulan (opsional)"}
 				<textarea bind:value={note} maxlength="500" rows="2" required={status!=="proposed"} class={classes} placeholder="Catat tanggal, konteks, dan bukti konfirmasi tanpa menyalin data rahasia."/>
 			</label>
-			<div class="flex justify-end"><button type="submit" disabled={busy||(status!=="proposed"&&!note.trim())||(status==="approved"&&!channel)} class="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"><Save class="w-4 h-4"/>{busy?"Menyimpan...":"Simpan alternatif"}</button></div>
+			<div class="flex justify-end"><button type="submit" disabled={busy||(status!=="proposed"&&!note.trim())||(status==="approved"&&!channel)} class="inline-flex items-center gap-2 rounded-lg bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"><Save class="w-4 h-4"/>{busy?"Menyimpan...":"Simpan alternatif"}</button></div>
 		{/if}
 	</form>
 </section>

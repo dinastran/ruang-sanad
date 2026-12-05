@@ -28,7 +28,7 @@
  let sourceRows = $derived(sourceStats(report, scope, report.from, report.to));
  let unmapped = $derived(campaignRows.filter(c => c.sourceId === 0).length);
  const label = "block text-xs font-semibold text-neutral-600 dark:text-neutral-300";
- const select = "mt-1 h-10 min-w-0 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-white/10 dark:bg-neutral-900 dark:text-white";
+ const select = "mt-1 h-10 min-w-0 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:border-white/10 dark:bg-neutral-900 dark:text-white";
  function setCampaign(id: string) { filters = { campaigns: id ? [id] : [], source: 0 }; }
  function setSource(id: number) { filters = { campaigns: [], source: id }; }
 </script>
@@ -36,11 +36,11 @@
 <section class="space-y-4" aria-labelledby="ads-overview-title">
  <div class={panel+" flex flex-wrap items-end justify-between gap-4 p-5 sm:p-6"}>
   <div>
-   <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-700 dark:text-brand-400">Integrasi Meta Ads</p>
+   <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-gold-700 dark:text-gold-300">Integrasi Meta Ads</p>
    <h2 id="ads-overview-title" class="mt-1 text-lg font-semibold tracking-tight text-neutral-950 dark:text-white">Dari biaya iklan sampai santri</h2>
    <p class="mt-1 max-w-2xl text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">Biaya dan chat dari Meta Ads, lead dan closing berdasarkan sumber CRM yang dipetakan. Filter di bawah hanya mengubah analisis iklan, bukan ringkasan CRM di atas.</p>
   </div>
-  <a href="/app/leads/iklan" use:inertia class="inline-flex h-10 items-center gap-2 rounded-lg border border-neutral-200 px-3 text-sm font-medium text-neutral-700 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-white/10 dark:text-neutral-200">Analisis iklan lengkap <ArrowUpRight size={15}/></a>
+  <a href="/app/leads/iklan" use:inertia class="inline-flex h-10 items-center gap-2 rounded-lg border border-neutral-200 px-3 text-sm font-medium text-neutral-700 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:border-white/10 dark:text-neutral-200">Analisis iklan lengkap <ArrowUpRight size={15}/></a>
   <div class="grid w-full gap-3 sm:grid-cols-2">
    <label class={label}>Kampanye
     <select class={select} value={filters.campaigns[0]??""} onchange={(e)=>setCampaign(e.currentTarget.value)}>

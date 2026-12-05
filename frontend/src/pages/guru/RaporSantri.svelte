@@ -110,12 +110,12 @@
 			</a>
 			<div class="mt-2 flex flex-wrap items-end justify-between gap-3">
 				<div>
-					<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight">Rapor bulanan</h1>
+					<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white tracking-tight">Rapor bulanan</h1>
 					<p class="mt-1 text-sm text-neutral-600 dark:text-neutral-400">{s.nama}{s.nama_kelas ? ` · ${s.nama_kelas}` : ""}</p>
 				</div>
 				<label class="flex items-center gap-2 text-sm">
 					<span class="text-neutral-500">Periode</span>
-					<select value={rapor.periode} onchange={(e) => gantiPeriode(e.currentTarget.value)} class="rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400/40 dark:border-neutral-800 dark:bg-neutral-925">
+					<select value={rapor.periode} onchange={(e) => gantiPeriode(e.currentTarget.value)} class="rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gold-500/35 dark:border-neutral-800 dark:bg-neutral-925">
 						{#each rapor.periode_opsi as p (p)}<option value={p}>{labelPeriode(p)}</option>{/each}
 					</select>
 				</label>
@@ -143,7 +143,7 @@
 						<h2 id="pesan-title" class="flex items-center gap-2 text-sm font-semibold text-neutral-900 dark:text-white"><NotebookPen class="w-4 h-4 text-brand-600 dark:text-brand-400" /> Pesan pribadi dari guru</h2>
 						<p class="mt-1 text-xs text-neutral-500">Wajib diisi. Tulis hal spesifik tentang ananda bulan ini: kemajuan, hal yang perlu diperbaiki, atau doa.</p>
 						<label for="pesan" class="sr-only">Pesan pribadi</label>
-						<textarea id="pesan" bind:value={pesanPribadi} rows="5" class="mt-3 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400/40 dark:border-neutral-800 dark:bg-neutral-925" placeholder="Mis. Bacaan mad ananda sudah jauh lebih rapi. Bulan depan kita fokus di makharijul huruf ya."></textarea>
+						<textarea id="pesan" bind:value={pesanPribadi} rows="5" class="mt-3 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-gold-500/35 dark:border-neutral-800 dark:bg-neutral-925" placeholder="Mis. Bacaan mad ananda sudah jauh lebih rapi. Bulan depan kita fokus di makharijul huruf ya."></textarea>
 						<p class="mt-1 text-xs {pesanCukup ? 'text-green-700 dark:text-green-400' : 'text-neutral-500'}">{panjangPesan}/{rapor.pesan_minimal} karakter minimal</p>
 
 						{#if !s.no_wa}
@@ -154,11 +154,11 @@
 								{#if disalin}<CheckCircle class="h-4 w-4 text-green-600" /> Tersalin{:else}<Copy class="h-4 w-4" /> Salin teks{/if}
 							</button>
 							{#if s.no_wa}
-								<button type="button" onclick={bukaWA} disabled={!pesanCukup} class="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/60">
+								<button type="button" onclick={bukaWA} disabled={!pesanCukup} class="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500/35">
 									<MessageCircle class="h-4 w-4" /> Kirim via WhatsApp
 								</button>
 							{:else}
-								<button type="button" onclick={() => (konfirmasi = true)} disabled={!pesanCukup} class="min-h-10 whitespace-nowrap rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">Sudah dikirim manual</button>
+								<button type="button" onclick={() => (konfirmasi = true)} disabled={!pesanCukup} class="min-h-10 whitespace-nowrap rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50">Sudah dikirim manual</button>
 							{/if}
 						</div>
 					</section>
@@ -203,7 +203,7 @@
 			<p class="text-sm text-neutral-700 dark:text-neutral-300">Pengiriman rapor hanya dicatat setelah Anda konfirmasi. Pesan pribadi Anda ikut tersimpan di riwayat santri.</p>
 			<div class="mt-4 flex flex-wrap justify-end gap-2">
 				<button type="button" onclick={() => (konfirmasi = false)} disabled={busy} class="min-h-10 whitespace-nowrap rounded-xl px-4 text-sm font-medium text-neutral-600 hover:bg-neutral-100 disabled:opacity-50 dark:text-neutral-300 dark:hover:bg-neutral-800">Belum</button>
-				<button type="button" onclick={catatTerkirim} disabled={busy} class="min-h-10 whitespace-nowrap rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">{busy ? "Mencatat..." : "Sudah, catat terkirim"}</button>
+				<button type="button" onclick={catatTerkirim} disabled={busy} class="min-h-10 whitespace-nowrap rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50">{busy ? "Mencatat..." : "Sudah, catat terkirim"}</button>
 			</div>
 		</RiayahDialog>
 	{/if}

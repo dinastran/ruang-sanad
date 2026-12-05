@@ -196,7 +196,7 @@
 	let orderDraftTotal = $derived(orderItems.reduce((sum, item) => sum + Number(item.qty || 0) * Number(item.harga_satuan || 0), 0));
 	const rupiah = (n: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n || 0);
 
-	const inputCls = "w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3.5 py-2.5 text-sm text-neutral-900 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-400/15 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white";
+	const inputCls = "w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3.5 py-2.5 text-sm text-neutral-900 outline-none transition focus:border-gold-500 focus:ring-2 focus:ring-gold-500/35 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white";
 
 	function setTab(tab: string) {
 		activeTab = tab;
@@ -376,7 +376,7 @@
 		<div class="mx-auto flex max-w-7xl items-start gap-3">
 			<div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-400/10 text-brand-600 dark:text-brand-400"><Boxes size="22" /></div>
 			<div>
-				<h1 class="text-2xl font-bold tracking-tight text-neutral-900 dark:text-white sm:text-3xl">Produk & CRM Mahasantri</h1>
+				<h1 class="text-2xl font-semibold tracking-tight text-neutral-900 dark:text-white sm:text-3xl">Produk & CRM Mahasantri</h1>
 				<p class="mt-1 text-sm text-neutral-600 dark:text-neutral-400">Kelola produk, order manual, stok buku, dan kepemilikan produk Mahasantri.</p>
 			</div>
 		</div>
@@ -396,7 +396,7 @@
 				{ id: "riwayat", label: "Riwayat", icon: History },
 			] as tab}
 				{@const Icon = tab.icon}
-				<button onclick={() => setTab(tab.id)} class="inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition {activeTab === tab.id ? 'bg-brand-600 text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800'}">
+				<button onclick={() => setTab(tab.id)} class="inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition {activeTab === tab.id ? 'bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800'}">
 					<Icon size="16" /> {tab.label}
 				</button>
 			{/each}
@@ -419,7 +419,7 @@
 						{/if}
 						<label class="block space-y-1.5 text-xs text-neutral-600 dark:text-neutral-400">Harga jual (Rp)<input type="number" min="0" step="1000" bind:value={productForm.harga} class={inputCls} placeholder="Mis. 85000" /></label>
 						{#if editingProductID}<label class="flex items-center gap-2 text-sm text-neutral-700 dark:text-neutral-300"><input type="checkbox" bind:checked={productForm.is_aktif} /> Produk aktif</label>{/if}
-						<button disabled={loading === "product"} class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"><Plus size="16" /> {editingProductID ? "Simpan Perubahan" : "Tambah Produk"}</button>
+						<button disabled={loading === "product"} class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"><Plus size="16" /> {editingProductID ? "Simpan Perubahan" : "Tambah Produk"}</button>
 					</form>
 
 					<form onsubmit={submitBatch} class="space-y-4 rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/[0.06] dark:bg-neutral-925/50">
@@ -474,7 +474,7 @@
 					<select bind:value={stockForm.tipe} class={inputCls}><option value="stok_masuk">Stok masuk</option><option value="stok_awal">Stok awal</option></select>
 					<input type="number" min="1" bind:value={stockForm.qty} required class={inputCls} placeholder="Jumlah" />
 					<textarea bind:value={stockForm.catatan} class={inputCls} rows="2" placeholder="Catatan"></textarea>
-					<button disabled={loading === "stock"} class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white"><PackagePlus size="16" /> Tambah Stok</button>
+					<button disabled={loading === "stock"} class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 py-2.5 text-sm font-semibold text-white"><PackagePlus size="16" /> Tambah Stok</button>
 				</form>
 
 				<form onsubmit={saveOpname} class="space-y-4 rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/[0.06] dark:bg-neutral-925/50">
@@ -550,14 +550,14 @@
 										<input type="number" min="0" step="1000" bind:value={item.harga_satuan} required class={inputCls} />
 									</label>
 								</div>
-								<p class="text-right text-xs text-neutral-500">Subtotal <span class="font-mono font-semibold text-neutral-800 dark:text-neutral-200">{rupiah(Number(item.qty || 0) * Number(item.harga_satuan || 0))}</span></p>
+								<p class="text-right text-xs text-neutral-500">Subtotal <span class="tabular-nums lining-nums font-semibold text-neutral-800 dark:text-neutral-200">{rupiah(Number(item.qty || 0) * Number(item.harga_satuan || 0))}</span></p>
 							</div>
 						{/each}
 					</div>
 
-					<div class="flex items-center justify-between rounded-xl bg-neutral-50 px-3.5 py-2.5 text-sm dark:bg-white/[0.03]"><span class="text-neutral-600 dark:text-neutral-400">Total order</span><span class="font-mono font-bold text-neutral-900 dark:text-white">{rupiah(orderDraftTotal)}</span></div>
+					<div class="flex items-center justify-between rounded-xl bg-neutral-50 px-3.5 py-2.5 text-sm dark:bg-white/[0.03]"><span class="text-neutral-600 dark:text-neutral-400">Total order</span><span class="tabular-nums lining-nums font-bold text-neutral-900 dark:text-white">{rupiah(orderDraftTotal)}</span></div>
 					<textarea bind:value={orderForm.catatan} rows="2" placeholder="Catatan opsional" class={inputCls}></textarea>
-					<button disabled={loading === "manual-order"} class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+					<button disabled={loading === "manual-order"} class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
 						<PackagePlus size="16" /> Simpan Order
 					</button>
 				</form>
@@ -573,10 +573,10 @@
 								<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 									<div>
 										<div class="flex flex-wrap items-center gap-2">
-											<span class="font-mono text-xs font-semibold text-neutral-500">{order.order_no}</span>
+											<span class="tabular-nums lining-nums text-xs font-semibold text-neutral-500">{order.order_no}</span>
 											<span class="rounded-full px-2 py-0.5 text-[11px] font-semibold {order.status === 'aktif' ? 'bg-green-500/10 text-green-700 dark:text-green-400' : 'bg-neutral-500/10 text-neutral-500'}">{order.status === "aktif" ? "Aktif" : "Dibatalkan"}</span>
 										</div>
-										<h3 class="mt-1 font-semibold text-neutral-900 dark:text-white">{order.nama_pembeli} <span class="ml-1 font-mono text-sm font-semibold {order.status === 'aktif' ? 'text-brand-600 dark:text-brand-400' : 'text-neutral-400 line-through'}">{rupiah(order.total)}</span></h3>
+										<h3 class="mt-1 font-semibold text-neutral-900 dark:text-white">{order.nama_pembeli} <span class="ml-1 tabular-nums lining-nums text-sm font-semibold {order.status === 'aktif' ? 'text-brand-600 dark:text-brand-400' : 'text-neutral-400 line-through'}">{rupiah(order.total)}</span></h3>
 										<p class="mt-1 text-xs text-neutral-500">{order.tanggal} · {sourceLabel(order.sumber)}{order.no_wa ? ` · ${order.no_wa}` : ""}</p>
 									</div>
 									{#if order.status === "aktif"}
@@ -607,7 +607,7 @@
 					<select bind:value={filterForm.missing_product_id} class={inputCls}><option value={0}>Belum punya...</option>{#each products as p}<option value={p.id}>{p.nama}</option>{/each}</select>
 				</div>
 				{#if filterProduct?.batches?.length}<div class="mt-2 max-w-sm"><select bind:value={filterForm.batch_id} class={inputCls}><option value={0}>Semua batch/edisi</option>{#each filterProduct.batches as b}<option value={b.id}>{b.nama}</option>{/each}</select></div>{/if}
-				<div class="mt-3 flex justify-end"><button onclick={() => applyFilters()} class="rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white">Terapkan Filter</button></div>
+				<div class="mt-3 flex justify-end"><button onclick={() => applyFilters()} class="rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 py-2.5 text-sm font-semibold text-white">Terapkan Filter</button></div>
 			</div>
 
 			<div class="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/[0.06] dark:bg-neutral-925/50">
@@ -640,7 +640,7 @@
 		{:else}
 			<div class="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/[0.06] dark:bg-neutral-925/50">
 				<div class="border-b border-neutral-200 px-5 py-4 dark:border-white/[0.05]"><h2 class="font-semibold text-neutral-900 dark:text-white">100 Mutasi Stok Terakhir</h2></div>
-				<div class="overflow-x-auto"><table class="min-w-full text-sm"><thead class="bg-neutral-50 text-left text-xs uppercase text-neutral-500 dark:bg-neutral-900/70"><tr><th class="px-4 py-3">Waktu</th><th class="px-4 py-3">Produk</th><th class="px-4 py-3">Pemilik / Customer</th><th class="px-4 py-3">Tipe</th><th class="px-4 py-3">Qty</th><th class="px-4 py-3">Catatan</th><th class="px-4 py-3">Admin</th></tr></thead><tbody class="divide-y divide-neutral-200 dark:divide-white/[0.05]">{#each mutations as m}<tr><td class="px-4 py-3 text-neutral-500">{m.created_at}</td><td class="px-4 py-3 font-medium">{m.produk_nama}{#if m.batch_nama}<span class="text-neutral-500"> · {m.batch_nama}</span>{/if}</td><td class="px-4 py-3 font-medium text-neutral-700 dark:text-neutral-300"><p>{m.customer_nama || m.mahasantri_nama || "-"}</p>{#if m.source_type}<p class="mt-0.5 text-[11px] font-normal text-neutral-400">{m.source_type === "order_manual" ? "Order Manual" : "Mahasantri"}</p>{/if}</td><td class="px-4 py-3">{m.tipe.replaceAll("_", " ")}</td><td class="px-4 py-3 font-mono font-bold {m.qty > 0 ? 'text-green-600' : 'text-red-500'}">{m.qty > 0 ? "+" : ""}{m.qty}</td><td class="px-4 py-3 text-neutral-500">{m.catatan || "-"}</td><td class="px-4 py-3 text-neutral-500">{m.dicatat_oleh || "-"}</td></tr>{:else}<tr><td colspan="7" class="px-4 py-10 text-center text-neutral-500">Belum ada mutasi stok.</td></tr>{/each}</tbody></table></div>
+				<div class="overflow-x-auto"><table class="min-w-full text-sm"><thead class="bg-neutral-50 text-left text-xs uppercase text-neutral-500 dark:bg-neutral-900/70"><tr><th class="px-4 py-3">Waktu</th><th class="px-4 py-3">Produk</th><th class="px-4 py-3">Pemilik / Customer</th><th class="px-4 py-3">Tipe</th><th class="px-4 py-3">Qty</th><th class="px-4 py-3">Catatan</th><th class="px-4 py-3">Admin</th></tr></thead><tbody class="divide-y divide-neutral-200 dark:divide-white/[0.05]">{#each mutations as m}<tr><td class="px-4 py-3 text-neutral-500">{m.created_at}</td><td class="px-4 py-3 font-medium">{m.produk_nama}{#if m.batch_nama}<span class="text-neutral-500"> · {m.batch_nama}</span>{/if}</td><td class="px-4 py-3 font-medium text-neutral-700 dark:text-neutral-300"><p>{m.customer_nama || m.mahasantri_nama || "-"}</p>{#if m.source_type}<p class="mt-0.5 text-[11px] font-normal text-neutral-400">{m.source_type === "order_manual" ? "Order Manual" : "Mahasantri"}</p>{/if}</td><td class="px-4 py-3">{m.tipe.replaceAll("_", " ")}</td><td class="px-4 py-3 tabular-nums lining-nums font-bold {m.qty > 0 ? 'text-green-600' : 'text-red-500'}">{m.qty > 0 ? "+" : ""}{m.qty}</td><td class="px-4 py-3 text-neutral-500">{m.catatan || "-"}</td><td class="px-4 py-3 text-neutral-500">{m.dicatat_oleh || "-"}</td></tr>{:else}<tr><td colspan="7" class="px-4 py-10 text-center text-neutral-500">Belum ada mutasi stok.</td></tr>{/each}</tbody></table></div>
 			</div>
 		{/if}
 	</div>
@@ -652,7 +652,7 @@
 			{#if assignProduct?.batches?.filter((b) => b.is_aktif).length}<select bind:value={assignForm.produk_batch_id} required class={inputCls}><option value={0}>Pilih batch/edisi</option>{#each assignProduct.batches.filter((b) => b.is_aktif) as b}<option value={b.id}>{b.nama}</option>{/each}</select>{/if}
 			<input type="date" bind:value={assignForm.tanggal} required class={inputCls} />
 			<textarea bind:value={assignForm.catatan} rows="2" placeholder="Catatan opsional" class={inputCls}></textarea>
-			<div class="flex justify-end gap-2"><button type="button" onclick={() => assignDialog?.close()} class="rounded-xl border border-neutral-300 px-4 py-2.5 text-sm font-semibold dark:border-neutral-700">Batal</button><button disabled={loading === "assign"} class="rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">Simpan</button></div>
+			<div class="flex justify-end gap-2"><button type="button" onclick={() => assignDialog?.close()} class="rounded-xl border border-neutral-300 px-4 py-2.5 text-sm font-semibold dark:border-neutral-700">Batal</button><button disabled={loading === "assign"} class="rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">Simpan</button></div>
 		</form>
 	</dialog>
 </AppLayout>

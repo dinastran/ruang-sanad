@@ -46,15 +46,15 @@
 
 <svelte:head><title>Prioritas Lead Aktif · Ruang Sanad</title></svelte:head>
 <AppLayout user={props.user}>
- <main class="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
+ <div class="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
   <header class="flex flex-wrap items-end justify-between gap-4">
    <div>
     <a href="/app/leads/dashboard" use:inertia class="inline-flex items-center gap-1 text-xs font-medium text-neutral-500 hover:text-brand-700 dark:text-neutral-400"><ArrowLeft size={14}/> Dashboard CRM</a>
-    <p class="mt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-700 dark:text-brand-400">Antrean kerja CS</p>
+    <p class="mt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-gold-700 dark:text-gold-300">Antrean kerja CS</p>
     <h1 class="mt-1 text-[28px] font-semibold tracking-tight text-neutral-950 dark:text-white">Prioritas lead aktif</h1>
     <p class="mt-1 max-w-2xl text-sm text-neutral-500 dark:text-neutral-400">Lead yang memerlukan tindakan sekarang, di seluruh periode. Prioritas berdasarkan tahap dan kondisi percakapan, bukan prediksi closing.</p>
    </div>
-   <a href="/app/leads?view=list" use:inertia class="inline-flex h-10 items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 text-sm font-medium text-neutral-700 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-200"><ClipboardList size={16}/> Semua leads <ArrowUpRight size={14}/></a>
+   <a href="/app/leads?view=list" use:inertia class="inline-flex h-10 items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 text-sm font-medium text-neutral-700 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-200"><ClipboardList size={16}/> Semua leads <ArrowUpRight size={14}/></a>
   </header>
 
   <section class={panel+" overflow-hidden"} aria-label="Filter prioritas lead">
@@ -67,15 +67,15 @@
      <label for="priority-search" class="sr-only">Cari nama atau ID lead</label>
      <div class="relative min-w-0 flex-1">
       <Search size={16} class="pointer-events-none absolute left-3 top-3 text-neutral-400"/>
-      <input id="priority-search" type="search" placeholder="Nama atau ID lead" bind:value={search} class="h-10 w-full rounded-lg border border-neutral-200 bg-white pl-9 pr-3 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-white/10 dark:bg-neutral-900 dark:text-white" />
+      <input id="priority-search" type="search" placeholder="Nama atau ID lead" bind:value={search} class="h-10 w-full rounded-lg border border-neutral-200 bg-white pl-9 pr-3 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:border-white/10 dark:bg-neutral-900 dark:text-white" />
      </div>
-     <button type="submit" disabled={loading} class="rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50">Cari</button>
+     <button type="submit" disabled={loading} class="rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 disabled:opacity-50">Cari</button>
     </form>
    </div>
    <div class="flex gap-2 overflow-x-auto p-3 sm:px-5" role="group" aria-label="Filter alasan tindakan">
     {#each filters as f}
      <button type="button" onclick={() => go(f.key,1)} aria-pressed={queue.reason===f.key} disabled={loading}
-      class={"shrink-0 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50 "+(queue.reason===f.key?"border-brand-500/30 bg-brand-500/10 text-brand-800 dark:text-brand-300":"border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-300")}>
+      class={"shrink-0 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 disabled:opacity-50 "+(queue.reason===f.key?"border-brand-500/30 bg-brand-500/10 text-brand-800 dark:text-brand-300":"border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-300")}>
       {f.title}
      </button>
     {/each}
@@ -97,7 +97,7 @@
    {:else}
     <div class="divide-y divide-neutral-100 dark:divide-white/[0.06]">
      {#each queue.items as lead (lead.id)}
-      <a href={"/app/leads/"+lead.id} use:inertia class="group flex flex-col gap-2 px-5 py-4 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500 sm:flex-row sm:items-center sm:justify-between dark:hover:bg-white/[0.03]">
+      <a href={"/app/leads/"+lead.id} use:inertia class="group flex flex-col gap-2 px-5 py-4 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold-500 sm:flex-row sm:items-center sm:justify-between dark:hover:bg-white/[0.03]">
        <div class="min-w-0">
         <p class="flex flex-wrap items-center gap-2 text-sm font-semibold text-neutral-950 dark:text-white">
          <span class="truncate">{lead.name || "Tanpa nama"}</span><span class="text-xs font-normal tabular-nums text-neutral-400">L-{lead.id}</span>
@@ -122,5 +122,5 @@
     </div>
    </footer>
   </section>
- </main>
+ </div>
 </AppLayout>

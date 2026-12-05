@@ -29,7 +29,7 @@
 	let adaTentang = $derived(tampil("untuk_siapa") || tampil("riwayat_belajar") || tampil("belajar_dimana") || tampil("waktu_belajar"));
 
 	const inputCls =
-		"mt-1.5 block h-12 w-full rounded-xl border border-neutral-300 bg-white px-4 text-base text-neutral-900 placeholder:text-neutral-400 shadow-sm outline-none transition-[border-color,box-shadow] duration-150 focus:border-brand-600 focus:ring-4 focus:ring-brand-500/15 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-red-500/15 disabled:opacity-60 dark:border-white/10 dark:bg-neutral-900 dark:text-white dark:placeholder:text-neutral-500";
+		"mt-1.5 block h-12 w-full rounded-xl border border-neutral-300 bg-white px-4 text-base text-neutral-900 placeholder:text-neutral-400 shadow-sm outline-none transition-[border-color,box-shadow] duration-150 focus:border-gold-500 focus:ring-4 focus:ring-gold-500/35 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-red-500/15 disabled:opacity-60 dark:border-white/10 dark:bg-neutral-900 dark:text-white dark:placeholder:text-neutral-500";
 	const areaCls = inputCls.replace("h-12", "min-h-24 py-3");
 	const labelCls = "text-sm font-medium text-neutral-800 dark:text-neutral-200";
 	const opsiCls =

@@ -196,7 +196,7 @@
 			</div>
 			<div class="flex items-start justify-between gap-4 flex-wrap">
 				<div>
-					<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white mb-2 tracking-tight">Perlu Dilengkapi</h1>
+					<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white mb-2 tracking-tight">Perlu Dilengkapi</h1>
 					<p class="text-neutral-600 dark:text-neutral-400">
 						{allIncomplete.length} santri perlu dilengkapi data kelasnya
 					</p>
@@ -231,7 +231,7 @@
 					type="text"
 					bind:value={search}
 					placeholder="Cari nama, ID mahasantri, atau angkatan..."
-					class="w-full pl-12 pr-12 py-3 rounded-xl bg-white dark:bg-neutral-925/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
+					class="w-full pl-12 pr-12 py-3 rounded-xl bg-white dark:bg-neutral-925/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
 				/>
 				{#if search}
 					<button type="button" onclick={() => (search = "")} aria-label="Hapus pencarian"
@@ -316,7 +316,7 @@
 											id="fu-{s.id}"
 											type="text"
 											bind:value={form.fu}
-										class="w-full px-4 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
+										class="w-full px-4 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
 										placeholder="FU"
 									/>
 								</div>
@@ -326,7 +326,7 @@
 										id="tanggal_vn-{s.id}"
 										type="date"
 										bind:value={form.tanggal_vn}
-										class="w-full px-4 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white transition-all outline-none"
+										class="w-full px-4 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white transition-all outline-none"
 									/>
 								</div>
 							</div>
@@ -334,7 +334,7 @@
 							<div class="grid md:grid-cols-2 gap-5">
 								<div>
 									<label for="angkatan-kelas-{s.id}" class="block text-sm font-medium text-neutral-700 dark:text-neutral-400 mb-2">Angkatan Kelas <span class="text-error">(wajib)</span></label>
-									<select id="angkatan-kelas-{s.id}" bind:value={form.angkatan_kelas} required class="w-full px-4 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white transition-all outline-none">
+									<select id="angkatan-kelas-{s.id}" bind:value={form.angkatan_kelas} required class="w-full px-4 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white transition-all outline-none">
 										<option value="">Pilih Angkatan Kelas</option>
 										{#if isLegacyAngkatanKelas(form.angkatan_kelas)}
 											<option value={form.angkatan_kelas}>{form.angkatan_kelas} (data lama)</option>
@@ -348,7 +348,7 @@
 										id="hasil_vn-{s.id}"
 										type="text"
 										bind:value={form.hasil_vn}
-										class="w-full px-4 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
+										class="w-full px-4 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
 										placeholder="Hasil VN"
 									/>
 								</div>
@@ -358,7 +358,7 @@
 										id="masuk_grup-{s.id}"
 										type="text"
 										bind:value={form.masuk_grup}
-										class="w-full px-4 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
+										class="w-full px-4 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
 										placeholder="Nama grup"
 									/>
 								</div>
@@ -379,7 +379,7 @@
 										bind:value={voiceNoteDescriptions[s.id]}
 										rows="3"
 										placeholder="Tulis keterangan voice note"
-										class="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
+										class="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
 									></textarea>
 								</div>
 								<div class="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -392,7 +392,7 @@
 										type="button"
 										onclick={() => saveVoiceNote(s)}
 										disabled={voiceNoteSavingId === s.id}
-										class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+										class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 hover:bg-brand-800 text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
 									>
 										<Save class="w-4 h-4" />
 										{voiceNoteSavingId === s.id ? "Menyimpan VN..." : "Simpan VN"}
@@ -407,7 +407,7 @@
 										id="mulai_belajar-{s.id}"
 										type="date"
 										bind:value={form.mulai_belajar}
-										class="w-full px-4 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white transition-all outline-none"
+										class="w-full px-4 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white transition-all outline-none"
 									/>
 								</div>
 								<div>
@@ -416,7 +416,7 @@
 										id="jumlah-{s.id}"
 										type="number"
 										bind:value={form.jumlah}
-										class="w-full px-4 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
+										class="w-full px-4 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
 										placeholder="0"
 									/>
 								</div>
@@ -428,7 +428,7 @@
 									<select
 										id="level-{s.id}"
 										bind:value={form.level}
-										class="w-full px-4 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white transition-all outline-none"
+										class="w-full px-4 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white transition-all outline-none"
 									>
 										<option value="">Pilih Level</option>
 										{#each levels as l}
@@ -451,7 +451,7 @@
 											<div class="flex items-center gap-2">
 												<select
 													bind:value={jadwalRowsMap[s.id][ji]}
-													class="flex-1 px-4 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white transition-all outline-none"
+													class="flex-1 px-4 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white transition-all outline-none"
 												>
 													<option value="">Pilih Jadwal</option>
 													{#each jadwals as j}
@@ -475,7 +475,7 @@
 								<select
 									id="guru-{s.id}"
 									bind:value={form.guru_id}
-									class="w-full px-4 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white transition-all outline-none"
+									class="w-full px-4 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white transition-all outline-none"
 								>
 									<option value="">Pilih Guru</option>
 									{#each gurus as g}
@@ -488,7 +488,7 @@
 								<button
 									type="submit"
 									disabled={savingId === s.id}
-									class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold transition-all dark:bg-brand-500 dark:hover:bg-brand-400 shadow-lg shadow-brand-600/25 disabled:opacity-50 disabled:cursor-not-allowed"
+									class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-semibold transition-all dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 shadow-lg shadow-brand-600/25 disabled:opacity-50 disabled:cursor-not-allowed"
 								>
 									<Save class="w-4 h-4" />
 									{savingId === s.id ? 'Menyimpan...' : 'Simpan'}

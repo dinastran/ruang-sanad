@@ -88,7 +88,7 @@
 	}
 
 	const inputCls =
-		"w-full px-3.5 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none text-sm";
+		"w-full px-3.5 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none text-sm";
 </script>
 
 <AppLayout {user}>
@@ -121,7 +121,7 @@
 					<Database class="w-5 h-5 text-brand-600 dark:text-brand-400" />
 				</div>
 				<div>
-					<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight">Data Master</h1>
+					<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white tracking-tight">Data Master</h1>
 					<p class="text-sm text-neutral-600 dark:text-neutral-400">Kelola angkatan, level, jadwal, dan guru</p>
 				</div>
 			</div>
@@ -142,14 +142,14 @@
 				<div class="flex items-center gap-2.5 px-5 py-4 border-b border-neutral-200/80 dark:border-white/[0.04]">
 					<GraduationCap class="w-5 h-5 text-brand-500 shrink-0" />
 					<h2 class="font-semibold text-neutral-900 dark:text-white">Angkatan</h2>
-					<span class="ml-auto text-xs font-mono text-neutral-500">{angkatan.length}</span>
+					<span class="ml-auto text-xs tabular-nums lining-nums text-neutral-500">{angkatan.length}</span>
 				</div>
 				<form onsubmit={(e) => { e.preventDefault(); submit("angkatan", "/app/master/angkatan", { ...angkatanForm }, () => angkatanForm = { kode: "", keterangan: "" }); }}
 					class="p-4 flex flex-col sm:flex-row gap-2.5 border-b border-neutral-200/80 dark:border-white/[0.04]">
 					<input bind:value={angkatanForm.kode} placeholder="Kode (mis. 2024)" class={inputCls} required />
 					<input bind:value={angkatanForm.keterangan} placeholder="Keterangan" class={inputCls} />
 					<button type="submit" disabled={loading === "angkatan"}
-						class="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 dark:bg-brand-500 dark:hover:bg-brand-400 text-white text-sm font-semibold transition-all disabled:opacity-50">
+						class="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 text-white text-sm font-semibold transition-all disabled:opacity-50">
 						<Plus class="w-4 h-4" /> Tambah
 					</button>
 				</form>
@@ -181,7 +181,7 @@
 				<div class="flex items-center gap-2.5 px-5 py-4 border-b border-neutral-200/80 dark:border-white/[0.04]">
 					<BookOpen class="w-5 h-5 text-secondary-500 shrink-0" />
 					<h2 class="font-semibold text-neutral-900 dark:text-white">Level</h2>
-					<span class="ml-auto text-xs font-mono text-neutral-500">{levels.length}</span>
+					<span class="ml-auto text-xs tabular-nums lining-nums text-neutral-500">{levels.length}</span>
 				</div>
 				<form onsubmit={(e) => { e.preventDefault(); submit("level", "/app/master/level", { ...levelForm }, () => levelForm = { kode: "", nama: "", urutan: 0 }); }}
 					class="p-4 flex flex-col sm:flex-row gap-2.5 border-b border-neutral-200/80 dark:border-white/[0.04]">
@@ -212,7 +212,7 @@
 								<div class="flex items-center gap-3">
 									<span class="font-mono text-sm font-medium text-neutral-900 dark:text-white shrink-0">{l.kode}</span>
 									<span class="text-sm text-neutral-500 dark:text-neutral-400 truncate">{l.nama}</span>
-									<span class="text-xs text-neutral-400 font-mono shrink-0">#{l.urutan}</span>
+									<span class="text-xs text-neutral-400 tabular-nums lining-nums shrink-0">#{l.urutan}</span>
 									{@render rowActions(() => startEdit("level", l), () => del(`/app/master/level/${l.id}`, `level ${l.kode}`))}
 								</div>
 							{/if}
@@ -228,7 +228,7 @@
 				<div class="flex items-center gap-2.5 px-5 py-4 border-b border-neutral-200/80 dark:border-white/[0.04]">
 					<Tag class="w-5 h-5 text-amber-500 shrink-0" />
 					<h2 class="font-semibold text-neutral-900 dark:text-white">Kode Kelas</h2>
-					<span class="ml-auto text-xs font-mono text-neutral-500">{kodeKelas.length}</span>
+					<span class="ml-auto text-xs tabular-nums lining-nums text-neutral-500">{kodeKelas.length}</span>
 				</div>
 				<form onsubmit={(e) => { e.preventDefault(); submit("kode-kelas", "/app/master/kode-kelas", { ...kodeKelasForm }, () => kodeKelasForm = { kode: "", tipe: "Reguler", frekuensi: "1x/pekan", urutan: 0 }); }}
 					class="p-4 flex flex-col gap-2.5 border-b border-neutral-200/80 dark:border-white/[0.04]">
@@ -272,7 +272,7 @@
 								<div class="flex items-center gap-3">
 									<span class="font-mono text-sm font-medium text-neutral-900 dark:text-white shrink-0">{k.kode}</span>
 									<span class="text-sm text-neutral-500 dark:text-neutral-400 truncate">{k.tipe} · {k.frekuensi}</span>
-									<span class="text-xs text-neutral-400 font-mono shrink-0">#{k.urutan}</span>
+									<span class="text-xs text-neutral-400 tabular-nums lining-nums shrink-0">#{k.urutan}</span>
 									{@render rowActions(() => startEdit("kode-kelas", k), () => del(`/app/master/kode-kelas/${k.id}`, `kode kelas ${k.kode}`))}
 								</div>
 							{/if}
@@ -288,7 +288,7 @@
 				<div class="flex items-center gap-2.5 px-5 py-4 border-b border-neutral-200/80 dark:border-white/[0.04]">
 					<CalendarDays class="w-5 h-5 text-blue-500 shrink-0" />
 					<h2 class="font-semibold text-neutral-900 dark:text-white">Jadwal</h2>
-					<span class="ml-auto text-xs font-mono text-neutral-500">{jadwals.length}</span>
+					<span class="ml-auto text-xs tabular-nums lining-nums text-neutral-500">{jadwals.length}</span>
 				</div>
 				<form onsubmit={(e) => { e.preventDefault(); submit("jadwal", "/app/master/jadwal", { nama: jadwalNama() }, () => jadwalForm = { hari: "Senin", jam: "" }); }}
 					class="p-4 flex flex-col sm:flex-row gap-2.5 border-b border-neutral-200/80 dark:border-white/[0.04]">
@@ -327,7 +327,7 @@
 				<div class="flex items-center gap-2.5 px-5 py-4 border-b border-neutral-200/80 dark:border-white/[0.04]">
 					<Users class="w-5 h-5 text-green-500 shrink-0" />
 					<h2 class="font-semibold text-neutral-900 dark:text-white">Guru</h2>
-					<span class="ml-auto text-xs font-mono text-neutral-500">{gurus.length}</span>
+					<span class="ml-auto text-xs tabular-nums lining-nums text-neutral-500">{gurus.length}</span>
 				</div>
 				<ul class="divide-y divide-neutral-200/80 dark:divide-white/[0.04] max-h-72 overflow-y-auto">
 					{#each gurus as g (g.id)}

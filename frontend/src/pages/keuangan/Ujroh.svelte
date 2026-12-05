@@ -113,15 +113,15 @@
 		router.put(`/app/keuangan/ujroh/tarif-guru/${g.guru_id}${q(rekap.bulan)}`, { nominal }, opts);
 	}
 
-	const inputClass = "w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/15 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white";
+	const inputClass = "w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 outline-none focus:border-gold-500 focus:ring-2 focus:ring-gold-500/35 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white";
 </script>
 
 <AppLayout user={props.user}>
-	<main class="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+	<div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
 		<section class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
 			<div>
-				<p class="text-xs font-bold tracking-[0.16em] uppercase text-brand-600 dark:text-brand-400">Keuangan</p>
-				<h1 class="mt-2 text-3xl font-bold text-neutral-900 dark:text-white">Ujroh Guru</h1>
+				<p class="text-xs font-semibold tracking-[0.16em] uppercase text-gold-700 dark:text-gold-300">Keuangan</p>
+				<h1 class="mt-2 text-3xl font-semibold text-neutral-900 dark:text-white">Ujroh Guru</h1>
 				<p class="mt-2 text-neutral-600 dark:text-neutral-400">Ujroh per guru dari pertemuan selesai yang diajar, termasuk badal.</p>
 			</div>
 			<div class="flex flex-wrap items-end gap-2">
@@ -160,7 +160,7 @@
 				</div>
 			</div>
 			{#if canEdit && !rekap.terkunci}
-				<button onclick={kunci} disabled={busy} class="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50 whitespace-nowrap">
+				<button onclick={kunci} disabled={busy} class="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 hover:bg-brand-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50 whitespace-nowrap">
 					<Lock size="16" /> Kunci bulan
 				</button>
 			{:else if isSuperAdmin && rekap.terkunci}
@@ -254,11 +254,11 @@
 											</span>
 										</button>
 									</td>
-									<td class="px-4 py-3 text-right font-mono">{g.jumlah_pertemuan}{#if g.jumlah_badal > 0}<span class="block text-xs text-neutral-500">{g.jumlah_badal} badal</span>{/if}{#if g.jumlah_pertemuan > 0}<span class="block text-xs text-neutral-500">× {rupiah(g.tarif)}</span>{/if}</td>
-									<td class="px-4 py-3 text-right font-mono">{rupiah(g.total)}</td>
-									<td class="px-4 py-3 text-right font-mono">{g.total_komponen > 0 ? rupiah(g.total_komponen) : "-"}</td>
-									<td class="px-4 py-3 text-right font-mono {g.total_kasbon > 0 ? 'text-error' : ''}">{g.total_kasbon > 0 ? `−${rupiah(g.total_kasbon)}` : "-"}</td>
-									<td class="px-4 py-3 text-right font-mono font-semibold text-neutral-900 dark:text-white">{rupiah(g.diterima)}</td>
+									<td class="px-4 py-3 text-right tabular-nums lining-nums">{g.jumlah_pertemuan}{#if g.jumlah_badal > 0}<span class="block text-xs text-neutral-500">{g.jumlah_badal} badal</span>{/if}{#if g.jumlah_pertemuan > 0}<span class="block text-xs text-neutral-500">× {rupiah(g.tarif)}</span>{/if}</td>
+									<td class="px-4 py-3 text-right tabular-nums lining-nums">{rupiah(g.total)}</td>
+									<td class="px-4 py-3 text-right tabular-nums lining-nums">{g.total_komponen > 0 ? rupiah(g.total_komponen) : "-"}</td>
+									<td class="px-4 py-3 text-right tabular-nums lining-nums {g.total_kasbon > 0 ? 'text-error' : ''}">{g.total_kasbon > 0 ? `−${rupiah(g.total_kasbon)}` : "-"}</td>
+									<td class="px-4 py-3 text-right tabular-nums lining-nums font-semibold text-neutral-900 dark:text-white">{rupiah(g.diterima)}</td>
 									<td class="px-4 py-3">
 										{#if g.dibayar}
 											<div class="flex items-start gap-2">
@@ -277,7 +277,7 @@
 												<label class="block text-xs text-neutral-600 dark:text-neutral-400">Tanggal bayar<input type="date" bind:value={payTanggal} class="{inputClass} mt-1" /></label>
 												<label class="block text-xs text-neutral-600 dark:text-neutral-400">Catatan<input bind:value={payCatatan} placeholder="mis. transfer BSI" class="{inputClass} mt-1" /></label>
 												<div class="flex gap-2">
-													<button onclick={() => simpanBayar(g)} disabled={busy || !payTanggal} class="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50">Simpan</button>
+													<button onclick={() => simpanBayar(g)} disabled={busy || !payTanggal} class="rounded-lg bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800 disabled:opacity-50">Simpan</button>
 													<button onclick={() => (payingGuru = null)} class="rounded-lg px-3 py-1.5 text-xs font-medium text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800">Batal</button>
 												</div>
 											</div>
@@ -316,7 +316,7 @@
 					<div class="grid gap-3 sm:grid-cols-3 sm:items-end">
 						<label class="text-sm font-medium text-neutral-700 dark:text-neutral-300">Guru Tetap (Rp)<input type="number" min="0" step="1000" bind:value={tarifForm.tetap} disabled={!canEdit} class="{inputClass} mt-1.5" /></label>
 						<label class="text-sm font-medium text-neutral-700 dark:text-neutral-300">Guru Part Time (Rp)<input type="number" min="0" step="1000" bind:value={tarifForm.part_time} disabled={!canEdit} class="{inputClass} mt-1.5" /></label>
-						{#if canEdit}<button onclick={simpanTarif} disabled={busy} class="rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">Simpan tarif</button>{/if}
+						{#if canEdit}<button onclick={simpanTarif} disabled={busy} class="rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50">Simpan tarif</button>{/if}
 					</div>
 
 					<div>
@@ -343,5 +343,5 @@
 				</div>
 			{/if}
 		</section>
-	</main>
+	</div>
 </AppLayout>

@@ -183,7 +183,7 @@
         <label class="text-xs font-medium text-neutral-600 dark:text-neutral-300">Angkatan
           <input type="text" maxlength="60" bind:value={filterAngkatan} placeholder="Semua angkatan" class="mt-1 block w-36 rounded-lg border border-neutral-200 p-2.5 text-sm dark:border-white/15 dark:bg-neutral-800"/>
         </label>
-        <button type="submit" class="rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white">Terapkan</button>
+        <button type="submit" class="rounded-lg bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 py-2.5 text-sm font-semibold text-white">Terapkan</button>
         {#if filterActive}<a href={view==="list"?"/app/onboarding?view=list":"/app/onboarding"} use:inertia class="flex items-center gap-1 rounded-lg border border-neutral-200 px-3 py-2.5 text-sm dark:border-white/15"><X size={14}/> Reset</a>{/if}
       </div>
       <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
@@ -322,7 +322,7 @@
         {#if errorMessage}<p role="alert" class="mt-2 text-sm text-red-600">{errorMessage}</p>{/if}
         <div class="mt-4 flex justify-end gap-2">
           <button type="button" disabled={busy} class={btnClass} onclick={()=>{pending=null;errorMessage="";}}>Tutup</button>
-          <button type="button" disabled={busy||needsPIC(pending.card,pending.target)||(pending.target==="masuk_kelas"&&!actualStartedAt)||((pending.target==="batal"||index(pending.target)<index(pending.card.stage))&&!reason.trim())} class="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40" onclick={saveMove}>{busy?"Menyimpan…":"Konfirmasi"}</button>
+          <button type="button" disabled={busy||needsPIC(pending.card,pending.target)||(pending.target==="masuk_kelas"&&!actualStartedAt)||((pending.target==="batal"||index(pending.target)<index(pending.card.stage))&&!reason.trim())} class="rounded-md bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 py-2 text-sm font-medium text-white disabled:opacity-40" onclick={saveMove}>{busy?"Menyimpan…":"Konfirmasi"}</button>
         </div>
       </div>
     </div>
@@ -335,7 +335,7 @@
         {#if historyLoading}<p class="mt-4 text-sm text-neutral-500">Memuat riwayat…</p>{:else}
           <ol class="mt-4 space-y-3">
             {#each history as item (item.id)}
-              <li class="border-l-2 border-brand-300 pl-3 text-sm">
+              <li class="rounded-xl border border-neutral-200 bg-neutral-50 dark:border-white/[0.07] dark:bg-white/[0.03] px-3 py-2.5 text-sm">
                 <p class="font-medium">{item.event_type}</p>
                 <p class="text-xs text-neutral-500">{item.actor_name} · {dateWIB(item.created_at)}</p>
                 {#if item.from_stage!==item.to_stage}<p class="text-xs">{stageLabels[item.from_stage]??item.from_stage} → {stageLabels[item.to_stage]??item.to_stage}</p>{/if}

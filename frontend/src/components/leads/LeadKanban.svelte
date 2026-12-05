@@ -42,7 +42,7 @@
 				{#each col as lead (lead.id)}
 					<a href="/app/leads/{lead.id}" use:inertia draggable={lead.status === "open"}
 						ondragstart={() => (dragId = lead.id)} ondragend={() => { dragId = null; dropStage = null; }}
-						class={"block rounded-lg bg-white p-3 shadow-[0_0_0_1px_rgba(15,23,42,.06),0_1px_2px_rgba(15,23,42,.05)] transition-shadow duration-150 hover:shadow-[0_0_0_1px_rgba(6,182,212,.45),0_2px_4px_rgba(15,23,42,.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:bg-neutral-925 dark:shadow-[0_0_0_1px_rgba(255,255,255,.07)] " + (dragId === lead.id ? "opacity-50" : "")}>
+						class={"block rounded-lg bg-white p-3 shadow-[0_0_0_1px_rgba(15,23,42,.06),0_1px_2px_rgba(15,23,42,.05)] transition-shadow duration-150 hover:shadow-[0_0_0_1px_rgba(6,182,212,.45),0_2px_4px_rgba(15,23,42,.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:bg-neutral-925 dark:shadow-[0_0_0_1px_rgba(255,255,255,.07)] " + (dragId === lead.id ? "opacity-50" : "")}>
 						<span class="block truncate text-sm font-medium text-neutral-900 dark:text-white">{leadName(lead)}</span>
 						<span class="mt-0.5 block text-xs text-neutral-500 dark:text-neutral-400">{relativeTime(lead.last_activity_at)}{lead.paket_kode ? ` · ${lead.paket_kode}` : ""}</span>
 						<span class="mt-2 block empty:hidden"><LeadFlags {lead} /></span>

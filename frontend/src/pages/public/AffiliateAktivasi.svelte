@@ -11,7 +11,7 @@
 	let selesai = $state(false);
 	let cocok = $derived(password.length >= 8 && password === ulang);
 
-	const inputCls = "mt-1.5 w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-base text-neutral-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-white/10 dark:bg-neutral-900 dark:text-white";
+	const inputCls = "mt-1.5 w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-base text-neutral-900 outline-none focus:border-gold-500 focus:ring-2 focus:ring-gold-500/35 dark:border-white/10 dark:bg-neutral-900 dark:text-white";
 
 	async function kirim(e: Event) {
 		e.preventDefault();
@@ -45,10 +45,10 @@
 					<CircleCheck class="mx-auto h-12 w-12 text-green-600 dark:text-green-400" />
 					<h1 class="mt-3 text-lg font-semibold text-neutral-900 dark:text-white">Akun Anda aktif</h1>
 					<p class="mt-1 text-sm text-neutral-600 dark:text-neutral-400">Masuk dengan email pendaftaran dan password yang baru dibuat.</p>
-					<a href="/login" class="mt-5 flex min-h-12 w-full items-center justify-center rounded-xl bg-brand-600 text-base font-semibold text-white hover:bg-brand-700 dark:bg-brand-500">Masuk</a>
+					<a href="/login" class="mt-5 flex min-h-12 w-full items-center justify-center rounded-xl bg-brand-700 text-base font-semibold text-white hover:bg-brand-800 dark:bg-gold-500 dark:text-neutral-950">Masuk</a>
 				</div>
 			{:else}
-				<h1 class="text-xl font-bold tracking-tight text-neutral-900 dark:text-white">Buat password</h1>
+				<h1 class="text-xl font-semibold tracking-tight text-neutral-900 dark:text-white">Buat password</h1>
 				<p class="mt-1 text-sm text-neutral-600 dark:text-neutral-400">Untuk masuk ke halaman Affiliate Saya.</p>
 				<form onsubmit={kirim} class="mt-5 space-y-4">
 					<label class="block"><span class="text-sm font-medium text-neutral-800 dark:text-neutral-200">Password (min. 8 karakter)</span>
@@ -57,7 +57,7 @@
 						<input type="password" bind:value={ulang} autocomplete="new-password" required class={inputCls} /></label>
 					{#if ulang && password !== ulang}<p class="text-sm text-red-600 dark:text-red-400">Password belum sama.</p>{/if}
 					{#if pesanError}<p class="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">{pesanError}</p>{/if}
-					<button type="submit" disabled={!cocok || mengirim} class="w-full min-h-12 rounded-xl bg-brand-600 text-base font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50 dark:bg-brand-500">{mengirim ? "Menyimpan…" : "Simpan & aktifkan"}</button>
+					<button type="submit" disabled={!cocok || mengirim} class="w-full min-h-12 rounded-xl bg-brand-700 text-base font-semibold text-white transition hover:bg-brand-800 disabled:opacity-50 dark:bg-gold-500 dark:text-neutral-950">{mengirim ? "Menyimpan…" : "Simpan & aktifkan"}</button>
 				</form>
 			{/if}
 		</section>

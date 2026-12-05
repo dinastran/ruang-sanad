@@ -69,7 +69,7 @@
 	]);
 	const levels: { key: Level; label: string }[] = [{ key: "campaign", label: "Kampanye" }, { key: "adset", label: "Ad set" }, { key: "ad", label: "Iklan" }];
 	const td = "px-3 py-2.5 text-right tabular-nums text-neutral-700 dark:text-neutral-300";
-	const tab = "rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500";
+	const tab = "rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500";
 </script>
 
 <section class="min-w-0 overflow-hidden rounded-xl border border-neutral-200/80 bg-white dark:border-white/[0.07] dark:bg-neutral-925/60" aria-labelledby="tabel-title">
@@ -90,7 +90,7 @@
 			<label class="relative block">
 				<span class="sr-only">Cari</span>
 				<Search size={14} class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-400" />
-				<input type="search" bind:value={query} placeholder="Cari nama" class="h-9 w-44 rounded-md border border-neutral-200 bg-neutral-50 pl-8 pr-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 dark:border-white/10 dark:bg-neutral-950 dark:text-white" />
+				<input type="search" bind:value={query} placeholder="Cari nama" class="h-9 w-44 rounded-md border border-neutral-200 bg-neutral-50 pl-8 pr-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/35 dark:border-white/10 dark:bg-neutral-950 dark:text-white" />
 			</label>
 		</div>
 	</div>
@@ -139,8 +139,8 @@
 								<td class={td}>{e.sourceId ? num(e.won) : "—"}</td>
 								<td class={td}>{e.sourceId && e.sharedWith <= 1 ? rp(ratio(e.spend, e.won)) : "—"}</td>
 								<td class="py-2 pl-3 pr-5 sm:pr-6">
-									<select class="h-8 w-44 rounded-md border border-neutral-200 bg-neutral-50 px-2 text-xs text-neutral-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 dark:border-white/10 dark:bg-neutral-950 dark:text-white" aria-label={`Sumber lead untuk ${e.name}`} value={String(e.sourceId || 0)} onchange={(ev) => onmap(e.id, Number(ev.currentTarget.value) || 0)}>
-										<option value="0">— belum dihubungkan —</option>
+									<select class="h-8 w-44 rounded-md border border-neutral-200 bg-neutral-50 px-2 text-xs text-neutral-900 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/35 dark:border-white/10 dark:bg-neutral-950 dark:text-white" aria-label={`Sumber lead untuk ${e.name}`} value={String(e.sourceId || 0)} onchange={(ev) => onmap(e.id, Number(ev.currentTarget.value) || 0)}>
+										<option value="0">Belum dihubungkan</option>
 										{#each sources as o (o.id)}<option value={String(o.id)}>{o.nama}{o.is_aktif ? "" : " (nonaktif)"}</option>{/each}
 									</select>
 									{#if e.sharedWith > 1}<span class="mt-1 block text-[11px] text-neutral-400">lead & santri dibagi {e.sharedWith} kampanye</span>{/if}

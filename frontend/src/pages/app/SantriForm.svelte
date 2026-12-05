@@ -337,7 +337,7 @@
 				</svg>
 				<span class="text-neutral-700 dark:text-neutral-300">{pageTitle}</span>
 			</div>
-			<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white mb-2 tracking-tight">
+			<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white mb-2 tracking-tight">
 				{pageTitle}
 			</h1>
 			<p class="text-neutral-600 dark:text-neutral-400">
@@ -395,11 +395,11 @@
 							<select
 								id="kelas_kode"
 								bind:value={csForm.kelas_kode}
-								class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white transition-all outline-none"
+								class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white transition-all outline-none"
 							>
 								<option value="">Pilih Kode Kelas</option>
 								{#each kode_kelas as k}
-									<option value={k.kode}>{k.kode} — {k.tipe} · {k.frekuensi}</option>
+									<option value={k.kode}>{k.kode} · {k.tipe} · {k.frekuensi}</option>
 								{/each}
 							</select>
 						</div>
@@ -415,7 +415,7 @@
 								type="text"
 								bind:value={csForm.nama}
 								required
-								class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
+								class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
 								placeholder="Nama santri"
 							/>
 						</div>
@@ -433,7 +433,7 @@
 								id="no_wa"
 								type="tel"
 								bind:value={csForm.no_wa}
-								class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
+								class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
 								placeholder="Contoh: 081234567890"
 							/>
 						</div>
@@ -448,7 +448,7 @@
 								id="email"
 								type="email"
 								bind:value={csForm.email}
-								class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
+								class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
 								placeholder="Contoh: santri@example.com"
 							/>
 						</div>
@@ -466,7 +466,7 @@
 								value="L"
 								bind:group={csForm.jenis_kelamin}
 								required
-									class="w-4 h-4 text-brand-600 focus:ring-brand-400"
+									class="w-4 h-4 text-brand-600 focus:ring-gold-500"
 								/>
 								<span class="text-sm text-neutral-700 dark:text-neutral-300">Laki-laki</span>
 							</label>
@@ -476,7 +476,7 @@
 									name="jenis_kelamin"
 									value="P"
 									bind:group={csForm.jenis_kelamin}
-									class="w-4 h-4 text-brand-600 focus:ring-brand-400"
+									class="w-4 h-4 text-brand-600 focus:ring-gold-500"
 								/>
 								<span class="text-sm text-neutral-700 dark:text-neutral-300">Perempuan</span>
 							</label>
@@ -493,7 +493,7 @@
 								bind:value={csForm.angkatan}
 								required
 								disabled={identityLocked}
-								class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white transition-all outline-none"
+								class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white transition-all outline-none"
 							>
 								<option value="">Pilih Angkatan Pendaftaran</option>
 								{#each angkatan as a}
@@ -515,7 +515,7 @@
 								id="nominal"
 								type="number"
 								bind:value={csForm.nominal}
-								class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
+								class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
 								placeholder="0"
 							/>
 						</div>
@@ -532,7 +532,7 @@
 								bind:value={csForm.tanggal_daftar}
 								required
 								disabled={identityLocked}
-								class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white transition-all outline-none"
+								class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white transition-all outline-none"
 							/>
 						</div>
 					</div>
@@ -549,7 +549,7 @@
 								id="usia"
 								type="number"
 								bind:value={csForm.usia}
-								class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
+								class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
 								placeholder="0"
 							/>
 						</div>
@@ -564,7 +564,7 @@
 								id="domisili"
 								type="text"
 								bind:value={csForm.domisili}
-								class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
+								class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
 								placeholder="Kota domisili"
 							/>
 						</div>
@@ -576,7 +576,7 @@
 						<button
 							type="submit"
 							disabled={isCsLoading}
-							class="w-full md:w-auto px-6 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold transition-all dark:bg-brand-500 dark:hover:bg-brand-400 shadow-lg shadow-brand-600/25 hover:shadow-brand-600/40 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+							class="w-full md:w-auto px-6 py-3 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-semibold transition-all dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 shadow-lg shadow-brand-600/25 hover:shadow-brand-600/40 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
 						>
 							<Save class="w-4 h-4" />
 							{isCsLoading ? 'Menyimpan...' : 'Simpan'}
@@ -604,7 +604,7 @@
 					<div class="grid md:grid-cols-2 gap-5">
 						<div>
 							<label for="angkatan_kelas" class="block text-sm font-medium text-neutral-700 dark:text-neutral-400 mb-2">Angkatan Kelas <span class="text-error">(wajib)</span></label>
-							<select id="angkatan_kelas" bind:value={kelasForm.angkatan_kelas} required class="w-full px-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white transition-all outline-none">
+							<select id="angkatan_kelas" bind:value={kelasForm.angkatan_kelas} required class="w-full px-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white transition-all outline-none">
 								<option value="">Pilih Angkatan Kelas</option>
 								{#if hasLegacyAngkatanKelas}
 									<option value={kelasForm.angkatan_kelas}>{kelasForm.angkatan_kelas} (data lama)</option>
@@ -625,7 +625,7 @@
 									id="fu"
 									type="text"
 									bind:value={kelasForm.fu}
-									class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
+									class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
 									placeholder="FU"
 								/>
 							</div>
@@ -640,7 +640,7 @@
 									id="tanggal_vn"
 									type="date"
 									bind:value={kelasForm.tanggal_vn}
-									class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white transition-all outline-none"
+									class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white transition-all outline-none"
 								/>
 							</div>
 						</div>
@@ -661,7 +661,7 @@
 								bind:value={voiceNoteDescription}
 								rows="3"
 								placeholder="Tulis keterangan voice note"
-								class="w-full px-4 py-3 rounded-xl bg-white dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
+								class="w-full px-4 py-3 rounded-xl bg-white dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
 							></textarea>
 						</div>
 						<div class="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -693,7 +693,7 @@
 									id="hasil_vn"
 									type="text"
 									bind:value={kelasForm.hasil_vn}
-									class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
+									class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
 									placeholder="Hasil VN"
 								/>
 							</div>
@@ -708,7 +708,7 @@
 									id="masuk_grup"
 									type="text"
 									bind:value={kelasForm.masuk_grup}
-									class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
+									class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
 									placeholder="Nama grup"
 								/>
 							</div>
@@ -726,7 +726,7 @@
 									id="mulai_belajar"
 									type="date"
 									bind:value={kelasForm.mulai_belajar}
-									class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white transition-all outline-none"
+									class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white transition-all outline-none"
 								/>
 							</div>
 						</div>
@@ -740,7 +740,7 @@
 									id="jumlah"
 									type="number"
 									bind:value={kelasForm.jumlah}
-									class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
+									class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none"
 									placeholder="0"
 								/>
 							</div>
@@ -757,7 +757,7 @@
 								<select
 									id="level"
 									bind:value={kelasForm.level}
-									class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white transition-all outline-none"
+									class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white transition-all outline-none"
 								>
 									<option value="">Pilih Level</option>
 									{#each levels as l}
@@ -787,7 +787,7 @@
 											</div>
 											<select
 												bind:value={jadwalRows[i]}
-												class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white transition-all outline-none"
+												class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white transition-all outline-none"
 											>
 												<option value="">Pilih Jadwal</option>
 												{#each jadwals as j}
@@ -816,7 +816,7 @@
 							<select
 								id="guru"
 								bind:value={kelasForm.guru_id}
-								class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white transition-all outline-none"
+								class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white transition-all outline-none"
 							>
 								<option value="">Pilih Guru</option>
 								{#each gurus as g}

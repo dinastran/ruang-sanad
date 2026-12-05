@@ -108,7 +108,7 @@
 				<span class="text-neutral-700 dark:text-neutral-300">Pertemuan {nomorPertemuan(pertemuan)}</span>
 			</div>
 			<div class="flex flex-wrap items-end justify-between gap-3">
-				<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white mb-2 tracking-tight">
+				<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white mb-2 tracking-tight">
 					Selesai Pertemuan
 				</h1>
 				{#if canEdit}
@@ -155,7 +155,7 @@
 						bind:value={materi}
 						readonly={!canEdit}
 						placeholder={kelas?.materi_individual ? "Contoh: Talaqqi pekan ini" : "Contoh: Bab 3 - Fi'il Madhi"}
-						class="w-full px-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white outline-none text-sm"
+						class="w-full px-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm"
 					/>
 				</div>
 				<div>
@@ -165,7 +165,7 @@
 						bind:value={catatan}
 						readonly={!canEdit}
 						placeholder="Catatan selama pertemuan..."
-						class="w-full px-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white outline-none text-sm resize-none"
+						class="w-full px-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm resize-none"
 						rows="2"
 					></textarea>
 				</div>
@@ -187,7 +187,7 @@
 				<div class="rounded-2xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 p-4 sm:p-5">
 					<div class="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
 						<div class="flex items-center gap-3 min-w-0 sm:w-48 shrink-0">
-							<div class="w-9 h-9 rounded-full bg-brand-600 dark:bg-brand-500 flex items-center justify-center text-white font-bold text-sm shrink-0">
+							<div class="w-9 h-9 rounded-full bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 flex items-center justify-center text-white font-bold text-sm shrink-0">
 								{s.nama.charAt(0).toUpperCase()}
 							</div>
 							<div class="min-w-0">
@@ -201,7 +201,7 @@
 								value={absensi[s.id]?.status || "hadir"}
 								onchange={(event) => (absensi[s.id] = { status: event.currentTarget.value as Kehadiran, catatan: absensi[s.id]?.catatan || "", batas_materi: absensi[s.id]?.batas_materi || "" })}
 								disabled={!canEdit}
-								class="w-full px-3 py-2 rounded-lg text-sm font-medium border focus:outline-none focus:ring-2 focus:ring-brand-400/40 appearance-none cursor-pointer {statusOptions.find((o) => o.value === absensi[s.id]?.status)?.color || 'bg-neutral-100/80 dark:bg-neutral-800/50 border-neutral-300 dark:border-neutral-700/80 text-neutral-700 dark:text-neutral-300'}"
+								class="w-full px-3 py-2 rounded-lg text-sm font-medium border focus:outline-none focus:ring-2 focus:ring-gold-500/35 appearance-none cursor-pointer {statusOptions.find((o) => o.value === absensi[s.id]?.status)?.color || 'bg-neutral-100/80 dark:bg-neutral-800/50 border-neutral-300 dark:border-neutral-700/80 text-neutral-700 dark:text-neutral-300'}"
 							>
 								{#each statusOptions as opt}
 									<option value={opt.value}>{opt.label}</option>
@@ -213,7 +213,7 @@
 								oninput={(event) => (absensi[s.id] = { status: absensi[s.id]?.status || "hadir", catatan: event.currentTarget.value, batas_materi: absensi[s.id]?.batas_materi || "" })}
 								readonly={!canEdit}
 								placeholder="Catatan (opsional)"
-								class="w-full px-3 py-2 rounded-lg bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white outline-none text-xs"
+								class="w-full px-3 py-2 rounded-lg bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-xs"
 							/>
 							{#if kelas?.materi_individual}
 								<input
@@ -222,7 +222,7 @@
 									oninput={(event) => (absensi[s.id] = { status: absensi[s.id]?.status || "hadir", catatan: absensi[s.id]?.catatan || "", batas_materi: event.currentTarget.value })}
 									readonly={!canEdit || (absensi[s.id]?.status !== "hadir" && absensi[s.id]?.status !== "telat")}
 									placeholder={absensi[s.id]?.status === "hadir" || absensi[s.id]?.status === "telat" ? "Batas materi *" : `Batas terakhir: ${batas_materi_terakhir[s.id] || "belum ada"}`}
-									class="w-full px-3 py-2 rounded-lg bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white outline-none text-xs read-only:opacity-60"
+									class="w-full px-3 py-2 rounded-lg bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-xs read-only:opacity-60"
 								/>
 							{/if}
 						</div>
@@ -235,7 +235,7 @@
 			<button
 				onclick={handleSelesai}
 				disabled={!canEdit || isSubmitting || (!kelas?.materi_individual && !materi.trim())}
-				class="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold transition-all dark:bg-brand-500 dark:hover:bg-brand-400 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-brand-600/25 text-base"
+				class="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-semibold transition-all dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-brand-600/25 text-base"
 			>
 				{#if isSubmitting}
 					<svg class="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">

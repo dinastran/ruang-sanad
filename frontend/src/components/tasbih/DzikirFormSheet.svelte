@@ -51,7 +51,7 @@
 	}
 
 	const inputCls =
-		"mt-1.5 w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2.5 text-base text-neutral-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white";
+		"mt-1.5 w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2.5 text-base text-neutral-900 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/35 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white";
 </script>
 
 <Sheet {open} title={edit ? "Ubah dzikir" : "Tambah dzikir"} {onclose}>
@@ -73,7 +73,7 @@
 			<input id="dz-target" type="number" inputmode="numeric" min="1" max="100000" class={inputCls} bind:value={target} />
 		</div>
 		{#if galat}<p class="text-sm text-red-600 dark:text-red-400" role="alert">{galat}</p>{/if}
-		<button type="submit" disabled={menyimpan} class="h-12 w-full rounded-xl bg-brand-600 font-semibold text-white transition active:scale-[0.98] disabled:opacity-60 dark:bg-brand-500 dark:text-neutral-950">
+		<button type="submit" disabled={menyimpan} class="h-12 w-full rounded-xl bg-brand-700 font-semibold text-white transition active:scale-[0.98] disabled:opacity-60 dark:bg-gold-500 dark:text-neutral-950">
 			{menyimpan ? "Menyimpan…" : "Simpan"}
 		</button>
 	</form>

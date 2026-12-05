@@ -64,7 +64,7 @@
 			<p class="mt-1 text-sm text-neutral-600 dark:text-neutral-400">Kelola waktu yang guru konfirmasi tersedia untuk menerima kelas baru.</p>
 		</div>
 		{#if editingId === null}
-			<button type="button" onclick={addSlot} class="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"><Plus class="h-4 w-4"/> Tambah slot</button>
+			<button type="button" onclick={addSlot} class="inline-flex items-center gap-2 rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800"><Plus class="h-4 w-4"/> Tambah slot</button>
 		{/if}
 	</div>
 	<p class="text-xs text-neutral-500">Slot di sini adalah komitmen availability, bukan jadwal kelas aktif. Rekomendasi kelas tetap harus memeriksa benturan dengan jadwal mengajar aktual. Durasi availability minimal 90 menit.</p>
@@ -109,7 +109,7 @@
 			</div>
 			<div class="flex flex-wrap justify-end gap-2">
 				<button type="button" onclick={() => (editingId = null)} disabled={busy} class="inline-flex items-center gap-1 rounded-lg border border-neutral-300 dark:border-neutral-700 px-4 py-2 text-sm"><X class="h-4 w-4"/> Batal</button>
-				<button type="submit" disabled={busy} class="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"><Save class="h-4 w-4"/> {busy ? "Menyimpan..." : "Simpan dan konfirmasi"}</button>
+				<button type="submit" disabled={busy} class="inline-flex items-center gap-2 rounded-lg bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"><Save class="h-4 w-4"/> {busy ? "Menyimpan..." : "Simpan dan konfirmasi"}</button>
 			</div>
 		</form>
 	{/if}

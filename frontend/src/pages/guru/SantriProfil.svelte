@@ -87,7 +87,7 @@
 			<a href="/app/guru/riayah" use:inertia class="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-neutral-600 dark:text-neutral-400 hover:text-brand-700 dark:hover:text-brand-300">
 				<ArrowLeft class="w-4 h-4" /> Riayah Santri
 			</a>
-			<h1 class="mt-2 text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight">{s.nama}</h1>
+			<h1 class="mt-2 text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white tracking-tight">{s.nama}</h1>
 			<p class="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
 				{[s.id_mahasantri, s.nama_kelas && `${s.nama_kelas} · ${s.level}`, s.jadwal, s.guru_nama && `Guru: ${s.guru_nama}`].filter(Boolean).join(" · ") || "Belum ditempatkan di kelas"}
 			</p>
@@ -119,7 +119,7 @@
 				<dl class="mt-4 grid grid-cols-5 gap-2">
 					{#each rekapItems as r (r.label)}
 						<div class="rounded-xl bg-neutral-50 dark:bg-neutral-900/50 px-2 py-2.5 text-center">
-							<dd class="font-mono text-xl font-bold {r.cls}">{r.value}</dd>
+							<dd class="tabular-nums lining-nums text-xl font-bold {r.cls}">{r.value}</dd>
 							<dt class="text-[11px] text-neutral-500">{r.label}</dt>
 						</div>
 					{/each}
@@ -144,14 +144,14 @@
 				</dl>
 				<div class="mt-4 grid gap-2">
 					{#if can_write}
-						<button type="button" onclick={() => (waOpen = true)} class="inline-flex min-h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/60">
+						<button type="button" onclick={() => (waOpen = true)} class="inline-flex min-h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 text-sm font-semibold text-white hover:bg-brand-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500/35">
 							<MessageCircle class="w-4 h-4" /> Sapa via WhatsApp
 						</button>
-						<button type="button" onclick={() => (kontakOpen = true)} class="inline-flex min-h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-neutral-200 px-4 text-sm font-medium text-neutral-700 hover:border-brand-400/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/50 dark:border-neutral-700 dark:text-neutral-300">
+						<button type="button" onclick={() => (kontakOpen = true)} class="inline-flex min-h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-neutral-200 px-4 text-sm font-medium text-neutral-700 hover:border-brand-400/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500/35 dark:border-neutral-700 dark:text-neutral-300">
 							<PhoneCall class="w-4 h-4" /> Catat sapaan lain
 						</button>
 					{/if}
-					<a href={`/app/guru/santri/${s.id}/rapor`} use:inertia class="inline-flex min-h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-neutral-200 px-4 text-sm font-medium text-neutral-700 hover:border-brand-400/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/50 dark:border-neutral-700 dark:text-neutral-300">
+					<a href={`/app/guru/santri/${s.id}/rapor`} use:inertia class="inline-flex min-h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-neutral-200 px-4 text-sm font-medium text-neutral-700 hover:border-brand-400/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500/35 dark:border-neutral-700 dark:text-neutral-300">
 						<FileText class="w-4 h-4" /> Rapor bulanan
 					</a>
 				</div>
@@ -167,10 +167,10 @@
 					bind:value={catatan}
 					rows="3"
 					placeholder="Mis. kondisi, kendala, perkembangan adab, atau hal yang perlu ditindaklanjuti"
-					class="mt-3 w-full rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-925 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400/40"
+					class="mt-3 w-full rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-925 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-gold-500/35"
 				></textarea>
 				<div class="mt-3 flex justify-end">
-					<button type="button" onclick={simpanCatatan} disabled={!catatan.trim() || saving} class="inline-flex min-h-10 items-center gap-2 whitespace-nowrap rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/60">
+					<button type="button" onclick={simpanCatatan} disabled={!catatan.trim() || saving} class="inline-flex min-h-10 items-center gap-2 whitespace-nowrap rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500/35">
 						{saving ? "Menyimpan..." : "Simpan catatan"}
 					</button>
 				</div>
@@ -183,8 +183,8 @@
 				<div class="flex flex-wrap gap-1.5" role="group" aria-label="Filter timeline">
 					{#each jenisChips as chip (chip.key)}
 						<button type="button" onclick={() => (jenisFilter = chip.key)} aria-pressed={jenisFilter === chip.key}
-							class="min-h-9 whitespace-nowrap rounded-lg px-3 text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/50 {jenisFilter === chip.key ? 'bg-brand-400/15 text-brand-800 dark:text-brand-200' : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'}">
-							{chip.label} <span class="font-mono text-neutral-500">{chip.count}</span>
+							class="min-h-9 whitespace-nowrap rounded-lg px-3 text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500/35 {jenisFilter === chip.key ? 'bg-brand-400/15 text-brand-800 dark:text-brand-200' : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'}">
+							{chip.label} <span class="tabular-nums lining-nums text-neutral-500">{chip.count}</span>
 						</button>
 					{/each}
 				</div>

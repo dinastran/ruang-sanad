@@ -84,7 +84,7 @@
 			<section class="rounded-2xl border border-neutral-200/80 bg-white shadow-sm dark:border-white/[0.06] dark:bg-neutral-925/50" aria-labelledby="judul-absen">
 				<div class="border-b border-neutral-200/80 p-6 dark:border-white/[0.05]">
 					<p class="text-sm font-medium text-brand-700 dark:text-brand-400">Absensi sesi {sesi.ke}</p>
-					<h1 id="judul-absen" class="mt-1 text-xl font-bold tracking-tight text-neutral-900 dark:text-white">{sesi.program}</h1>
+					<h1 id="judul-absen" class="mt-1 text-xl font-semibold tracking-tight text-neutral-900 dark:text-white">{sesi.program}</h1>
 					<p class="mt-1 text-sm text-neutral-600 dark:text-neutral-400">{tanggalPanjang}{sesi.jam ? ` · ${sesi.jam} WIB` : ""}</p>
 					{#if sesi.judul}<p class="mt-0.5 text-sm text-neutral-500">{sesi.judul}</p>{/if}
 				</div>
@@ -119,11 +119,11 @@
 							<label class="block">
 								<span class="text-sm font-medium text-neutral-800 dark:text-neutral-200">Nomor WhatsApp saat mendaftar</span>
 								<input type="tel" inputmode="tel" autocomplete="tel" required bind:value={noWA} placeholder="0812xxxxxxxx"
-									class="mt-1.5 w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-base text-neutral-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-white/10 dark:bg-neutral-900 dark:text-white" />
+									class="mt-1.5 w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-base text-neutral-900 outline-none focus:border-gold-500 focus:ring-2 focus:ring-gold-500/35 dark:border-white/10 dark:bg-neutral-900 dark:text-white" />
 							</label>
 							{#if pesanError}<p class="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">{pesanError}</p>{/if}
 							<button type="submit" disabled={mengirim || noWA.trim().length < 9}
-								class="w-full min-h-12 rounded-xl bg-brand-600 text-base font-semibold text-white transition hover:bg-brand-700 active:scale-[0.98] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:bg-brand-500">
+								class="w-full min-h-12 rounded-xl bg-brand-700 text-base font-semibold text-white transition hover:bg-brand-800 active:scale-[0.98] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:bg-gold-500 dark:text-neutral-950">
 								{mengirim ? "Mencatat…" : "Saya hadir"}
 							</button>
 							<p class="text-center text-xs text-neutral-500">Nomor hanya dipakai untuk mencocokkan data pendaftaran.</p>

@@ -30,7 +30,7 @@
 </script>
 
 <AppLayout {user}>
- <main class="mx-auto max-w-[1450px] space-y-6 px-4 py-6 sm:px-6">
+ <div class="mx-auto max-w-[1450px] space-y-6 px-4 py-6 sm:px-6">
   <OnboardingWorkspaceHeader role={user?.role??""} active="monitoring" summary={report} notices={props.notices??[]}/>
   <div>
     <h2 class="text-lg font-semibold">Kinerja & SLA 14 Hari</h2>
@@ -65,7 +65,7 @@
 
   <section class="grid gap-4 lg:grid-cols-2">
    <div class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-neutral-900">
-    <h2 class="text-base font-semibold">Perlu perhatian — SLA santri</h2>
+    <h2 class="text-base font-semibold">Perlu perhatian: SLA santri</h2>
     <div class="mt-4 grid grid-cols-2 gap-3">
      <div class="rounded-lg bg-amber-50 p-4 dark:bg-amber-500/10">
       <p class="flex items-center gap-2 text-xs text-amber-800 dark:text-amber-200"><CalendarClock size={14}/> Mendekati deadline</p>
@@ -81,7 +81,7 @@
     <p class="mt-4 text-xs text-neutral-500">Notifikasi aplikasi dikirim satu kali per milestone dan penerima; Admin Kelas serta Super Admin menerima eskalasi sesuai fase. Tindak lanjut dilakukan di Kanban.</p>
    </div>
    <div class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-neutral-900">
-    <h2 class="text-base font-semibold">Perlu perhatian — Vacancy Alert</h2>
+    <h2 class="text-base font-semibold">Perlu perhatian: vacancy alert</h2>
     <div class="mt-4 grid grid-cols-2 gap-3">
      <div class="rounded-lg bg-amber-50 p-4 dark:bg-amber-500/10">
       <p class="text-xs text-amber-800 dark:text-amber-200">Belum dicatat terkirim</p>
@@ -111,5 +111,5 @@
    <p class="mt-3 text-xs text-neutral-500">Batal: {fmt(report.cancelled)} kasus. Pembatalan tidak dihitung sebagai keberhasilan SLA dan dilaporkan terpisah.</p>
   </section>
   <p class="text-xs leading-relaxed text-neutral-500">Definisi: SLA tepat waktu = tanggal mulai aktual sebelum akhir D14; denominator mencakup kasus selesai atau yang sudah melewati deadline, tidak termasuk Batal. Tulisan "Belum ada data" berarti denominator belum tersedia. Kepatuhan Vacancy Alert dinilai berdasarkan kelas yang pernah dicatat mengirim alert atau masih di bawah target pada D8+. Jika kelas sudah memenuhi kuota tanpa catatan alert sebelum D8, riwayat kewajibannya tidak dapat direkonstruksi dari skema saat ini.</p>
- </main>
+ </div>
 </AppLayout>

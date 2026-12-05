@@ -80,7 +80,7 @@
 			<section class="rounded-2xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 shadow-sm" aria-labelledby="judul-izin">
 				<div class="p-6 border-b border-neutral-200/80 dark:border-white/[0.05]">
 					<p class="text-sm text-neutral-500 dark:text-neutral-400">Permintaan akses</p>
-					<h1 id="judul-izin" class="mt-1 text-xl font-bold tracking-tight text-neutral-900 dark:text-white">
+					<h1 id="judul-izin" class="mt-1 text-xl font-semibold tracking-tight text-neutral-900 dark:text-white">
 						{klien.nama} ingin terhubung ke dashboard
 					</h1>
 					<p class="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
@@ -175,7 +175,7 @@
 								{mengirim === "tolak" ? "Menolak…" : "Tolak"}
 							</button>
 							<button type="button" onclick={() => putuskan(true)} disabled={mengirim !== null}
-								class="min-h-11 rounded-xl bg-brand-600 hover:bg-brand-700 dark:bg-brand-500 dark:hover:bg-brand-400 text-sm font-semibold text-white disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400 active:scale-[0.97] transition">
+								class="min-h-11 rounded-xl bg-brand-700 hover:bg-brand-800 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 text-sm font-semibold text-white disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400 active:scale-[0.97] transition">
 								{mengirim === "izinkan" ? "Menghubungkan…" : "Izinkan"}
 							</button>
 						</div>

@@ -60,7 +60,7 @@
 
 {#snippet cell(key: string, label: string, n: number)}
 	<button type="button" onclick={() => pick(key)} aria-pressed={active === key}
-		class={"group flex min-w-[6.5rem] flex-1 flex-col items-start rounded-lg px-2.5 py-2 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 " +
+		class={"group flex min-w-[6.5rem] flex-1 flex-col items-start rounded-lg px-2.5 py-2 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 " +
 			(active === key ? "bg-brand-500/10 ring-1 ring-inset ring-brand-500/40" : "hover:bg-neutral-50 dark:hover:bg-white/[0.03]")}>
 		<span class="flex min-h-[2lh] w-full items-start gap-1.5 text-[11px] leading-tight text-neutral-500 dark:text-neutral-400">
 			<span class={"mt-[0.3em] h-1.5 w-1.5 shrink-0 rounded-full " + fill(key) + (n === 0 ? " opacity-30" : "")} aria-hidden="true"></span>

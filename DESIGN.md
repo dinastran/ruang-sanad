@@ -50,4 +50,7 @@ Satu momen per halaman: blok konten naik berurutan (`rise`, 520ms, jeda 70ms) sa
 ## Catatan terbuka
 
 - Logo hanya tersedia versi untuk latar terang, jadi di mode gelap logo diletakkan di petak krem.
-- Halaman selain Login, Dashboard admin, dan Dashboard guru baru ikut lewat token. Pola lama di halaman-halaman itu (misalnya garis kiri berwarna, kicker) belum dipoles.
+- Angka dan rupiah memakai Inter `tabular-nums lining-nums`, bukan monospace. `font-mono` hanya untuk kode, slug, ID, nama field, dan nama event.
+- Garis kiri berwarna sudah diganti kotak bertepi penuh. Fokus, tombol utama, dan bobot judul di semua halaman sudah diseragamkan.
+- Belum dipoles satu per satu: tata letak internal halaman CRM, Onboarding, dan Master Data. Halaman itu ikut lewat token dan pola bersama, tetapi susunan dan copy-nya belum ditinjau.
+- Eyebrow lama di beberapa halaman (misalnya "Keuangan", "CRM Leads") masih ada; warnanya sudah emas sesuai DS.

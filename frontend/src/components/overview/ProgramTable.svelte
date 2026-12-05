@@ -68,7 +68,7 @@
 				<label class="relative block">
 					<span class="sr-only">Cari program</span>
 					<Search size={14} class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-400" />
-					<input type="search" bind:value={query} placeholder="Cari program" class="h-9 w-44 rounded-lg border border-neutral-200 bg-neutral-50 pl-8 pr-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 dark:border-white/[0.08] dark:bg-neutral-950 dark:text-white" />
+					<input type="search" bind:value={query} placeholder="Cari program" class="h-9 w-44 rounded-lg border border-neutral-200 bg-neutral-50 pl-8 pr-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/35 dark:border-white/[0.08] dark:bg-neutral-950 dark:text-white" />
 				</label>
 			{/if}
 			<a href="/app/kelas" use:inertia class={"rounded text-xs font-medium text-brand-700 hover:underline dark:text-brand-400 " + focusRing}>Lihat kelas</a>

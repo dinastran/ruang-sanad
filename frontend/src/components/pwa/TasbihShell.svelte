@@ -49,7 +49,7 @@
 					{#if user?.avatar}
 						<img src={user.avatar} alt="" class="h-8 w-8 rounded-full object-cover" />
 					{:else}
-						<span class="grid h-8 w-8 place-items-center rounded-full bg-brand-600 text-sm font-semibold text-white dark:bg-brand-500 dark:text-neutral-950">{user?.name?.charAt(0).toUpperCase() ?? "?"}</span>
+						<span class="grid h-8 w-8 place-items-center rounded-full bg-brand-700 text-sm font-semibold text-white dark:bg-gold-500 dark:text-neutral-950">{user?.name?.charAt(0).toUpperCase() ?? "?"}</span>
 					{/if}
 				</button>
 				{#if menuAkun}
