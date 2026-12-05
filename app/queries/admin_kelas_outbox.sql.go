@@ -11,6 +11,29 @@ import (
 	"time"
 )
 
+const cancelOutboxByReference = `-- name: CancelOutboxByReference :exec
+UPDATE wa_outbox SET status = 'cancelled', last_error = ?1, updated_at = ?2
+WHERE channel = 'gowa_admin_kelas' AND status = 'queued'
+  AND reference_type = ?3 AND reference_id = ?4
+`
+
+type CancelOutboxByReferenceParams struct {
+	Alasan        string
+	Now           time.Time
+	ReferenceType string
+	ReferenceID   sql.NullInt64
+}
+
+func (q *Queries) CancelOutboxByReference(ctx context.Context, arg CancelOutboxByReferenceParams) error {
+	_, err := q.db.ExecContext(ctx, cancelOutboxByReference,
+		arg.Alasan,
+		arg.Now,
+		arg.ReferenceType,
+		arg.ReferenceID,
+	)
+	return err
+}
+
 const claimWaOutboxRow = `-- name: ClaimWaOutboxRow :execrows
 UPDATE wa_outbox SET status = 'sending', attempts = attempts + 1, updated_at = ?
 WHERE id = ? AND status = 'queued'

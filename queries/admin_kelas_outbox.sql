@@ -78,3 +78,8 @@ ORDER BY updated_at DESC, id DESC LIMIT ?;
 
 -- name: GetWaOutbox :one
 SELECT * FROM wa_outbox WHERE id = ?;
+
+-- name: CancelOutboxByReference :exec
+UPDATE wa_outbox SET status = 'cancelled', last_error = sqlc.arg(alasan), updated_at = sqlc.arg(now)
+WHERE channel = 'gowa_admin_kelas' AND status = 'queued'
+  AND reference_type = sqlc.arg(reference_type) AND reference_id = sqlc.arg(reference_id);
