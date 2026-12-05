@@ -453,3 +453,16 @@ Catatan:
 - Bila GOWA tidak menjawab (timeout), pesan dicoba ulang dengan kunci yang sama, sehingga GOWA tidak
   mengirimnya dua kali. Setelah 5 kali tanpa kepastian, pesan ditandai "tidak pasti" dan tidak dikirim ulang.
 - Worker CS (`bridge_cs`) tidak berubah.
+
+### Pengingat kelas (japri sebelum pertemuan)
+
+Halaman **Sapa Mahasantri → Pengingat kelas**. Bawaan: **Mati**.
+
+1. Di detail tiap kelas, isi **Link Zoom** (https, zoom.us atau meet.google.com). Kelas tanpa link tetap
+   diingatkan dengan tulisan "(link ada di grup kelas)" dan muncul di daftar **Data kurang**.
+2. Centang **Ikut pilot pengingat** di 1–2 kelas, lalu set mode ke **Pilot**. Pantau ringkasan hari ini
+   beberapa hari sebelum mengganti ke **Semua kelas**.
+3. Periksa dan setujui isi template. Template wajib memuat `{jam}`.
+4. Pengingat dijadwalkan tiap 15 menit untuk pertemuan 2 hari ke depan. Kelas yang mulai sebelum 07.00
+   diingatkan pukul 20.00–21.30 malam sebelumnya. Jadwal yang dibatalkan/dipindah membatalkan
+   pengingatnya; santri cuti, nonaktif, atau pindah kelas dicek ulang tepat sebelum kirim.

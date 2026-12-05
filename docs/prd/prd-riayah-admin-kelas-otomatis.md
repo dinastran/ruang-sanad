@@ -2,7 +2,7 @@
 
 | Metadata | Keterangan |
 |---|---|
-| Status | **DISETUJUI** pemilik produk (5 Des 2026); implementasi bertahap per fase. |
+| Status | **DISETUJUI** pemilik produk (5 Des 2026); implementasi bertahap per fase. Fase 1 (mesin kirim bersama + API key + W-01 GOWA) dan Fase 2 (pengingat pertemuan + link Zoom) **terimplementasi** di branch `claude/blissful-fermat-158zg7`, belum diuji runtime dengan GOWA sungguhan. Fase 3–6 belum. |
 | Tanggal | 5 Desember 2026 |
 | Repo utama | `dinastran/ruang-sanad` (Dashboard) |
 | Repo pendamping | `ruangsanadindonesia-art/go-whatsapp-web-multidevice` (GOWA). MVP cukup konfigurasi API key; satu perubahan kecil GOWA disarankan (§7.9). |
