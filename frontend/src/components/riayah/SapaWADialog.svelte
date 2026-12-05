@@ -10,7 +10,7 @@
 		santri: RiayahSantriItem;
 		templates: RiayahWATemplate[];
 		pengirim?: string;
-		kembali?: "/app/guru/riayah" | "/app/guru" | "/app/kelas/tindak-lanjut-alpa" | "";
+		kembali?: "/app/riayah" | "/app/guru" | "/app/kelas/tindak-lanjut-alpa" | "";
 		onclose: () => void;
 	}
 
@@ -47,7 +47,7 @@
 		if (busy) return;
 		busy = true;
 		const query = kembali ? `?kembali=${encodeURIComponent(kembali)}` : "";
-		router.post(`/app/guru/santri/${santri.id}/kontak${query}`, { media: "wa", jenis: "sapa", catatan: pesan.trim() }, {
+		router.post(`/app/riayah/santri/${santri.id}/kontak${query}`, { media: "wa", jenis: "sapa", catatan: pesan.trim() }, {
 			preserveScroll: true,
 			preserveState: true,
 			// Server menjawab error dengan redirect + flash; dialog tetap terbuka

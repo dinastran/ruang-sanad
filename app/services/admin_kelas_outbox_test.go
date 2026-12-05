@@ -388,3 +388,63 @@ func TestCSChannelUntouched(t *testing.T) {
 	require.NoError(t, f.db.QueryRow(`SELECT status FROM wa_outbox WHERE channel = 'bridge_cs'`).Scan(&st))
 	require.Equal(t, "queued", st)
 }
+
+// F-14: Todo warns 14 days before the API key expires.
+func TestAKPeringatanKeyKedaluwarsa(t *testing.T) {
+	f := setupAK(t)
+	ctx := context.Background()
+	for _, c := range []struct {
+		tgl, ada string
+	}{
+		{"2026-12-21", ""},
+		{"2026-12-15", "14 hari"},
+		{"2026-12-01", "hari ini"},
+		{"2026-11-30", "sudah kedaluwarsa"},
+	} {
+		_, err := f.db.Exec(`UPDATE sapa_pengaturan SET api_key_kedaluwarsa = ?`, c.tgl)
+		require.NoError(t, err)
+		st, err := f.svc.Status(ctx)
+		require.NoError(t, err)
+		if c.ada == "" {
+			require.Empty(t, st.PeringatanKey, c.tgl)
+		} else {
+			require.Contains(t, st.PeringatanKey, c.ada, c.tgl)
+		}
+	}
+}
+
+// F-14: a 401 from GOWA means the key was rejected and nothing was sent: the
+// message stays queued, sending is held, and Todo shows the warning.
+func TestAKKeyDitolak401(t *testing.T) {
+	f := setupAK(t)
+	ctx := context.Background()
+	id := f.enqueue(t, "pengingat_kelas", "pengingat:1", 20, nil)
+	f.gw.nextErr = &GowaAPIError{Status: 401, Code: "INVALID_API_KEY", Permanent: true}
+	f.tick(t)
+	require.Equal(t, "queued", f.status(t, id).Status)
+	st, err := f.svc.Status(ctx)
+	require.NoError(t, err)
+	require.Contains(t, st.PeringatanKey, "ditolak")
+	calls := f.gw.calls
+	f.clock = f.clock.Add(30 * time.Second)
+	f.tick(t)
+	require.Equal(t, calls, f.gw.calls, "held until the next key check")
+
+	// The device check answers 401 too while the key is wrong.
+	f.gw.readyErr = &GowaAPIError{Status: 401, Code: "INVALID_API_KEY", Permanent: true}
+	f.advance(3 * time.Minute)
+	f.tick(t)
+	st, err = f.svc.Status(ctx)
+	require.NoError(t, err)
+	require.Contains(t, st.PeringatanKey, "ditolak")
+	require.Equal(t, "queued", f.status(t, id).Status)
+
+	// Key replaced: the check passes, the warning clears and the queue moves.
+	f.gw.readyErr = nil
+	f.advance(3 * time.Minute)
+	f.tick(t)
+	require.Equal(t, "sent", f.status(t, id).Status)
+	st, err = f.svc.Status(ctx)
+	require.NoError(t, err)
+	require.Empty(t, st.PeringatanKey)
+}

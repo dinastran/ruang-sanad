@@ -5,7 +5,7 @@
 	import StatusKirimAdminKelas, { type StatusKirim } from "@components/sapa/StatusKirimAdminKelas.svelte";
 	import { getCSRFToken } from "@lib/utils/csrf";
 	import type { Flash, User } from "@lib/types";
-	import { CalendarX2, CheckCheck, CircleAlert, ClipboardCheck, MessageCircle, PhoneCall, RotateCcw, SearchX, Send, Sparkles, UserCheck, X } from "lucide-svelte";
+	import { CalendarX2, CheckCheck, CircleAlert, ClipboardCheck, FileText, MessageCircle, PhoneCall, RotateCcw, SearchX, Send, Sparkles, UserCheck, X } from "lucide-svelte";
 
 	interface Item {
 		jenis: string;
@@ -32,9 +32,20 @@
 		judul: string;
 		items: Item[];
 	}
+	interface RaporRingkas {
+		mode: string;
+		uji: boolean;
+		belum: number;
+		periode: string;
+		dijadwalkan: number;
+		terkirim: number;
+		batal: number;
+		gagal: number;
+	}
 	interface Halaman {
 		bagian: Bagian[];
-		ringkasan: { total: number; per_jenis: Record<string, number>; tertua_menit: number; tertua_judul: string };
+		rapor?: RaporRingkas | null;
+		ringkasan: { total: number; per_jenis: Record<string, number>; tertua_menit: number; tertua_judul: string; kontak_tercakup: number; santri_aktif: number; cakupan_kontak_persen: number; cakupan_kontak_hari: number };
 		status: StatusKirim;
 	}
 	interface Props {
@@ -49,7 +60,7 @@
 	let galat = $state("");
 	let pilihKirim = $state<number[]>([]);
 
-	const IKON: Record<string, typeof CalendarX2> = { izin: CalendarX2, pesan: MessageCircle, kirim: Send, alpa: PhoneCall, temuan: Sparkles, data_kurang: SearchX };
+	const IKON: Record<string, typeof CalendarX2> = { izin: CalendarX2, pesan: MessageCircle, kirim: Send, rapor: FileText, alpa: PhoneCall, temuan: Sparkles, data_kurang: SearchX };
 	const card = "rounded-xl border border-neutral-200/80 bg-white dark:border-white/[0.06] dark:bg-neutral-925/50";
 	const btnGhost = "inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 active:scale-[0.97] disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800";
 	const btnPrimary = "inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-brand-700 active:scale-[0.97] disabled:opacity-50 dark:bg-brand-500";
@@ -114,6 +125,18 @@
 		aksi(`/app/kelas/todo/kirim/${it.id}/ulang`, {}, "Masuk antrean kirim ulang");
 	}
 
+	function kirimRapor(it: Item) {
+		if (!confirm(`Kirim rapor ${it.santri_nama} sekarang lewat WhatsApp Admin Kelas?`)) return;
+		aksi(`/app/kelas/todo/rapor/${it.santri_id}/kirim`, {}, `Rapor ${it.santri_nama} masuk antrean kirim`);
+	}
+
+	const MODE_RAPOR: Record<string, string> = { mati: "Mati", uji: "Uji", aktif: "Aktif" };
+	function namaPeriode(p: string): string {
+		const [y, m] = p.split("-").map(Number);
+		if (!y || !m) return p;
+		return new Date(y, m - 1, 1).toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+	}
+
 	function setSaklar(aktif: boolean) {
 		router.put("/app/sapa-mahasantri/saklar", { aktif }, { preserveScroll: true, onSuccess: () => router.reload({ only: ["page"] }) });
 	}
@@ -135,6 +158,7 @@
 			</div>
 			<dl class="flex gap-5 text-sm">
 				<div><dt class="text-xs text-neutral-500">Tugas terbuka</dt><dd class="text-2xl font-semibold tabular-nums text-neutral-900 dark:text-white">{data.ringkasan.total}</dd></div>
+				<div title="Santri aktif yang dikontak (sapaan, rapor, atau percakapan Admin) dalam {data.ringkasan.cakupan_kontak_hari} hari terakhir"><dt class="text-xs text-neutral-500">Cakupan kontak</dt><dd class="text-2xl font-semibold tabular-nums text-neutral-900 dark:text-white">{Math.round(data.ringkasan.cakupan_kontak_persen)}%</dd><dd class="text-xs tabular-nums text-neutral-500">{data.ringkasan.kontak_tercakup}/{data.ringkasan.santri_aktif} santri · {data.ringkasan.cakupan_kontak_hari} hari</dd></div>
 				{#if data.ringkasan.tertua_menit > 0}
 					<div class="max-w-56"><dt class="text-xs text-neutral-500">Tertua</dt><dd class="font-semibold tabular-nums text-neutral-900 dark:text-white">{umur(data.ringkasan.tertua_menit)}</dd><dd class="truncate text-xs text-neutral-500">{data.ringkasan.tertua_judul}</dd></div>
 				{/if}
@@ -142,6 +166,27 @@
 		</header>
 
 		<StatusKirimAdminKelas status={data.status} busy={sibuk} onSaklar={setSaklar} />
+
+		{#if data.rapor}
+			{@const r = data.rapor}
+			{@const total = r.terkirim + r.dijadwalkan + r.gagal + r.belum}
+			<section class="{card} px-4 py-3" aria-label="Progres rapor bulanan">
+				<div class="flex flex-wrap items-center justify-between gap-3">
+					<h2 class="flex items-center gap-2 text-sm font-semibold text-neutral-900 dark:text-white">
+						<FileText class="h-4 w-4 text-brand-500" />Rapor {namaPeriode(r.periode)}
+						<span class="rounded-full px-2 py-0.5 text-[11px] font-semibold {r.mode === 'aktif' ? 'bg-success/15 text-success' : 'bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'}">Mode {MODE_RAPOR[r.mode] ?? r.mode}{r.uji ? " · nomor uji" : ""}</span>
+					</h2>
+					<a class={btnGhost} href="/app/sapa-mahasantri?tab=rapor">Buka pengaturan rapor</a>
+				</div>
+				<dl class="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+					<div><dt class="text-xs text-neutral-500">Terkirim</dt><dd class="text-lg font-semibold tabular-nums text-neutral-900 dark:text-white">{r.terkirim}{#if total > 0}<span class="text-xs font-normal text-neutral-500"> / {total}</span>{/if}</dd></div>
+					<div><dt class="text-xs text-neutral-500">Dalam antrean</dt><dd class="text-lg font-semibold tabular-nums text-neutral-900 dark:text-white">{r.dijadwalkan}</dd></div>
+					<div><dt class="text-xs text-neutral-500">Gagal</dt><dd class="text-lg font-semibold tabular-nums {r.gagal > 0 ? 'text-error' : 'text-neutral-900 dark:text-white'}">{r.gagal}</dd></div>
+					<div><dt class="text-xs text-neutral-500">Belum diantrekan</dt><dd class="text-lg font-semibold tabular-nums text-neutral-900 dark:text-white">{r.belum}</dd></div>
+				</dl>
+				{#if r.mode !== "aktif"}<p class="mt-2 text-xs text-neutral-500">Rapor otomatis belum aktif; tidak ada rapor yang dikirim ke santri.</p>{/if}
+			</section>
+		{/if}
 
 		{#if pesan}<div class="rounded-xl border border-success/20 bg-success/10 px-4 py-3 text-sm font-medium text-success" role="status">{pesan}</div>{/if}
 		{#if galat}<div class="rounded-xl border border-error/20 bg-error/10 px-4 py-3 text-sm font-medium text-error" role="alert">{galat}</div>{/if}
@@ -200,6 +245,9 @@
 										<button type="button" class={btnGhost} disabled={sibuk} onclick={() => putuskanIzin(it, "tolak")}>Tolak</button>
 									{:else if b.jenis === "pesan"}
 										<button type="button" class={btnPrimary} onclick={() => balas(it)}><MessageCircle class="h-3.5 w-3.5" />Balas</button>
+									{:else if b.jenis === "rapor"}
+										<button type="button" class={btnPrimary} disabled={sibuk} onclick={() => kirimRapor(it)}><Send class="h-3.5 w-3.5" />Kirim rapor sekarang</button>
+										<a class={btnGhost} href={it.href}>Lihat rapor</a>
 									{:else if b.jenis === "kirim"}
 										{#if it.bisa_kirim_ulang}<button type="button" class={btnGhost} disabled={sibuk} onclick={() => kirimUlang(it)}><RotateCcw class="h-3.5 w-3.5" />Kirim ulang</button>{/if}
 										{#if it.santri_id}<a class={btnGhost} href={it.href}>Buka chat</a>{/if}

@@ -21,6 +21,7 @@ const (
 	TodoIzin       = "izin"
 	TodoPesan      = "pesan"
 	TodoKirim      = "kirim"
+	TodoRapor      = "rapor"
 	TodoAlpa       = "alpa"
 	TodoTemuan     = "temuan"
 	TodoDataKurang = "data_kurang"
@@ -33,6 +34,7 @@ var todoUrutan = []struct{ jenis, judul string }{
 	{TodoIzin, "Usulan izin"},
 	{TodoPesan, "Pesan perlu dibalas"},
 	{TodoKirim, "Kirim gagal / tidak pasti"},
+	{TodoRapor, "Rapor belum terkirim"},
 	{TodoAlpa, "Tindak lanjut alpa"},
 	{TodoTemuan, "Temuan AI berisiko"},
 	{TodoDataKurang, "Data kurang"},
@@ -44,6 +46,7 @@ type TodoAdminKelasService struct {
 	q      *queries.Querier
 	riayah *RiayahSantriService
 	outbox *AdminKelasOutboxService
+	rapor  *RaporService
 	now    func() time.Time
 
 	// The menu badge loads on every page; it reuses a count this recent.
@@ -71,6 +74,12 @@ func todoSejak(t time.Time, now time.Time) (string, int64) {
 
 // Kumpulkan builds the task list without the number's live status, so the
 // menu badge never waits on GOWA.
+// SetRapor adds the monthly report card and "Rapor belum terkirim" tasks.
+func (s *TodoAdminKelasService) SetRapor(r *RaporService) { s.rapor = r }
+
+// todoBatas caps one list so the page stays workable.
+const todoBatas = 200
+
 func (s *TodoAdminKelasService) Kumpulkan(ctx context.Context, actorID int64) ([]models.TodoBagian, models.TodoRingkasan, error) {
 	now := s.now()
 	hariIni := now.In(wib).Format("2006-01-02")
@@ -119,7 +128,7 @@ func (s *TodoAdminKelasService) Kumpulkan(ctx context.Context, actorID int64) ([
 	}
 	for _, r := range kirim {
 		sejak, umur := todoSejak(r.UpdatedAt, now)
-		judul := map[string]string{"sapa": "Sapaan", "pengingat_kelas": "Pengingat kelas", "balasan_admin": "Balasan Admin"}[r.Purpose]
+		judul := map[string]string{"sapa": "Sapaan", "pengingat_kelas": "Pengingat kelas", "balasan_admin": "Balasan Admin", "rapor": "Rapor bulanan"}[r.Purpose]
 		if judul == "" {
 			judul = r.Purpose
 		}
@@ -136,8 +145,25 @@ func (s *TodoAdminKelasService) Kumpulkan(ctx context.Context, actorID int64) ([
 		})
 	}
 
+	if s.rapor != nil {
+		belum, periode, err := s.rapor.TodoBelum(ctx, todoBatas)
+		if err != nil {
+			return nil, models.TodoRingkasan{}, err
+		}
+		for _, r := range belum {
+			per[TodoRapor] = append(per[TodoRapor], models.TodoItem{
+				Jenis: TodoRapor, ID: r.ID, SantriID: r.ID, SantriNama: r.Nama, KelasID: r.KelasID, NamaKelas: r.NamaKelas, GuruNama: r.GuruNama,
+				Judul: "Rapor " + raporPeriodeNama(periode) + " belum terkirim",
+				Isi:   "Lewat tanggal " + fmt.Sprint(raporSebarSampai) + " dan belum diantrekan.",
+				Href:  fmt.Sprintf("/app/riayah/santri/%d/rapor?periode=%s", r.ID, periode),
+			})
+		}
+	}
+
+	var cakupan models.RiayahRingkasan
 	if s.riayah != nil {
-		alpa, _, err := s.riayah.ListTindakLanjutAlpa(now.In(wib))
+		alpa, _, rr, err := s.riayah.ListTindakLanjutAlpaRingkasan(now.In(wib))
+		cakupan = rr
 		if err != nil {
 			return nil, models.TodoRingkasan{}, err
 		}
@@ -176,7 +202,8 @@ func (s *TodoAdminKelasService) Kumpulkan(ctx context.Context, actorID int64) ([
 	per[TodoDataKurang] = kurang
 
 	var bagian []models.TodoBagian
-	rk := models.TodoRingkasan{PerJenis: map[string]int{}}
+	rk := models.TodoRingkasan{PerJenis: map[string]int{}, KontakTercakup: cakupan.KontakTercakup, SantriAktif: cakupan.TotalSantri,
+		CakupanKontakPersen: cakupan.CakupanKontakPersen, CakupanKontakHari: cakupan.CakupanKontakHari}
 	for _, u := range todoUrutan {
 		items := per[u.jenis]
 		if items == nil {
@@ -280,6 +307,13 @@ func (s *TodoAdminKelasService) Halaman(ctx context.Context, actorID int64) (mod
 		return models.TodoHalaman{}, err
 	}
 	h := models.TodoHalaman{Bagian: bagian, Ringkasan: rk}
+	if s.rapor != nil {
+		r, err := s.rapor.Ringkasan(ctx)
+		if err != nil {
+			return h, err
+		}
+		h.Rapor = &r
+	}
 	if s.outbox != nil {
 		if h.Status, err = s.outbox.Status(ctx); err != nil {
 			return h, err

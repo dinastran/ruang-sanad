@@ -315,7 +315,7 @@ func (q *Queries) GetSapaAntrean(ctx context.Context, id int64) (SapaAntrean, er
 }
 
 const getSapaPengaturan = `-- name: GetSapaPengaturan :one
-SELECT id, aktif, kuota_harian, jam_mulai, jam_selesai, jeda_min_detik, jeda_max_detik, lewati_hari, nama_pengirim, no_uji, updated_by, updated_at, kirim_aktif, kuota_per_jam, kuota_harian_total, kuota_harian_keras, uji_sapa, uji_pengingat, api_key_kedaluwarsa, pengingat_mode, pengingat_jam_sebelum, pengingat_batas_jam FROM sapa_pengaturan WHERE id = 1
+SELECT id, aktif, kuota_harian, jam_mulai, jam_selesai, jeda_min_detik, jeda_max_detik, lewati_hari, nama_pengirim, no_uji, updated_by, updated_at, kirim_aktif, kuota_per_jam, kuota_harian_total, kuota_harian_keras, uji_sapa, uji_pengingat, api_key_kedaluwarsa, pengingat_mode, pengingat_jam_sebelum, pengingat_batas_jam, rapor_mode, uji_rapor, kuota_rapor_harian FROM sapa_pengaturan WHERE id = 1
 `
 
 func (q *Queries) GetSapaPengaturan(ctx context.Context) (SapaPengaturan, error) {
@@ -344,6 +344,9 @@ func (q *Queries) GetSapaPengaturan(ctx context.Context) (SapaPengaturan, error)
 		&i.PengingatMode,
 		&i.PengingatJamSebelum,
 		&i.PengingatBatasJam,
+		&i.RaporMode,
+		&i.UjiRapor,
+		&i.KuotaRaporHarian,
 	)
 	return i, err
 }

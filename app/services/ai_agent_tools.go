@@ -45,7 +45,7 @@ var aiCatatanPerRole = map[string][]string{
 
 func aiSantriLink(p *models.AIPrincipal, id int64) string {
 	if aiCanRiayah(p.Role) {
-		return aiLink(p, fmt.Sprintf("/app/guru/santri/%d", id))
+		return aiLink(p, fmt.Sprintf("/app/riayah/santri/%d", id))
 	}
 	return aiLink(p, fmt.Sprintf("/app/santri/%d", id))
 }
@@ -95,7 +95,8 @@ func (s *AIAgentService) buildTools() []AITool {
 			Name:  "ringkasan_kondisi",
 			Title: "Ringkasan kondisi Ruang Sanad",
 			Description: "Gambaran menyeluruh satu bulan: daftar prioritas tindak lanjut, jumlah santri per status, tren pendaftar, program (tipe kelas), " +
-				"operasional kelas/guru, riayah, produk, dan ringkasan keuangan (sesuai role). Pakai ini PERTAMA untuk pertanyaan seperti " +
+				"operasional kelas/guru, riayah (termasuk cakupan kontak Admin Kelas: santri aktif dikontak <= 45 hari lewat sapaan, rapor, atau percakapan), " +
+				"produk, dan ringkasan keuangan (sesuai role). Pakai ini PERTAMA untuk pertanyaan seperti " +
 				"\"apa masalah paling mendesak minggu ini?\", lalu telusuri dengan tool rincian.",
 			InputSchema: aiSchema(map[string]any{
 				"bulan": aiProp("string", "Bulan YYYY-MM. Kosong = bulan berjalan."),
@@ -189,8 +190,8 @@ func (s *AIAgentService) buildTools() []AITool {
 		{
 			Name:  "guru_perlu_perhatian",
 			Title: "Guru yang perlu perhatian",
-			Description: "Guru aktif dengan sinyal masalah: pertemuan belum ditutup, tindak lanjut kunjungan lewat target, cakupan riayah rendah, " +
-				"nilai TSI < 70, kehadiran pembinaan/rapat rendah, atau banyak santri berpenanda. Disertai angka bukti.",
+			Description: "Guru aktif dengan sinyal masalah: pertemuan belum ditutup, tindak lanjut kunjungan lewat target, " +
+				"nilai TSI < 70, kehadiran pembinaan/rapat rendah, atau banyak santri berpenanda (kehadiran/progres; sapaan santri tugas Admin Kelas). Disertai angka bukti.",
 			InputSchema: aiSchema(map[string]any{
 				"bulan_tsi": aiProp("string", "Bulan TSI YYYY-MM. Kosong = bulan terakhir yang punya data TSI."),
 				"semua":     aiProp("boolean", "true = tampilkan semua guru aktif."),
@@ -1003,9 +1004,6 @@ func (s *AIAgentService) evaluateGuru(p *models.AIPrincipal, g models.AIGuruMetr
 		add(3, "nilai TSI %s %.1f (%s)", tsi.Bulan, tsi.Total, tsi.Predikat)
 	}
 	if mon != nil && mon.TotalSantri > 0 {
-		if mon.CoverageRiayah < s.ambang.GuruCoverageRiayahMin {
-			add(2, "cakupan riayah %.0f%% (%d santri belum disapa), di bawah %.0f%%", mon.CoverageRiayah, mon.BelumDisapa, s.ambang.GuruCoverageRiayahMin)
-		}
 		if mon.PerluPerhatian >= 2 && float64(mon.PerluPerhatian)*100/float64(mon.TotalSantri) >= s.ambang.KelasPersenSantriPerhatian {
 			add(1, "%d dari %d santri berpenanda riayah", mon.PerluPerhatian, mon.TotalSantri)
 		}
@@ -1083,7 +1081,6 @@ func (s *AIAgentService) toolGuruPerhatian(ctx context.Context, p *models.AIPrin
 		"bulan_tsi": bulan,
 		"ambang": map[string]any{
 			"tsi_min":                    s.ambang.GuruTSIMin,
-			"cakupan_riayah_min_persen":  s.ambang.GuruCoverageRiayahMin,
 			"kehadiran_forum_min_persen": s.ambang.GuruKehadiranForumMin,
 		},
 		"total": len(rows), "ditampilkan": min(int64(len(rows)), batas), "guru": aiFirst(rows, int(batas)),

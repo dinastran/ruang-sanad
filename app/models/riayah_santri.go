@@ -100,6 +100,11 @@ type RiayahRingkasan struct {
 	// Rapor bulan lalu yang sudah dikirim, untuk memantau pengiriman rapor.
 	RaporPeriode  string `json:"rapor_periode"`
 	RaporTerkirim int    `json:"rapor_terkirim"`
+	// K-03: santri aktif dengan kontak riayah dalam batas hari (sapaan,
+	// rapor, percakapan Admin Kelas, atau kontak guru lama).
+	KontakTercakup      int     `json:"kontak_tercakup"`
+	CakupanKontakPersen float64 `json:"cakupan_kontak_persen"`
+	CakupanKontakHari   int     `json:"cakupan_kontak_hari"`
 }
 
 // RiayahTimelineItem menggabungkan absensi, catatan riayah, dan log kontak
@@ -126,6 +131,10 @@ type RiayahSantriProfil struct {
 	Mulai    string               `json:"mulai_belajar"`
 	Rekap    RiayahRekapKehadiran `json:"rekap"`
 	Timeline []RiayahTimelineItem `json:"timeline"`
+	// RaporOptOut: rapor bulanan otomatis tidak dikirim ke santri ini.
+	RaporOptOut bool `json:"rapor_opt_out"`
+	// PengingatOptOut: pengingat pertemuan tidak dikirim ke santri ini.
+	PengingatOptOut bool `json:"pengingat_opt_out"`
 }
 
 type RiayahRekapKehadiran struct {

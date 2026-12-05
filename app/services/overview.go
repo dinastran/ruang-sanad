@@ -97,7 +97,7 @@ func (s *OverviewService) Get(ctx context.Context, month, role string) (*models.
 			fail("Riayah santri")
 		} else {
 			out.Riayah = &riayah
-			add("Santri membutuhkan perhatian", "Penanda riayah: kehadiran, kontak, atau progres. Periksa penyebab sebelum menyimpulkan risiko berhenti.", "/app/guru/riayah", int64(riayah.PerluPerhatian))
+			add("Santri membutuhkan perhatian", "Penanda riayah: kehadiran, kontak, atau progres. Periksa penyebab sebelum menyimpulkan risiko berhenti.", "/app/riayah", int64(riayah.PerluPerhatian))
 		}
 		if out.Operations != nil {
 			add("Tindak lanjut guru jatuh tempo", "Tindak lanjut kunjungan yang masih terbuka dan bertarget hari ini atau sebelumnya.", "/app/koordinator-guru/kunjungan", out.Operations.FollowUps)

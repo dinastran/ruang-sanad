@@ -2,7 +2,7 @@
 
 | Metadata | Keterangan |
 |---|---|
-| Status | **DISETUJUI** pemilik produk (5 Des 2026); implementasi bertahap per fase. Fase 1 (mesin kirim bersama + API key + W-01 GOWA) dan Fase 2 (pengingat pertemuan + link Zoom) **terimplementasi** di branch `claude/blissful-fermat-158zg7`, belum diuji runtime dengan GOWA sungguhan. Fase 3 (usulan izin dari balasan santri, Todo Admin Kelas `/app/kelas/todo`, tindakan kirim gagal/tidak pasti F-07) **terimplementasi** di branch `claude/riayah-fase-3-izin-todo`. Fase 4–5 belum. |
+| Status | **DISETUJUI** pemilik produk (5 Des 2026); implementasi bertahap per fase. Fase 1 (mesin kirim bersama + API key + W-01 GOWA) dan Fase 2 (pengingat pertemuan + link Zoom) **terimplementasi** di branch `claude/blissful-fermat-158zg7`, belum diuji runtime dengan GOWA sungguhan. Fase 3 (usulan izin dari balasan santri, Todo Admin Kelas `/app/kelas/todo`, tindakan kirim gagal/tidak pasti F-07) **terimplementasi** di branch `claude/riayah-fase-3-izin-todo`. Fase 4 (rapor bulanan otomatis, kontak `percakapan`, batas 45 hari, cakupan kontak Admin Kelas) **terimplementasi** di branch `claude/riayah-fase-4-rapor-kontak`; rapor mati secara bawaan. Fase 5 (guru baca saja, riayah di `/app/riayah`, koordinator & MCP tanpa kriteria cakupan riayah guru, tombol opt-out rapor) **terimplementasi** di branch `claude/riayah-fase-5-guru`. Penutup (opt-out pengingat, rapor disebar tgl 1–10) juga di `claude/riayah-fase-5-guru`. Ceklis per butir: §15. |
 | Tanggal | 5 Desember 2026 |
 | Repo utama | `dinastran/ruang-sanad` (Dashboard) |
 | Repo pendamping | `ruangsanadindonesia-art/go-whatsapp-web-multidevice` (GOWA). MVP cukup konfigurasi API key; satu perubahan kecil GOWA disarankan (§7.9). |
@@ -338,3 +338,84 @@ Setiap fase satu PR terfokus di `ruang-sanad`. Ikuti aturan repo: Handler → Se
 | OD-1 | Apakah perlu nomor cadangan disiapkan sejak awal? | Tidak di MVP; rencana darurat tertulis |
 
 **Diputuskan:** OD-2 — template pengingat & rapor disetujui **Admin Kelas** (PEMILIK, 5 Des 2026). W-01 (GOWA) ikut dikerjakan. Pengerjaan bertahap, satu PR per fase.
+
+## 15. Ceklis implementasi
+
+Diperiksa terhadap kode, 5 Des 2026. Tanda: ✅ terimplementasi dan ada uji otomatis · 🟡 sebagian / berbeda dari teks (lihat catatan) · ⬜ belum. Semua butir **belum diuji runtime** dengan GOWA dan nomor WhatsApp sungguhan.
+
+Branch: fase 1–2 `claude/blissful-fermat-158zg7` (dan GOWA `ruangsanadindonesia-art/go-whatsapp-web-multidevice`), fase 3 `claude/riayah-fase-3-izin-todo`, fase 4 `claude/riayah-fase-4-rapor-kontak`, fase 5 dan penutup `claude/riayah-fase-5-guru`.
+
+### Mesin kirim bersama (fase 1)
+- ✅ F-01 kolom `wa_outbox` baru, channel `gowa_admin_kelas`, status `uncertain`/`expired`
+- ✅ F-02 worker CS tetap hanya `bridge_cs` (uji `TestCSChannelUntouched`)
+- ✅ F-03 pengirim loop 5 detik, satu pesan per putaran, jeda acak
+- ✅ F-04 validator per `purpose`; lewat `kirim_paling_lambat` → `expired`
+- ✅ F-05 `POST /api/v1/messages` dengan API key, `X-Device-Id`, `Idempotency-Key`
+- ✅ F-06 hasil dibaca dari `state` JSON
+- ✅ F-07 rekonsiliasi `GET /api/v1/messages/{request_id}`; uncertain ke Todo; kirim ulang dengan key baru
+- ✅ F-08 `sending` macet → `uncertain`
+- ✅ F-09 kuota total/per jam, jeda, jendela kirim, `kirim_aktif`
+- ✅ F-10 kuota habis: pengingat sampai batas keras, sapaan ditunda, rapor jatah sendiri
+- ✅ F-11 saklar darurat
+- ✅ F-12 mode uji per jenis (sapa/pengingat/rapor), satu `no_uji`
+- ✅ F-13 Sapa menulis ke `wa_outbox`
+- ✅ F-14 tanggal kedaluwarsa API key; peringatan di Todo/Sapa 14 hari sebelum kedaluwarsa; GOWA membalas 401 → pesan tetap antre (tidak ada yang terkirim), antrean ditahan, peringatan "key ditolak" tampil sampai pengecekan berikut lulus (penutup). Catatan: F-06 menyebut 401 sebagai gagal permanen; diputuskan ditahan karena 401 berarti pesan pasti belum terkirim
+- ✅ W-01 (GOWA) kegagalan sebelum pesan diserahkan → `state: FAILED`, key idempotensi dibebaskan
+
+### Pengingat pertemuan (fase 2, penutup)
+- ✅ P-01 perencana tiap 15 menit, 36 jam ke depan
+- ✅ P-02 satu baris per pertemuan × santri layak, termasuk **opt-out pengingat** (penutup: kolom `santri.pengingat_opt_out`, centang di profil santri)
+- ✅ P-03 key per jadwal/santri/waktu; reschedule membuat key baru
+- ✅ P-04 `not_before`/`kirim_paling_lambat`, aturan kelas subuh
+- ✅ P-05 validator sebelum kirim, termasuk opt-out (penutup)
+- ✅ P-06 jadwal batal/reschedule membatalkan antrean
+- ✅ P-07 template pengingat dengan variabel, link Zoom per kelas
+- ✅ P-08 pengingat tidak dicatat sebagai `riayah_kontak`
+- ✅ P-09 kelas tanpa jadwal rutin → Todo "data kurang"
+
+### Izin dari balasan santri (fase 3)
+- 🟡 I-01 deteksi izin memakai **aturan kata kunci**, bukan AI Hermes (keputusan: webhook harus cepat, izin tetap dikonfirmasi manusia; pesan tak dikenali tetap masuk "perlu dibalas")
+- ✅ I-02 tabel `izin_usulan`
+- ✅ I-03 usulan di Todo dengan tombol konfirmasi izin/sakit/tolak
+- ✅ I-04 form tutup pertemuan terisi izin/sakit, label "izin via Admin Kelas"
+- ✅ I-05 konfirmasi setelah pertemuan ditutup hanya mengubah `alpa`
+- ✅ I-06 izin tidak dihitung alpa
+- ⬜ I-07 konfirmasi balik ke santri (P2, bawaan mati) — **sengaja tidak dibuat**
+- ✅ I-08 balasan ucapan atas pengingat/rapor tidak masuk "perlu dibalas"
+
+### Rapor bulanan (fase 4, penutup)
+- ✅ R-01 rapor bulan lalu dengan jatah harian sendiri, **disebar ke tanggal 1–10** (penutup: tiap hari hanya bagian dari sisa ÷ hari tersisa sampai tgl 10, minimal 10/hari; lewat tgl 10 sisa tetap dikirim dalam jatah, tidak ada yang dibuang); bawaan mati (`rapor_mode`)
+- ✅ R-02 santri dilewati: tanpa pertemuan, daftar setelah tgl 20, opt-out rapor, tanpa nomor WA
+- ✅ R-03 isi dari data rapor (rekap kehadiran, persentase, materi) dengan template
+- ✅ R-04 key `rapor:{santri}:{periode}`
+- ✅ R-05 terkirim → `riayah_kontak` jenis `rapor`
+- ✅ Tambahan (permintaan 5 Des): Todo Admin Kelas menampilkan kartu progres rapor periode berjalan (terkirim/antre/gagal/belum, mode) dan bagian "Rapor belum terkirim" (hanya mode aktif, lewat tgl 10, nomor WA valid) dengan tombol "Kirim rapor sekarang"
+- ✅ R-06 validator sebelum kirim
+
+### Sapaan (fase 1)
+- ✅ S-01 perencanaan sapaan tidak berubah
+- ✅ S-02 sapaan lewat mesin bersama, prioritas 60
+- 🟡 S-03 kuota sapaan di bawah kuota total ✅; kenaikan bertahap 10 → 25/hari adalah **langkah operasional**, bukan kode
+
+### Todo Admin Kelas (fase 3)
+- ✅ T-01 urutan tugas
+- ✅ T-02 santri, kelas, guru, umur tugas, satu tombol aksi
+- ✅ T-03 penanda "sedang ditangani" 15 menit
+- ✅ T-04 "data kurang" dikelompokkan per jenis
+- ✅ T-05 ringkasan jumlah, tugas tertua, status nomor
+
+### Pembersihan guru (fase 5)
+- ✅ G-01 guru tanpa akses tulis riayah, menu disembunyikan
+- ✅ G-02 halaman riayah di `/app/riayah`, route lama diarahkan (guru masih bisa **membaca** santri kelasnya — keputusan)
+- ✅ G-03 kriteria cakupan riayah dihapus dari `guru_perlu_perhatian` dan monitoring koordinator
+- ✅ G-04 data riayah lama tetap tampil
+- ✅ G-05 penanda kontak/rapor dinilai terhadap Admin Kelas
+
+### Kontak dan cakupan (fase 4)
+- ✅ K-01 kontak riayah: `sapa_otomatis`, `rapor`, `percakapan`
+- ✅ K-02 batas 45 hari
+- ✅ K-03 cakupan kontak Admin Kelas di Todo, Sapa, MCP, halaman koordinator
+- ✅ K-04 Admin Kelas tetap bisa menulis catatan riayah
+
+### Kriteria penerimaan (§12)
+AC-01–AC-18 punya uji otomatis untuk logika Dashboard (dengan GOWA tiruan). **Belum diuji di lapangan:** AC-05 (timeout GOWA sungguhan), AC-06 (idempotensi di GOWA sungguhan), AC-13 (regresi CS Bridge end-to-end), AC-15 (device diputus).

@@ -16,6 +16,7 @@ type TodoAdminKelasHandler struct {
 	todo    *services.TodoAdminKelasService
 	izin    *services.IzinService
 	outbox  *services.AdminKelasOutboxService
+	rapor   *services.RaporService
 	store   *session.Store
 	inertia *services.InertiaService
 }
@@ -103,6 +104,21 @@ func (h *TodoAdminKelasHandler) TinjauKirim(c *fiber.Ctx) error {
 		return c.SendStatus(fiber.StatusBadRequest)
 	}
 	if _, err := h.outbox.TinjauMasalah(c.UserContext(), userID(c), in.IDs, in.Aksi); err != nil {
+		return h.err(c, err)
+	}
+	return h.data(c)
+}
+
+// SetRapor enables the "Kirim rapor sekarang" action.
+func (h *TodoAdminKelasHandler) SetRapor(r *services.RaporService) { h.rapor = r }
+
+// KirimRapor queues last month's report for one santri now.
+func (h *TodoAdminKelasHandler) KirimRapor(c *fiber.Ctx) error {
+	sid, err := strconv.ParseInt(c.Params("sid"), 10, 64)
+	if err != nil || sid <= 0 || h.rapor == nil {
+		return c.SendStatus(fiber.StatusBadRequest)
+	}
+	if err := h.rapor.KirimSekarang(c.UserContext(), userID(c), sid); err != nil {
 		return h.err(c, err)
 	}
 	return h.data(c)

@@ -164,6 +164,12 @@ func main() {
 	sapaService.SetIzin(izinService)
 	pertemuanService.SetIzin(izinService)
 	startPengingatWorker(pengingatService)
+	// Monthly reports (R-01..R-06): previous month, topped up to a daily quota.
+	raporService := services.NewRaporService(querier, riayahSantriService, adminKelasOutbox)
+	todoService := services.NewTodoAdminKelasService(querier, riayahSantriService, adminKelasOutbox)
+	todoService.SetRapor(raporService)
+	raporService.SetPencatat(sapaService)
+	startRaporWorker(raporService)
 	startAdminKelasOutboxWorker(adminKelasOutbox)
 	metaCAPIService := services.NewMetaCAPIService(querier, services.MetaCAPIConfig{
 		DatasetID: cfg.MetaCAPIDatasetID, Token: cfg.MetaCAPIToken, APIVersion: cfg.MetaAPIVersion,
@@ -311,7 +317,8 @@ func main() {
 		LeadFollowups:               handlers.NewLeadFollowupHandler(leadService, waOutboxService, sessionStore, inertiaService),
 		Sapa:                        handlers.NewSapaHandler(sapaService, sessionStore, inertiaService),
 		Pengingat:                   handlers.NewPengingatHandler(pengingatService),
-		Todo:                        handlers.NewTodoAdminKelasHandler(services.NewTodoAdminKelasService(querier, riayahSantriService, adminKelasOutbox), izinService, adminKelasOutbox, sessionStore, inertiaService),
+		Rapor:                       handlers.NewRaporHandler(raporService),
+		Todo:                        handlers.NewTodoAdminKelasHandler(todoService, izinService, adminKelasOutbox, sessionStore, inertiaService),
 		SapaWebhook:                 handlers.NewSapaWebhookHandler(sapaService, cfg.SapaGowaWebhookSecret),
 		IntegrasiWhatsApp: handlers.NewIntegrasiWhatsAppHandler(services.NewCRMIntegrationService(querier, services.CRMIntegrationConfig{
 			IngestEnabled: cfg.CSBridgeIngestToken != "",
@@ -594,6 +601,28 @@ func startPengingatWorker(p *services.PengingatService) {
 			}
 			if res.Dibuat > 0 || res.DataKurang > 0 {
 				slog.Info("worker pengingat kelas", "dibuat", res.Dibuat, "data_kurang", res.DataKurang, "catatan", res.Note)
+			}
+		}
+		run()
+		ticker := time.NewTicker(15 * time.Minute)
+		defer ticker.Stop()
+		for range ticker.C {
+			run()
+		}
+	}()
+}
+
+// startRaporWorker tops the monthly report queue up every 15 minutes.
+func startRaporWorker(r *services.RaporService) {
+	go func() {
+		run := func() {
+			res, err := r.Rencanakan(context.Background())
+			if err != nil {
+				slog.Error("worker rapor otomatis gagal", "error", err)
+				return
+			}
+			if res.Dibuat > 0 {
+				slog.Info("worker rapor otomatis", "dibuat", res.Dibuat, "catatan", res.Note)
 			}
 		}
 		run()

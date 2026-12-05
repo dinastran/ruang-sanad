@@ -447,7 +447,7 @@
                         <CheckCircle2 size={15}/> Tutup dengan alasan
                       </button>
                     {/if}
-                    <a href={`/app/guru/santri/${s.id}`} use:inertia class="ml-auto inline-flex min-h-10 items-center gap-1 text-xs font-semibold text-brand-700 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:text-brand-400">
+                    <a href={`/app/riayah/santri/${s.id}`} use:inertia class="ml-auto inline-flex min-h-10 items-center gap-1 text-xs font-semibold text-brand-700 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:text-brand-400">
                       Profil santri <ChevronRight size={15}/>
                     </a>
                   </div>

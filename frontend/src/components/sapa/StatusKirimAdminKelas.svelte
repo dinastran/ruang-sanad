@@ -15,6 +15,7 @@
 		tidak_pasti: number;
 		antre: number;
 		key_kedaluwarsa_hari: number | null;
+		peringatan_key: string;
 	}
 	interface Props {
 		status: StatusKirim;
@@ -24,7 +25,6 @@
 	let { status, busy, onSaklar }: Props = $props();
 
 	let persen = $derived(status.kuota_harian_total ? Math.min(100, Math.round((status.terkirim_hari_ini / status.kuota_harian_total) * 100)) : 0);
-	let keyHampir = $derived(status.key_kedaluwarsa_hari !== null && status.key_kedaluwarsa_hari <= 14);
 
 	function saklar() {
 		const next = !status.kirim_aktif;
@@ -79,10 +79,10 @@
 	{#if status.tidak_pasti > 0}
 		<p class="mt-3 text-xs text-neutral-600 dark:text-neutral-400">"Tidak pasti" berarti GOWA tidak bisa memastikan pesan sampai. Pesan itu tidak dikirim ulang otomatis; cek WhatsApp Admin Kelas sebelum mengirim ulang.</p>
 	{/if}
-	{#if keyHampir}
+	{#if status.peringatan_key}
 		<p class="mt-3 flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs font-medium text-neutral-800 dark:text-neutral-200">
 			<TriangleAlert class="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-			{#if (status.key_kedaluwarsa_hari ?? 0) < 0}API key GOWA Admin Kelas sudah kedaluwarsa. Buat key baru dan ganti GOWA_ADMIN_KELAS_API_KEY.{:else}API key GOWA Admin Kelas habis dalam {status.key_kedaluwarsa_hari} hari. Buat key baru sebelum tanggal itu.{/if}
+			{status.peringatan_key}
 		</p>
 	{/if}
 </section>

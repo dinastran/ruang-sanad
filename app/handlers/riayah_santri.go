@@ -30,8 +30,8 @@ func NewRiayahSantriHandler(guruService *services.GuruService, riayahSantriServi
 }
 
 // riayahViewer menerjemahkan role menjadi cakupan data:
-// guru = santri di kelasnya; admin_kelas/super_admin = semua (tulis);
-// koordinator_guru = semua (baca saja).
+// guru = santri di kelasnya (baca saja, G-01); admin_kelas/super_admin =
+// semua (tulis); koordinator_guru = semua (baca saja).
 func riayahViewer(c *fiber.Ctx, guruService *services.GuruService, userID int64, user *models.UserResponse) (models.RiayahViewer, error) {
 	viewer := models.RiayahViewer{UserID: userID}
 	switch requestRole(c, user) {
@@ -46,7 +46,6 @@ func riayahViewer(c *fiber.Ctx, guruService *services.GuruService, userID int64,
 			return viewer, err
 		}
 		viewer.GuruID = &guru.ID
-		viewer.CanWrite = true
 		return viewer, nil
 	}
 	return viewer, services.ErrRiayahAksesDitolak
@@ -116,7 +115,7 @@ func (h *RiayahSantriHandler) Profil(c *fiber.Ctx) error {
 			slog.Error("riayah santri profil failed", "santri_id", santriID, "error", err)
 		}
 		h.store.Flash(c, "error", err.Error())
-		return h.inertiaService.Redirect(c, "/app/guru/riayah")
+		return h.inertiaService.Redirect(c, "/app/riayah")
 	}
 
 	return h.inertiaService.Render(c, "guru/SantriProfil", fiber.Map{
@@ -142,9 +141,9 @@ func (h *RiayahSantriHandler) Rapor(c *fiber.Ctx) error {
 		}
 		h.store.Flash(c, "error", err.Error())
 		if errors.Is(err, services.ErrRiayahAksesDitolak) {
-			return h.inertiaService.Redirect(c, "/app/guru/riayah")
+			return h.inertiaService.Redirect(c, "/app/riayah")
 		}
-		return h.inertiaService.Redirect(c, "/app/guru/santri/"+c.Params("sid"))
+		return h.inertiaService.Redirect(c, "/app/riayah/santri/"+c.Params("sid"))
 	}
 
 	return h.inertiaService.Render(c, "guru/RaporSantri", fiber.Map{
@@ -157,7 +156,7 @@ func (h *RiayahSantriHandler) Rapor(c *fiber.Ctx) error {
 func (h *RiayahSantriHandler) CatatanCreate(c *fiber.Ctx) error {
 	viewer, _, err := h.viewer(c)
 	santriID, _ := strconv.ParseInt(c.Params("sid"), 10, 64)
-	back := "/app/guru/santri/" + c.Params("sid")
+	back := "/app/riayah/santri/" + c.Params("sid")
 	if err != nil {
 		h.store.Flash(c, "error", "Data guru tidak ditemukan")
 		return h.inertiaService.Redirect(c, back)
@@ -182,7 +181,7 @@ func (h *RiayahSantriHandler) CatatanDelete(c *fiber.Ctx) error {
 	viewer, _, err := h.viewer(c)
 	santriID, _ := strconv.ParseInt(c.Params("sid"), 10, 64)
 	catatanID, _ := strconv.ParseInt(c.Params("rid"), 10, 64)
-	back := "/app/guru/santri/" + c.Params("sid")
+	back := "/app/riayah/santri/" + c.Params("sid")
 	if err != nil {
 		h.store.Flash(c, "error", "Data guru tidak ditemukan")
 		return h.inertiaService.Redirect(c, back)
@@ -199,8 +198,8 @@ func (h *RiayahSantriHandler) KontakCreate(c *fiber.Ctx) error {
 	viewer, _, err := h.viewer(c)
 	santriID, _ := strconv.ParseInt(c.Params("sid"), 10, 64)
 	back := c.Query("kembali")
-	if back != "/app/guru/riayah" && back != "/app/guru" && back != "/app/kelas/tindak-lanjut-alpa" {
-		back = "/app/guru/santri/" + c.Params("sid")
+	if back != "/app/riayah" && back != "/app/kelas/todo" && back != "/app/kelas/tindak-lanjut-alpa" {
+		back = "/app/riayah/santri/" + c.Params("sid")
 	}
 	if err != nil {
 		h.store.Flash(c, "error", "Data guru tidak ditemukan")
@@ -215,7 +214,7 @@ func (h *RiayahSantriHandler) KontakCreate(c *fiber.Ctx) error {
 	if err := h.riayahSantriService.CatatKontak(viewer, santriID, input, services.HariIniRiayah()); err != nil {
 		h.store.Flash(c, "error", err.Error())
 		if input.Jenis == "rapor" {
-			back = "/app/guru/santri/" + c.Params("sid") + "/rapor?periode=" + url.QueryEscape(input.Periode)
+			back = "/app/riayah/santri/" + c.Params("sid") + "/rapor?periode=" + url.QueryEscape(input.Periode)
 		}
 		return h.inertiaService.Redirect(c, back)
 	}
@@ -231,7 +230,7 @@ func (h *RiayahSantriHandler) KontakDelete(c *fiber.Ctx) error {
 	viewer, _, err := h.viewer(c)
 	santriID, _ := strconv.ParseInt(c.Params("sid"), 10, 64)
 	kontakID, _ := strconv.ParseInt(c.Params("kid"), 10, 64)
-	back := "/app/guru/santri/" + c.Params("sid")
+	back := "/app/riayah/santri/" + c.Params("sid")
 	if err != nil {
 		h.store.Flash(c, "error", "Data guru tidak ditemukan")
 		return h.inertiaService.Redirect(c, back)
@@ -242,4 +241,61 @@ func (h *RiayahSantriHandler) KontakDelete(c *fiber.Ctx) error {
 	}
 	h.store.Flash(c, "success", "Log kontak dihapus")
 	return h.inertiaService.Redirect(c, back)
+}
+
+// RaporOptOut turns the automatic monthly report off or on for one santri.
+func (h *RiayahSantriHandler) RaporOptOut(c *fiber.Ctx) error {
+	return h.ubahOptOut(c, h.riayahSantriService.SetRaporOptOut,
+		"Rapor bulanan otomatis tidak dikirim ke santri ini", "Rapor bulanan otomatis dikirim lagi ke santri ini")
+}
+
+// PengingatOptOut turns meeting reminders off or on for one santri (P-02).
+func (h *RiayahSantriHandler) PengingatOptOut(c *fiber.Ctx) error {
+	return h.ubahOptOut(c, h.riayahSantriService.SetPengingatOptOut,
+		"Pengingat pertemuan tidak dikirim ke santri ini", "Pengingat pertemuan dikirim lagi ke santri ini")
+}
+
+func (h *RiayahSantriHandler) ubahOptOut(c *fiber.Ctx, set func(models.RiayahViewer, int64, bool) error, pesanMati, pesanHidup string) error {
+	viewer, _, err := h.viewer(c)
+	santriID, _ := strconv.ParseInt(c.Params("sid"), 10, 64)
+	back := "/app/riayah/santri/" + c.Params("sid")
+	if err != nil {
+		h.store.Flash(c, "error", "Akses ditolak")
+		return h.inertiaService.Redirect(c, back)
+	}
+	var req struct {
+		OptOut *bool `json:"opt_out"`
+	}
+	if err := c.BodyParser(&req); err != nil || req.OptOut == nil {
+		h.store.Flash(c, "error", "Data tidak valid")
+		return h.inertiaService.Redirect(c, back)
+	}
+	if err := set(viewer, santriID, *req.OptOut); err != nil {
+		h.store.Flash(c, "error", err.Error())
+		return h.inertiaService.Redirect(c, back)
+	}
+	if *req.OptOut {
+		h.store.Flash(c, "success", pesanMati)
+	} else {
+		h.store.Flash(c, "success", pesanHidup)
+	}
+	return h.inertiaService.Redirect(c, back)
+}
+
+// G-02: the riayah pages moved from /app/guru to /app/riayah.
+func lamaKe(c *fiber.Ctx, tujuan string) error {
+	if q := string(c.Request().URI().QueryString()); q != "" {
+		tujuan += "?" + q
+	}
+	return c.Redirect(tujuan, fiber.StatusMovedPermanently)
+}
+
+func (h *RiayahSantriHandler) LamaIndex(c *fiber.Ctx) error { return lamaKe(c, "/app/riayah") }
+
+func (h *RiayahSantriHandler) LamaProfil(c *fiber.Ctx) error {
+	return lamaKe(c, "/app/riayah/santri/"+url.PathEscape(c.Params("sid")))
+}
+
+func (h *RiayahSantriHandler) LamaRapor(c *fiber.Ctx) error {
+	return lamaKe(c, "/app/riayah/santri/"+url.PathEscape(c.Params("sid"))+"/rapor")
 }

@@ -79,7 +79,8 @@ SELECT jp.id AS jadwal_id, jp.status AS jadwal_status,
        CAST(COALESCE(gp.nama, g.nama, '') AS TEXT) AS guru_nama,
        CAST(COALESCE(gp.jenis_kelamin, g.jenis_kelamin, '') AS TEXT) AS guru_jenis_kelamin,
        s.id AS santri_id, s.nama AS santri_nama, s.no_wa, s.status AS santri_status,
-       CAST(COALESCE(s.kelas_id, 0) AS INTEGER) AS santri_kelas_id, s.cuti_mulai, s.cuti_selesai
+       CAST(COALESCE(s.kelas_id, 0) AS INTEGER) AS santri_kelas_id, s.cuti_mulai, s.cuti_selesai,
+       s.pengingat_opt_out
 FROM jadwal_pertemuan jp
 JOIN kelas k ON k.id = jp.kelas_id
 LEFT JOIN guru g ON g.id = k.guru_id
@@ -112,6 +113,7 @@ type GetPengingatKonteksRow struct {
 	SantriKelasID    int64
 	CutiMulai        string
 	CutiSelesai      string
+	PengingatOptOut  int64
 }
 
 func (q *Queries) GetPengingatKonteks(ctx context.Context, arg GetPengingatKonteksParams) (GetPengingatKonteksRow, error) {
@@ -136,6 +138,7 @@ func (q *Queries) GetPengingatKonteks(ctx context.Context, arg GetPengingatKonte
 		&i.SantriKelasID,
 		&i.CutiMulai,
 		&i.CutiSelesai,
+		&i.PengingatOptOut,
 	)
 	return i, err
 }
@@ -334,7 +337,7 @@ func (q *Queries) ListPertemuanAkanDatang(ctx context.Context, arg ListPertemuan
 
 const listSantriPengingatKelas = `-- name: ListSantriPengingatKelas :many
 SELECT id, nama, no_wa FROM santri
-WHERE kelas_id = ?1 AND status = 'aktif'
+WHERE kelas_id = ?1 AND status = 'aktif' AND pengingat_opt_out = 0
   AND NOT (cuti_mulai <> '' AND cuti_mulai <= CAST(?2 AS TEXT)
            AND (cuti_selesai = '' OR cuti_selesai >= CAST(?2 AS TEXT)))
 ORDER BY id

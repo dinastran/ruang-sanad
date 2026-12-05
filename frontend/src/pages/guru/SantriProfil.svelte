@@ -37,7 +37,7 @@
 	function simpanCatatan() {
 		if (!catatan.trim() || saving) return;
 		saving = true;
-		router.post(`/app/guru/santri/${s.id}/catatan`, { catatan }, {
+		router.post(`/app/riayah/santri/${s.id}/catatan`, { catatan }, {
 			preserveScroll: true,
 			onSuccess: () => (catatan = ""),
 			onFinish: () => (saving = false),
@@ -48,7 +48,14 @@
 		const kontak = item.jenis === "kontak";
 		if (!confirm(kontak ? "Hapus log kontak ini?" : "Hapus catatan riayah ini?")) return;
 		deleting = `${item.jenis}-${item.id}`;
-		router.delete(`/app/guru/santri/${s.id}/${kontak ? "kontak" : "catatan"}/${item.id}`, { preserveScroll: true, onFinish: () => (deleting = null) });
+		router.delete(`/app/riayah/santri/${s.id}/${kontak ? "kontak" : "catatan"}/${item.id}`, { preserveScroll: true, onFinish: () => (deleting = null) });
+	}
+
+	let optOutSaving = $state(false);
+	function ubahOptOut(jenis: "rapor" | "pengingat", e: Event) {
+		const aktif = (e.currentTarget as HTMLInputElement).checked;
+		optOutSaving = true;
+		router.put(`/app/riayah/santri/${s.id}/${jenis}-opt-out`, { opt_out: !aktif }, { preserveScroll: true, onFinish: () => (optOutSaving = false) });
 	}
 
 	function labelMedia(value?: string): string {
@@ -84,7 +91,7 @@
 <AppLayout {user} group="guru-riayah">
 	<div class="pt-6 pb-8 border-b border-neutral-200/80 dark:border-white/[0.04]">
 		<div class="max-w-5xl mx-auto px-4 sm:px-6">
-			<a href="/app/guru/riayah" use:inertia class="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-neutral-600 dark:text-neutral-400 hover:text-brand-700 dark:hover:text-brand-300">
+			<a href="/app/riayah" use:inertia class="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-neutral-600 dark:text-neutral-400 hover:text-brand-700 dark:hover:text-brand-300">
 				<ArrowLeft class="w-4 h-4" /> Riayah Santri
 			</a>
 			<h1 class="mt-2 text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white tracking-tight">{s.nama}</h1>
@@ -151,9 +158,19 @@
 							<PhoneCall class="w-4 h-4" /> Catat sapaan lain
 						</button>
 					{/if}
-					<a href={`/app/guru/santri/${s.id}/rapor`} use:inertia class="inline-flex min-h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-neutral-200 px-4 text-sm font-medium text-neutral-700 hover:border-brand-400/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500/35 dark:border-neutral-700 dark:text-neutral-300">
+					<a href={`/app/riayah/santri/${s.id}/rapor`} use:inertia class="inline-flex min-h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-neutral-200 px-4 text-sm font-medium text-neutral-700 hover:border-brand-400/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500/35 dark:border-neutral-700 dark:text-neutral-300">
 						<FileText class="w-4 h-4" /> Rapor bulanan
 					</a>
+					{#if can_write}
+						<label class="mt-1 flex cursor-pointer items-start gap-2.5 rounded-xl px-1 py-2 text-sm text-neutral-700 dark:text-neutral-300">
+							<input type="checkbox" checked={!profil.rapor_opt_out} disabled={optOutSaving} onchange={(e) => ubahOptOut("rapor", e)} class="mt-0.5 h-4 w-4 rounded border-neutral-300 text-brand-600 focus:ring-brand-400/50 disabled:opacity-50" />
+							<span>Kirim rapor bulanan otomatis<span class="block text-xs text-neutral-500">Matikan bila santri atau wali meminta tidak dikirimi rapor via WhatsApp.</span></span>
+						</label>
+						<label class="flex cursor-pointer items-start gap-2.5 rounded-xl px-1 py-2 text-sm text-neutral-700 dark:text-neutral-300">
+							<input type="checkbox" checked={!profil.pengingat_opt_out} disabled={optOutSaving} onchange={(e) => ubahOptOut("pengingat", e)} class="mt-0.5 h-4 w-4 rounded border-neutral-300 text-brand-600 focus:ring-brand-400/50 disabled:opacity-50" />
+							<span>Kirim pengingat pertemuan<span class="block text-xs text-neutral-500">Matikan bila santri meminta tidak diingatkan sebelum kelas.</span></span>
+						</label>
+					{/if}
 				</div>
 			</section>
 		</div>
