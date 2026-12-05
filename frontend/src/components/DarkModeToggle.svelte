@@ -57,14 +57,15 @@
 
 <button
     onclick={toggleDarkMode}
-    class="p-2 rounded-lg hover:bg-neutral-200/80 dark:hover:bg-neutral-800 focus:outline-none focus:ring-2 focus:ring-neutral-300 dark:focus:ring-neutral-700"
-    aria-label="Toggle dark mode"
+    class="flex h-10 w-10 items-center justify-center rounded-full text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-200 dark:hover:bg-white/[0.05] transition-colors"
+    aria-label={darkMode ? "Ganti ke mode terang" : "Ganti ke mode gelap"}
+    aria-pressed={darkMode}
 >
     {#if mounted}
         {#if darkMode}
-            <Sun class="w-5 h-5 text-neutral-800 dark:text-neutral-200" />
+            <Sun class="w-5 h-5" />
         {:else}
-            <Moon class="w-5 h-5 text-neutral-800 dark:text-neutral-200" />
+            <Moon class="w-5 h-5" />
         {/if}
     {:else}
         <!-- Placeholder to prevent layout shift -->

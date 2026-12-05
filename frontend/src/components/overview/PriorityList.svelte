@@ -23,7 +23,7 @@
 			{#each priorities as item, i (item.title)}
 				<li>
 					<a href={item.href} use:inertia class={"group grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-start gap-3 px-5 py-3.5 transition-colors duration-150 hover:bg-neutral-50 sm:px-6 dark:hover:bg-white/[0.03] " + focusRing + " focus-visible:ring-inset"}>
-						<span class="pt-0.5 font-mono text-[11px] text-neutral-400 dark:text-neutral-500">{String(i + 1).padStart(2, "0")}</span>
+						<span class="pt-0.5 tabular-nums lining-nums text-[11px] text-neutral-400 dark:text-neutral-500">{String(i + 1).padStart(2, "0")}</span>
 						<span class="min-w-0">
 							<span class="block text-sm font-semibold text-neutral-900 dark:text-white">{item.title}</span>
 							<span class="mt-0.5 block text-xs leading-relaxed text-neutral-500 [text-wrap:pretty] dark:text-neutral-400">{item.detail}</span>

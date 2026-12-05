@@ -45,7 +45,7 @@
    </div>
    <div class="grid grid-cols-2 gap-1 sm:grid-cols-1 lg:grid-cols-2 xl:grid-cols-1">
     {#each items as item (item.key)}
-     <button type="button" onclick={()=>onstatus(item.key)} class="flex items-center justify-between gap-2 rounded-lg px-2 py-2 text-left transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:hover:bg-white/[0.04]">
+     <button type="button" onclick={()=>onstatus(item.key)} class="flex items-center justify-between gap-2 rounded-lg px-2 py-2 text-left transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:hover:bg-white/[0.04]">
       <span class="flex items-center gap-2 text-xs text-neutral-600 dark:text-neutral-300"><span class={"h-2.5 w-2.5 shrink-0 rounded-sm "+item.dot}></span>{item.label}</span>
       <span class="shrink-0 text-sm font-semibold tabular-nums text-neutral-950 dark:text-white">{fmt(item.count)} <span class="text-xs font-normal text-neutral-500">{pct(item.count,r.total_leads)}</span></span>
      </button>

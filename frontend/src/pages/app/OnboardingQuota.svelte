@@ -189,7 +189,7 @@
       <h2 class="font-semibold">Rekomendasi Jadwal Kelas</h2>
       <p class="mt-1 text-xs text-neutral-500">Preview saja. Tidak membuat kelas, tidak menempatkan santri, dan tidak memesan slot guru.</p>
      </div>
-     <button type="button" onclick={loadMatching} disabled={matchingLoading} class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{matchingLoading?"Menghitung...":matching?"Hitung ulang":"Lihat rekomendasi"}</button>
+     <button type="button" onclick={loadMatching} disabled={matchingLoading} class="rounded-lg bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{matchingLoading?"Menghitung...":matching?"Hitung ulang":"Lihat rekomendasi"}</button>
     </div>
     {#if matchingError}<p role="alert" class="mt-3 text-sm text-red-700">{matchingError}</p>{/if}
     {#if matching}
@@ -326,7 +326,7 @@
     {#if errorMessage}<p role="alert" class="mt-2 text-sm text-red-700">{errorMessage}</p>{/if}
     <div class="mt-4 flex justify-end gap-2">
      <button type="button" class={btn} disabled={busy} onclick={()=>{selected=null;errorMessage=""}}>Batal</button>
-     <button type="button" disabled={busy||(action==="quota"?(target<1||target>selected.kapasitas||target===selected.target_kuota):!note.trim())} onclick={submit} class="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40">{busy?"Menyimpan…":"Simpan"}</button>
+     <button type="button" disabled={busy||(action==="quota"?(target<1||target>selected.kapasitas||target===selected.target_kuota):!note.trim())} onclick={submit} class="rounded-md bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 py-2 text-sm font-medium text-white disabled:opacity-40">{busy?"Menyimpan…":"Simpan"}</button>
     </div>
    </div>
   </div>
@@ -338,7 +338,7 @@
     {#if historyLoading}<p class="mt-4 text-sm">Memuat…</p>{:else}
      <ol class="mt-4 space-y-3">
       {#each history as row (row.id)}
-       <li class="border-l-2 border-brand-300 pl-3 text-sm">
+       <li class="rounded-xl border border-neutral-200 bg-neutral-50 dark:border-white/[0.07] dark:bg-white/[0.03] px-3 py-2.5 text-sm">
         <p class="font-medium">{row.event_type.replaceAll("_"," ")}</p>
         <p class="text-xs text-neutral-500">{row.actor_name} · {date(row.created_at)}</p>
         <p class="mt-1">{row.note}</p>

@@ -52,7 +52,7 @@
 							onmouseenter={() => (hovered = i)}>
 							<button type="button" onclick={() => onleads(d.day)} onfocus={() => (hovered = i)} onblur={() => (hovered = null)}
 								aria-label={`${longDate(d.day)}: ${fmt(d.leads)} lead masuk`}
-								class={"w-full max-w-4 rounded-t-[3px] bg-brand-500 transition-[opacity,background-color] duration-150 hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 dark:bg-brand-500/90 " + (hovered !== null && hovered !== i ? "opacity-45" : "")}
+								class={"w-full max-w-4 rounded-t-[3px] bg-brand-500 transition-[opacity,background-color] duration-150 hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-1 dark:bg-brand-500/90 " + (hovered !== null && hovered !== i ? "opacity-45" : "")}
 								style={`height:${h(d.leads)}`}></button>
 							<button type="button" onclick={() => onclosing(d.day)} onfocus={() => (hovered = i)} onblur={() => (hovered = null)}
 								aria-label={`${longDate(d.day)}: ${fmt(d.closing)} closing`}

@@ -430,11 +430,11 @@
 		return e.actor_name || "User";
 	}
 
-	const field = "w-full px-3 py-2 rounded-lg bg-white dark:bg-neutral-900/60 border border-neutral-300 dark:border-neutral-700/80 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-400/30 disabled:opacity-60";
+	const field = "w-full px-3 py-2 rounded-lg bg-white dark:bg-neutral-900/60 border border-neutral-300 dark:border-neutral-700/80 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-gold-500/35 disabled:opacity-60";
 	const labelCls = "block text-xs font-medium text-neutral-600 dark:text-neutral-400";
 	const btn = "inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 whitespace-nowrap";
 	const btnGhost = `${btn} border border-neutral-300 dark:border-neutral-700/80 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800`;
-	const btnPrimary = `${btn} bg-brand-600 hover:bg-brand-700 text-white dark:bg-brand-500 dark:hover:bg-brand-400`;
+	const btnPrimary = `${btn} bg-brand-700 hover:bg-brand-800 text-white dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400`;
 </script>
 
 <AppLayout {user}>
@@ -445,7 +445,7 @@
 			</a>
 			<div class="mt-3 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
 				<div class="min-w-0">
-					<h1 class="text-2xl font-bold text-neutral-900 dark:text-white tracking-tight break-words">{leadName(lead)}</h1>
+					<h1 class="text-2xl font-semibold text-neutral-900 dark:text-white tracking-tight break-words">{leadName(lead)}</h1>
 					<div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-neutral-600 dark:text-neutral-400">
 						{#if lead.nama && lead.wa_name}<span>WA: {lead.wa_name}</span>{/if}
 						{#if lead.phone}
@@ -483,7 +483,7 @@
 						Penanggung jawab: <span class="font-medium text-neutral-700 dark:text-neutral-300">{lead.assigned_name || "belum ada"}</span>
 						{#if isSuperAdmin && props.users}
 							<select class="ml-1 rounded border border-neutral-300 dark:border-neutral-700 bg-transparent px-1 py-0.5 text-xs" aria-label="Tugaskan ke" value={String(lead.assigned_user_id || "")} onchange={(e) => send("put", `/app/leads/${lead.id}/assign`, { user_id: Number((e.currentTarget as HTMLSelectElement).value) || 0 })}>
-								<option value="">— tidak ada —</option>
+								<option value="">Tidak ada</option>
 								{#each props.users as u}<option value={String(u.id)}>{u.name}</option>{/each}
 							</select>
 						{/if}
@@ -592,7 +592,7 @@
 								<h2 class="inline-flex items-center gap-1.5 text-sm font-semibold text-neutral-900 dark:text-white"><Sparkles class="w-4 h-4 text-brand-600 dark:text-brand-400" /> Analisis AI</h2>
 								<span class="text-xs text-neutral-500">dianalisis {relativeTime(a.created_at)}</span>
 							</div>
-							<p class="mt-1 text-xs font-medium text-warning">Dugaan AI — periksa sebelum dipakai</p>
+							<p class="mt-1 text-xs font-medium text-warning">Dugaan AI, periksa sebelum dipakai</p>
 							<p class="mt-2 text-sm text-neutral-800 dark:text-neutral-200 whitespace-pre-wrap break-words">{a.summary}</p>
 							<dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
 								<div><dt class="text-neutral-500">Skor minat</dt><dd class="font-semibold text-neutral-900 dark:text-white">{a.interest_score}/100</dd></div>
@@ -644,7 +644,7 @@
 								<span class="block font-normal text-neutral-500">Dipilih calon santri lewat CS AI atau diisi CS. Kuota terhitung saat pembayaran diverifikasi; Admin Kelas tetap mengonfirmasi saat penempatan.</span>
 								<select class="{field} mt-1" bind:value={form.jadwal_kode} disabled={isWon}>
 									<option value="">Belum dipilih</option>
-									{#each jadwalOptions as j}<option value={j.kode}>{j.label}{j.is_buka ? "" : " — ditutup"}</option>{/each}
+									{#each jadwalOptions as j}<option value={j.kode}>{j.label}{j.is_buka ? "" : " (ditutup)"}</option>{/each}
 								</select>
 								{#if jadwalMismatch}<span class="mt-1 block font-normal text-warning">Jadwal ini khusus {jadwalMismatch === "L" ? "ikhwan" : "akhwat"}, tidak sesuai dengan Ikhwan/Akhwat lead. Pilih jadwal lain sebelum menyimpan.</span>{/if}
 							</label>
@@ -854,7 +854,7 @@
 					<label class="{labelCls} sm:col-span-2">Angkatan *
 						<select class="{field} mt-1" bind:value={convert.angkatan}>
 							{#if props.convert.angkatan.length === 0}<option value="">Belum ada angkatan aktif</option>{/if}
-							{#each props.convert.angkatan as a}<option value={a.kode}>{a.kode}{a.keterangan ? ` — ${a.keterangan}` : ""}</option>{/each}
+							{#each props.convert.angkatan as a}<option value={a.kode}>{a.kode}{a.keterangan ? ` · ${a.keterangan}` : ""}</option>{/each}
 						</select>
 					</label>
 				</div>

@@ -94,7 +94,7 @@
 				</svg>
 				<span class="text-neutral-700 dark:text-neutral-300">{hasDueSchedule ? "Mulai Jadwal" : "Pertemuan Tambahan"}</span>
 			</div>
-			<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white mb-2 tracking-tight">
+			<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white mb-2 tracking-tight">
 				{hasDueSchedule ? "Mulai Pertemuan Terjadwal" : "Pertemuan Tambahan"}
 			</h1>
 		</div>
@@ -136,7 +136,7 @@
 				</div>
 				{#if jadwal_tersedia.length > 1}
 					<label for="jadwal_id" class="mb-4 block text-sm font-medium text-neutral-700 dark:text-neutral-300">Pilih jadwal
-						<select id="jadwal_id" bind:value={selectedJadwalID} class="mt-1.5 w-full rounded-xl border border-neutral-300 bg-neutral-100/80 px-4 py-3 text-sm text-neutral-900 outline-none focus:border-brand-400 dark:border-neutral-700/80 dark:bg-neutral-800/50 dark:text-white">
+						<select id="jadwal_id" bind:value={selectedJadwalID} class="mt-1.5 w-full rounded-xl border border-neutral-300 bg-neutral-100/80 px-4 py-3 text-sm text-neutral-900 outline-none focus:border-gold-500 dark:border-neutral-700/80 dark:bg-neutral-800/50 dark:text-white">
 							<option value={0}>Pilih jadwal yang dijalankan</option>
 							{#each jadwal_tersedia as jadwal}<option value={jadwal.id}>{formatDate(jadwal.tanggal)} · {jadwal.jam_mulai}{jadwal.can_start ? "" : " (susulan)"}</option>{/each}
 						</select>
@@ -184,7 +184,7 @@
 						type="time"
 						bind:value={jamMulai}
 						disabled={!canEdit}
-						class="w-full px-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white outline-none text-sm"
+						class="w-full px-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm"
 					/>
 				</div>
 				<div>
@@ -194,12 +194,12 @@
 						bind:value={catatan}
 						readonly={!canEdit}
 						placeholder="Catatan awal pertemuan..."
-						class="w-full px-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white outline-none text-sm resize-none"
+						class="w-full px-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm resize-none"
 						rows="3"
 					></textarea>
 				</div>
 				<label class="flex cursor-pointer items-start gap-3 rounded-xl border border-neutral-200/80 bg-neutral-50 p-4 text-sm dark:border-white/[0.05] dark:bg-neutral-900/50">
-					<input type="checkbox" bind:checked={confirmExtra} class="mt-0.5 h-4 w-4 rounded border-neutral-300 text-brand-600 focus:ring-brand-400" />
+					<input type="checkbox" bind:checked={confirmExtra} class="mt-0.5 h-4 w-4 rounded border-neutral-300 text-brand-600 focus:ring-gold-500" />
 					<span class="text-neutral-700 dark:text-neutral-300">Saya memahami bahwa ini adalah <strong>pertemuan tambahan di luar jadwal rutin</strong>.</span>
 				</label>
 			</div>
@@ -209,7 +209,7 @@
 				<button
 					onclick={handleMulai}
 					disabled={!canEdit || isSubmitting || (hasDueSchedule ? !selectedJadwalID || (isSusulan && (!selectedJadwal?.can_susulan || !alasanSusulan.trim())) : !jamMulai || !confirmExtra)}
-					class="w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold transition-all dark:bg-brand-500 dark:hover:bg-brand-400 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-brand-600/25 text-base"
+					class="w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-semibold transition-all dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-brand-600/25 text-base"
 				>
 					{#if isSubmitting}
 						<svg class="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">

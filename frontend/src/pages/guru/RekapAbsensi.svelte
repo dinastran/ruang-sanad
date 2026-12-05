@@ -187,8 +187,8 @@
   return `/app/guru/kelas/${kelas?.id}/rekap/export?`+params.toString();
  });
  const surface="rounded-xl border border-neutral-200/80 bg-white dark:border-white/[0.07] dark:bg-neutral-925/60";
- const focus="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500";
- const input="h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-white/10 dark:bg-neutral-900 dark:text-white";
+ const focus="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500";
+ const input="h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:border-white/10 dark:bg-neutral-900 dark:text-white";
  const rateTone=(r:number|null)=>r===null?"text-neutral-400":r>=85?"text-emerald-700 dark:text-emerald-400":r>=75?"text-amber-700 dark:text-amber-400":"text-rose-700 dark:text-rose-400";
  function switchMonth(delta:number){
   const d=new Date(month+"-01T12:00:00+07:00");
@@ -199,11 +199,11 @@
 </script>
 
 <AppLayout {user} group="guru-kelas">
- <main class="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
+ <div class="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
   <header class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
    <div class="min-w-0">
     <a href={"/app/guru/kelas/"+kelas?.id} use:inertia class="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-neutral-500 hover:text-brand-700 dark:text-neutral-400 dark:hover:text-brand-400"><ArrowLeft size={15}/> Kembali ke kelas</a>
-    <p class="mt-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-700 dark:text-brand-400">Monitoring pembelajaran / Rekap absensi</p>
+    <p class="mt-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-gold-700 dark:text-gold-300">Monitoring pembelajaran / Rekap absensi</p>
     <h1 class="mt-1 text-[28px] font-semibold tracking-[-0.025em] text-neutral-950 dark:text-white">{kelas?.nama_kelas||"Rekap kelas"}</h1>
     <p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">{kelas?.level||"Kelas"} · {santri.length} santri aktif · {pertemuan_list.length} pertemuan tercatat sepanjang riwayat</p>
    </div>
@@ -336,7 +336,7 @@
   <section class={surface+" overflow-hidden"} aria-labelledby="ledger-title">
    <div class="flex flex-wrap items-start justify-between gap-4 px-5 py-5 sm:px-6">
     <div>
-     <p class="text-[11px] font-semibold uppercase tracking-[0.11em] text-brand-700 dark:text-brand-400">Buku absensi bulanan</p>
+     <p class="text-[11px] font-semibold uppercase tracking-[0.11em] text-gold-700 dark:text-gold-300">Buku absensi bulanan</p>
      <h2 id="ledger-title" class="mt-1 text-lg font-semibold text-neutral-950 dark:text-white">Rekap per santri</h2>
      <p class="mt-1 text-xs text-neutral-500 dark:text-neutral-400">Persentase dihitung dari status yang sudah dicatat pada periode terpilih. Klik status untuk mengubah, atau ikon catatan untuk melihat materi.</p>
     </div>
@@ -380,7 +380,7 @@
           <span class="block truncate font-semibold text-neutral-900 dark:text-white">{s.nama}</span><span class="block truncate text-[11px] font-normal text-neutral-500">{s.id_mahasantri}</span>
          </th>
          <td class={"px-3 py-3 text-right font-semibold tabular-nums "+rateTone(s.rate)}>{s.rate===null?"—":s.rate+"%"}</td>
-         <td class="px-3 py-3 text-right font-mono text-[11px] tabular-nums text-neutral-600 dark:text-neutral-300">{statusKeys.map(k=>s.counts[k]).join("/")}</td>
+         <td class="px-3 py-3 text-right tabular-nums lining-nums text-[11px] text-neutral-600 dark:text-neutral-300">{statusKeys.map(k=>s.counts[k]).join("/")}</td>
          {#each filteredMeetings as p (p.id)}
           {@const key=`${s.id}:${p.id}`}
           {@const entry=absensi[key]}
@@ -419,7 +419,7 @@
    </div>
   </section>
   <p class="pb-3 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">Catatan: data hanya menampilkan santri aktif yang masih berada pada kelas ini, mengikuti cakupan rekap sebelumnya. Persentase hadir hanya menghitung status “hadir” dari absensi yang tercatat; “telat” dipantau terpisah. Export CSV berisi satu baris per santri per pertemuan dan mencakup catatan serta batas materi.</p>
- </main>
+ </div>
 
 	{#if catatanModal}
 		<div class="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -440,7 +440,7 @@
 					{#if kelas?.materi_individual}
 						{#if canEdit && butuhBatasMateri(catatanModal.status)}
 							<label class="block text-sm font-medium text-neutral-700 dark:text-neutral-300">Batas materi
-								<input bind:value={catatanModal.batasMateri} placeholder="Batas materi *" class="mt-1.5 w-full rounded-xl border border-neutral-300 bg-neutral-100/80 px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/20 dark:border-neutral-700/80 dark:bg-neutral-800/50 dark:text-white" />
+								<input bind:value={catatanModal.batasMateri} placeholder="Batas materi *" class="mt-1.5 w-full rounded-xl border border-neutral-300 bg-neutral-100/80 px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-gold-500 focus:ring-2 focus:ring-gold-500/35 dark:border-neutral-700/80 dark:bg-neutral-800/50 dark:text-white" />
 							</label>
 						{:else}
 							<div>
@@ -450,13 +450,13 @@
 						{/if}
 					{/if}
 					<label class="block text-sm font-medium text-neutral-700 dark:text-neutral-300">Catatan
-						<textarea bind:value={catatanModal.catatan} readonly={!canEdit} placeholder="Catatan absensi mahasantri..." rows="4" class="mt-1.5 w-full resize-none rounded-xl border border-neutral-300 bg-neutral-100/80 px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/20 dark:border-neutral-700/80 dark:bg-neutral-800/50 dark:text-white"></textarea>
+						<textarea bind:value={catatanModal.catatan} readonly={!canEdit} placeholder="Catatan absensi mahasantri..." rows="4" class="mt-1.5 w-full resize-none rounded-xl border border-neutral-300 bg-neutral-100/80 px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-gold-500 focus:ring-2 focus:ring-gold-500/35 dark:border-neutral-700/80 dark:bg-neutral-800/50 dark:text-white"></textarea>
 					</label>
 				</div>
 
 				<div class="mt-5 flex justify-end gap-2">
 					<button onclick={() => (catatanModal = null)} class="rounded-xl border border-neutral-300 px-4 py-2.5 text-sm font-medium text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700/80 dark:text-neutral-300 dark:hover:bg-neutral-800">Tutup</button>
-					{#if canEdit}<button onclick={saveCatatan} disabled={isSavingCatatan} class="rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-brand-500 dark:hover:bg-brand-400">{isSavingCatatan ? "Menyimpan..." : "Simpan"}</button>{/if}
+					{#if canEdit}<button onclick={saveCatatan} disabled={isSavingCatatan} class="rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400">{isSavingCatatan ? "Menyimpan..." : "Simpan"}</button>{/if}
 				</div>
 			</div>
 		</div>

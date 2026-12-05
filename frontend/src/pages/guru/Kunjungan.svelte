@@ -9,7 +9,7 @@
 
 	const fmt = (n: number) => n.toFixed(2).replace(".", ",");
 	const BADGE: Record<string, { label: string; cls: string }> = {
-		terkirim: { label: "Baru", cls: "bg-brand-600 text-white" },
+		terkirim: { label: "Baru", cls: "bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 text-white" },
 		dibaca: { label: "Belum ditanggapi", cls: "bg-amber-500/10 text-amber-700 dark:text-amber-400" },
 		ditanggapi: { label: "Sudah ditanggapi", cls: "bg-green-500/10 text-green-700 dark:text-green-400" },
 	};
@@ -18,7 +18,7 @@
 <AppLayout {user} group="guru-kunjungan">
 	<div class="max-w-3xl mx-auto px-4 sm:px-6 py-8 space-y-6">
 		<header>
-			<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight">Hasil Kunjungan</h1>
+			<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white tracking-tight">Hasil Kunjungan</h1>
 			<p class="mt-2 text-neutral-600 dark:text-neutral-400">Penilaian dan catatan dari Koordinator Guru setelah kunjungan kelas.</p>
 		</header>
 		{#if error}<div class="rounded-xl bg-red-500/10 border border-red-500/20 p-4 text-sm font-medium text-red-700 dark:text-red-400">{error}</div>{/if}

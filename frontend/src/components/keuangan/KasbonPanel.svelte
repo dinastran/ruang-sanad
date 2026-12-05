@@ -20,7 +20,7 @@
 		return new Date(y, m - 1, 1).toLocaleDateString("id-ID", { month: "long", year: "numeric" });
 	};
 	const tanggalPanjang = (t: string) => (t ? new Date(t + "T00:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "");
-	const inputClass = "w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/15 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white";
+	const inputClass = "w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 outline-none focus:border-gold-500 focus:ring-2 focus:ring-gold-500/35 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white";
 	const hariIni = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
 
 	function bulanSetelah(b: string): string {
@@ -104,7 +104,7 @@
 				<div class="flex gap-2">
 					<label class="flex items-center gap-1.5 text-xs text-neutral-600 dark:text-neutral-400"><input type="checkbox" bind:checked={tampilSemua} /> Tampilkan lunas/dibatalkan</label>
 					{#if canEdit && !form}
-						<button onclick={mulaiTambah} class="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-700"><Plus size="16" /> Catat kasbon</button>
+						<button onclick={mulaiTambah} class="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-800"><Plus size="16" /> Catat kasbon</button>
 					{/if}
 				</div>
 			</div>
@@ -145,7 +145,7 @@
 						</p>
 						<div class="flex gap-2">
 							<button onclick={() => (form = null)} class="rounded-lg px-3 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800">Batal</button>
-							<button onclick={simpan} disabled={busy || !formValid} class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">Simpan kasbon</button>
+							<button onclick={simpan} disabled={busy || !formValid} class="rounded-lg bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50">Simpan kasbon</button>
 						</div>
 					</div>
 				</div>
@@ -170,7 +170,7 @@
 									<p class="font-medium text-neutral-900 dark:text-white">{k.guru_nama}</p>
 									<p class="text-xs text-neutral-500">{tanggalPanjang(k.tanggal)}{k.keterangan ? ` · ${k.keterangan}` : ""}</p>
 								</td>
-								<td class="px-3 py-2.5 text-right font-mono">{rupiah(k.nominal)}</td>
+								<td class="px-3 py-2.5 text-right tabular-nums lining-nums">{rupiah(k.nominal)}</td>
 								<td class="px-3 py-2.5 text-xs text-neutral-600 dark:text-neutral-400">
 									{#if editID === k.id}
 										<div class="space-y-1.5">
@@ -185,16 +185,16 @@
 										{k.cicilan > 0 ? `${rupiah(k.cicilan)}/bulan` : "Sekaligus"}<br />mulai {namaBulan(k.mulai_bulan)}
 									{/if}
 								</td>
-								<td class="px-3 py-2.5 text-right font-mono">{rupiah(k.terpotong)}</td>
+								<td class="px-3 py-2.5 text-right tabular-nums lining-nums">{rupiah(k.terpotong)}</td>
 								<td class="px-3 py-2.5 text-right">
-									<p class="font-mono font-semibold text-neutral-900 dark:text-white">{rupiah(Math.max(k.sisa, 0))}</p>
+									<p class="tabular-nums lining-nums font-semibold text-neutral-900 dark:text-white">{rupiah(Math.max(k.sisa, 0))}</p>
 									<span class="mt-0.5 inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold {statusClass(k.status)}">{k.status}</span>
 								</td>
 								<td class="px-3 py-2.5 text-right whitespace-nowrap">
 									{#if canEdit && k.status === "berjalan"}
 										{#if editID === k.id}
 											<button onclick={() => (editID = null)} class="rounded-lg px-2.5 py-1.5 text-xs font-medium text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800">Batal</button>
-											<button onclick={() => simpanEdit(k)} disabled={busy || (edit.cara === "cicil" && !(Number(edit.cicilan) > 0))} class="rounded-lg bg-brand-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50">Simpan</button>
+											<button onclick={() => simpanEdit(k)} disabled={busy || (edit.cara === "cicil" && !(Number(edit.cicilan) > 0))} class="rounded-lg bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-brand-800 disabled:opacity-50">Simpan</button>
 										{:else}
 											<button onclick={() => mulaiEdit(k)} class="rounded-lg px-2.5 py-1.5 text-xs font-medium text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800">Ubah cicilan</button>
 											{#if k.terpotong === 0}<button onclick={() => batalkan(k)} disabled={busy} class="rounded-lg px-2.5 py-1.5 text-xs font-medium text-error hover:bg-error/10">Batalkan</button>{/if}

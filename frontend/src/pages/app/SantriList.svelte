@@ -197,14 +197,14 @@
 			</div>
 			<div class="flex items-start justify-between gap-4 flex-wrap">
 				<div>
-					<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white mb-2 tracking-tight">Data Santri</h1>
+					<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white mb-2 tracking-tight">Data Santri</h1>
 					<p class="text-neutral-600 dark:text-neutral-400">Total {total} santri</p>
 				</div>
 				{#if canEdit}
 					<a
 						href="/app/santri/new"
 						use:inertia
-						class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold transition-all dark:bg-brand-500 dark:hover:bg-brand-400 shadow-lg shadow-brand-600/25"
+						class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white font-semibold transition-all dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 shadow-lg shadow-brand-600/25"
 					>
 						<Plus class="w-4 h-4" />
 						Tambah Santri
@@ -243,7 +243,7 @@
 						<p class="mt-0.5 text-xs text-neutral-600 dark:text-neutral-400">Inventaris lintas status untuk ID kosong, salah format, atau terduplikasi.</p>
 					</div>
 				</div>
-				<span class="self-start rounded-lg bg-warning/10 px-3 py-1.5 font-mono text-sm font-semibold text-warning sm:self-auto">{totalIDBermasalah}</span>
+				<span class="self-start rounded-lg bg-warning/10 px-3 py-1.5 tabular-nums lining-nums text-sm font-semibold text-warning sm:self-auto">{totalIDBermasalah}</span>
 			</a>
 		{/if}
 
@@ -256,7 +256,7 @@
 					type="text"
 					bind:value={searchQuery}
 					placeholder="Cari nama santri..."
-					class="w-full pl-12 pr-4 py-3 rounded-xl bg-white dark:bg-neutral-925/50 border border-neutral-200/80 dark:border-white/[0.06] text-neutral-900 dark:text-white placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-brand-400/40 transition-all"
+					class="w-full pl-12 pr-4 py-3 rounded-xl bg-white dark:bg-neutral-925/50 border border-neutral-200/80 dark:border-white/[0.06] text-neutral-900 dark:text-white placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-gold-500/35 transition-all"
 				/>
 			</div>
 		</form>
@@ -370,7 +370,7 @@
 					{#each Array.from({ length: totalPages }, (_, i) => i + 1) as p}
 						<button
 							onclick={() => goToPage(p)}
-							class="w-9 h-9 rounded-lg text-sm font-medium transition-all {p === page ? 'bg-brand-600 text-white dark:bg-brand-500 shadow-lg shadow-brand-600/25' : 'border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'}"
+							class="w-9 h-9 rounded-lg text-sm font-medium transition-all {p === page ? 'bg-brand-700 text-white dark:bg-gold-500 dark:text-neutral-950 shadow-lg shadow-brand-600/25' : 'border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'}"
 						>
 							{p}
 						</button>

@@ -26,7 +26,7 @@
 	}
 	let sourceName = $derived(sources.find((s) => s.id === filters.source)?.nama ?? "");
 
-	const control = "inline-flex h-9 items-center gap-2 rounded-md border border-neutral-200 bg-white px-3 text-sm text-neutral-800 transition-colors duration-150 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-white/10 dark:bg-neutral-925 dark:text-neutral-200 dark:hover:bg-white/[0.04]";
+	const control = "inline-flex h-9 items-center gap-2 rounded-md border border-neutral-200 bg-white px-3 text-sm text-neutral-800 transition-colors duration-150 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:border-white/10 dark:bg-neutral-925 dark:text-neutral-200 dark:hover:bg-white/[0.04]";
 </script>
 
 <div class="space-y-3">
@@ -46,7 +46,7 @@
 					<label class="relative block">
 						<span class="sr-only">Cari kampanye</span>
 						<Search size={14} class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-400" />
-						<input type="search" bind:value={query} placeholder="Cari kampanye" class="h-8 w-full rounded-md border border-neutral-200 bg-neutral-50 pl-8 pr-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 dark:border-white/10 dark:bg-neutral-950 dark:text-white" />
+						<input type="search" bind:value={query} placeholder="Cari kampanye" class="h-8 w-full rounded-md border border-neutral-200 bg-neutral-50 pl-8 pr-2 text-sm focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/35 dark:border-white/10 dark:bg-neutral-950 dark:text-white" />
 					</label>
 					<ul class="mt-2 max-h-64 overflow-y-auto">
 						{#each shown as c (c.id)}

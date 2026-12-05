@@ -412,7 +412,7 @@
 				aria-label="Tambah hitungan. {jumlah} dari {target}"
 				onpointerdown={onPointerDown}
 				onkeydown={onTapKey}
-				class="tap-area relative mt-4 grid w-full select-none place-items-center rounded-[2rem] py-4 outline-none focus-visible:ring-2 focus-visible:ring-brand-400 {fokus ? 'flex-1' : ''}"
+				class="tap-area relative mt-4 grid w-full select-none place-items-center rounded-[2rem] py-4 outline-none focus-visible:ring-2 focus-visible:ring-gold-500 {fokus ? 'flex-1' : ''}"
 			>
 				{#key rayakanKey}
 					{#if rayakanKey > 0}
@@ -511,14 +511,14 @@
 		<form class="space-y-4" onsubmit={simpanTarget}>
 			<div class="flex flex-wrap gap-2">
 				{#each [33, 99, 100, 300, 1000] as t}
-					<button type="button" onclick={() => (targetInput = t)} class="h-11 rounded-full px-4 text-sm font-medium tabular-nums {targetInput === t ? 'bg-brand-600 text-white dark:bg-brand-300 dark:text-brand-950' : 'bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200'}">{t}</button>
+					<button type="button" onclick={() => (targetInput = t)} class="h-11 rounded-full px-4 text-sm font-medium tabular-nums {targetInput === t ? 'bg-brand-700 text-white dark:bg-gold-500 dark:text-neutral-950' : 'bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200'}">{t}</button>
 				{/each}
 			</div>
 			<label class="block text-sm font-medium text-neutral-700 dark:text-neutral-300">
 				Target lain
 				<input type="number" inputmode="numeric" min="1" max="100000" bind:value={targetInput} class="mt-1.5 w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2.5 text-base dark:border-neutral-700 dark:bg-neutral-950 dark:text-white" />
 			</label>
-			<button type="submit" class="h-12 w-full rounded-xl bg-brand-600 font-semibold text-white dark:bg-brand-300 dark:text-brand-950">Simpan target</button>
+			<button type="submit" class="h-12 w-full rounded-xl bg-brand-700 font-semibold text-white dark:bg-gold-500 dark:text-neutral-950">Simpan target</button>
 		</form>
 	</Sheet>
 
@@ -543,7 +543,7 @@
 				<input type="number" inputmode="numeric" min="1" max="100000" bind:value={targetHarianInput} class="mt-1.5 w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2.5 text-base dark:border-neutral-700 dark:bg-neutral-950 dark:text-white" />
 			</label>
 			<p class="mt-1.5 text-xs text-neutral-500">Hari dihitung untuk streak bila total hari itu mencapai target ini.</p>
-			<button type="submit" class="mt-4 h-12 w-full rounded-xl bg-brand-600 font-semibold text-white dark:bg-brand-300 dark:text-brand-950">Simpan target harian</button>
+			<button type="submit" class="mt-4 h-12 w-full rounded-xl bg-brand-700 font-semibold text-white dark:bg-gold-500 dark:text-neutral-950">Simpan target harian</button>
 		</form>
 	</Sheet>
 
@@ -575,7 +575,7 @@
 			{#if r.paket.rujukan}<p class="mt-2 text-xs text-neutral-500">Rujukan: {r.paket.rujukan}</p>{/if}
 			<div class="mt-5 grid grid-cols-2 gap-2">
 				<button type="button" onclick={() => (ringkasanOpen = false)} class="inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-neutral-100 text-sm font-semibold text-neutral-800 dark:bg-neutral-800 dark:text-neutral-100"><RotateCcw size={15} aria-hidden="true" /> Ulangi</button>
-				<a href="/app/tasbih/dashboard" use:inertia class="grid h-12 place-items-center rounded-xl bg-brand-600 text-sm font-semibold text-white dark:bg-brand-300 dark:text-brand-950">Lihat progres</a>
+				<a href="/app/tasbih/dashboard" use:inertia class="grid h-12 place-items-center rounded-xl bg-brand-700 text-sm font-semibold text-white dark:bg-gold-500 dark:text-neutral-950">Lihat progres</a>
 			</div>
 		{/if}
 	</Sheet>

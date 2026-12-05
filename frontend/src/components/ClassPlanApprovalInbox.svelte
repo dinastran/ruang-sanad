@@ -86,21 +86,21 @@
 				</div>
 				<div>
 					{#if mode!=="coordinator" && plan.status==="draft"}
-						<button type="button" onclick={()=>submit(plan,"submit")} disabled={busy!==null} class="rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Ajukan</button>
+						<button type="button" onclick={()=>submit(plan,"submit")} disabled={busy!==null} class="rounded-lg bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Ajukan</button>
 					{:else if mode==="coordinator" && plan.status==="pending_coordinator"}
-						<button type="button" onclick={()=>submit(plan,"coordinator_confirm")} disabled={busy!==null} class="rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Konfirmasi guru</button>
+						<button type="button" onclick={()=>submit(plan,"coordinator_confirm")} disabled={busy!==null} class="rounded-lg bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Konfirmasi guru</button>
 					{:else if mode!=="coordinator" && plan.status==="pending_admin" && !plan.admin_approved_by}
-						<button type="button" onclick={()=>submit(plan,"admin_approve")} disabled={busy!==null} class="rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Approve</button>
+						<button type="button" onclick={()=>submit(plan,"admin_approve")} disabled={busy!==null} class="rounded-lg bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Approve</button>
 					{:else if mode!=="coordinator" && plan.status==="pending_admin" && plan.admin_approved_by && plan.reserved_count===0}
-						<button type="button" onclick={()=>submit(plan,"reserve")} disabled={busy!==null} class="rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Reservasi kandidat</button>
+						<button type="button" onclick={()=>submit(plan,"reserve")} disabled={busy!==null} class="rounded-lg bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Reservasi kandidat</button>
 					{:else if mode!=="coordinator" && plan.status==="pending_admin" && plan.admin_approved_by && plan.reserved_count===plan.student_count && plan.reserved_count>0}
 						<div class="flex flex-wrap gap-2">
-							<button type="button" onclick={()=>submit(plan,"activate")} disabled={busy!==null} class="rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Aktifkan kelas</button>
+							<button type="button" onclick={()=>submit(plan,"activate")} disabled={busy!==null} class="rounded-lg bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Aktifkan kelas</button>
 							<button type="button" onclick={()=>submit(plan,"cancel")} disabled={busy!==null} class="rounded-lg border border-red-300 px-3 py-2 text-xs font-semibold text-red-700 disabled:opacity-50">Batalkan dan lepas reservasi</button>
 						</div>
 					{:else if plan.status==="pending_exception" && mode==="super_admin"}
 						<div class="flex flex-wrap gap-2">
-							<button type="button" onclick={()=>submit(plan,"exception_approve")} disabled={busy!==null} class="rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Setujui exception</button>
+							<button type="button" onclick={()=>submit(plan,"exception_approve")} disabled={busy!==null} class="rounded-lg bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Setujui exception</button>
 							<button type="button" onclick={()=>submit(plan,"exception_reject")} disabled={busy!==null} class="rounded-lg border border-red-300 px-3 py-2 text-xs font-semibold text-red-700 disabled:opacity-50">Tolak</button>
 						</div>
 					{:else if plan.status==="pending_exception"}

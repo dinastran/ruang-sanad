@@ -23,7 +23,7 @@
 	let form = $state(kosong());
 	let menyimpan = $state(false);
 
-	const inputCls = "w-full rounded-lg border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/15 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white";
+	const inputCls = "w-full rounded-lg border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 outline-none focus:border-gold-500 focus:ring-2 focus:ring-gold-500/35 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white";
 	const rupiah = (n: number) => "Rp" + (n ?? 0).toLocaleString("id-ID");
 
 	function tambah() {
@@ -81,7 +81,7 @@
 				<label class="flex items-center gap-1.5 text-xs text-neutral-600 dark:text-neutral-400"><input type="checkbox" bind:checked={form.is_aktif} /> Aktif</label>
 				<div class="ml-auto flex gap-2">
 					<button type="button" onclick={() => (terbuka = false)} class="rounded-lg px-3 py-1.5 text-xs text-neutral-500">Batal</button>
-					<button disabled={menyimpan} class="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{editID ? "Simpan" : "Tambah"}</button>
+					<button disabled={menyimpan} class="rounded-lg bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{editID ? "Simpan" : "Tambah"}</button>
 				</div>
 			</div>
 		</form>

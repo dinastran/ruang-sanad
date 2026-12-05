@@ -1,57 +1,294 @@
-/* Font Arab untuk teks dzikir (tasbih). Fallback ke font Arab sistem bila offline. */
-@import url("https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap");
+/* Font: Inter (UI), Playfair Display (judul), Amiri (teks Arab tasbih). Fallback sistem bila offline. */
+@import url("https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap");
 @import "tailwindcss";
 
 /* Scan templates folder for class usage */
 @source "../../templates/**/*.{html,eta,templ}";
 
 /*
- * Laju Go — Design System
- * ========================
- * "Laju" means "speed" in Indonesian/Malay.
- *
- * Primary:   Electric Cyan-Teal  →  speed, velocity, data flow
- * Secondary: Electric Violet       →  innovation, premium, dev audience
- * Neutral:   Cool navy-tinted grays (never pure black/gray)
- *
- * Dark mode is the primary experience (>85% of dev users).
- * Light mode is supported via the .dark class strategy.
- *
- * Color philosophy: one saturated accent per viewport.
- * Treat accent colors like a highlighter pen you only get to use once.
+ * Ruang Sanad: tema dashboard
+ * Sumber: design system Ruang Sanad (teal tua, emas kaligrafi, krem kertas;
+ * Playfair Display + Inter). Nama skala Tailwind lama dipertahankan agar semua
+ * halaman ikut berganti tanpa mengubah class: neutral = krem ke teal tinta,
+ * brand = teal, secondary/primary = emas. Lightness tiap langkah disamakan
+ * dengan skala lama supaya pasangan kontras yang ada tetap berlaku.
+ * Mode gelap: permukaan teal tua, teks krem dan sage.
  */
 
 @theme {
-    /* Typography */
-    --font-family-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
     --font-arab: "Amiri", "Noto Naskh Arabic", "Scheherazade New", "Traditional Arabic", serif;
-    --font-family-mono: "JetBrains Mono", "Fira Code", "SF Mono", ui-monospace, monospace;
+    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-    /* Brand: Electric Cyan-Teal — the color of velocity */
-    --color-brand-50:  #ecfeff;
-    --color-brand-100: #cffafe;
-    --color-brand-200: #a5f3fc;
-    --color-brand-300: #67e8f9;
-    --color-brand-400: #22d3ee;   /* ★ PRIMARY — buttons, links, focus rings */
-    --color-brand-500: #06b6d4;   /* active/pressed state */
-    --color-brand-600: #0891b2;
-    --color-brand-700: #0e7490;
-    --color-brand-800: #155e75;
-    --color-brand-900: #164e63;
-    --color-brand-950: #083344;
+    --color-white: #fefbf7;
 
-    /* Secondary: Electric Violet — innovation, dev audience trust */
-    --color-secondary-50:  #faf5ff;
-    --color-secondary-100: #f3e8ff;
-    --color-secondary-200: #e9d5ff;
-    --color-secondary-300: #d8b4fe;
-    --color-secondary-400: #c084fc;
-    --color-secondary-500: #a855f7;
-    --color-secondary-600: #9333ea;
-    --color-secondary-700: #7e22ce;
-    --color-secondary-800: #6b21a8;
-    --color-secondary-900: #581c87;
-    --color-secondary-950: #3b0764;
+    /* neutral */
+    --color-neutral-50: #fcf6ea;
+    --color-neutral-100: #f5ecda;
+    --color-neutral-200: #e6dfd0;
+    --color-neutral-300: #c7d1c8;
+    --color-neutral-400: #849e9e;
+    --color-neutral-500: #4a6f70;
+    --color-neutral-600: #2e6466;
+    --color-neutral-700: #16484a;
+    --color-neutral-800: #0f3537;
+    --color-neutral-850: #103133;
+    --color-neutral-900: #0d2a2c;
+    --color-neutral-925: #092425;
+    --color-neutral-950: #061d1f;
+    /* brand */
+    --color-brand-50: #edfafa;
+    --color-brand-100: #d7f1f1;
+    --color-brand-200: #b6e1e1;
+    --color-brand-300: #90caca;
+    --color-brand-400: #6aafb0;
+    --color-brand-500: #3b8183;
+    --color-brand-600: #225d5e;
+    --color-brand-700: #16484a;
+    --color-brand-800: #0f3537;
+    --color-brand-900: #08292b;
+    --color-brand-950: #051c1e;
+    /* gold */
+    --color-gold-50: #fcf6e8;
+    --color-gold-100: #f1e7cc;
+    --color-gold-200: #e7d6ab;
+    --color-gold-300: #d9c48c;
+    --color-gold-400: #c9ae68;
+    --color-gold-500: #b79947;
+    --color-gold-600: #9c7f35;
+    --color-gold-700: #7f6528;
+    --color-gold-800: #654f20;
+    --color-gold-900: #4e3d1b;
+    --color-gold-950: #332710;
+    /* indigo */
+    --color-indigo-50: #eff3f7;
+    --color-indigo-100: #e2e8f1;
+    --color-indigo-200: #c9d5e6;
+    --color-indigo-300: #a6bbd7;
+    --color-indigo-400: #7899c3;
+    --color-indigo-500: #557eb2;
+    --color-indigo-600: #3a68a1;
+    --color-indigo-700: #2f588b;
+    --color-indigo-800: #284870;
+    --color-indigo-900: #273e5b;
+    --color-indigo-950: #172434;
+    /* violet */
+    --color-violet-50: #f5f4f8;
+    --color-violet-100: #edebf3;
+    --color-violet-200: #ded9e9;
+    --color-violet-300: #c5bcd9;
+    --color-violet-400: #a596c4;
+    --color-violet-500: #8b75b3;
+    --color-violet-600: #795fa4;
+    --color-violet-700: #6a5292;
+    --color-violet-800: #584479;
+    --color-violet-900: #483963;
+    --color-violet-950: #2e2340;
+    /* purple */
+    --color-purple-50: #f8f6fa;
+    --color-purple-100: #f0ebf4;
+    --color-purple-200: #e3dbeb;
+    --color-purple-300: #cfbfdd;
+    --color-purple-400: #b296c7;
+    --color-purple-500: #9b77b6;
+    --color-purple-600: #8860a4;
+    --color-purple-700: #74518d;
+    --color-purple-800: #604474;
+    --color-purple-900: #4e385d;
+    --color-purple-950: #342341;
+    /* pink */
+    --color-pink-50: #f9f4f5;
+    --color-pink-100: #f5ebee;
+    --color-pink-200: #edd7de;
+    --color-pink-300: #e1b8c7;
+    --color-pink-400: #cf8ea7;
+    --color-pink-500: #c27694;
+    --color-pink-600: #ae6281;
+    --color-pink-700: #94526d;
+    --color-pink-800: #7a445a;
+    --color-pink-900: #653b4c;
+    --color-pink-950: #3c202b;
+    /* fuchsia */
+    --color-fuchsia-50: #fbf6f9;
+    --color-fuchsia-100: #f6ebf2;
+    --color-fuchsia-200: #eed8e5;
+    --color-fuchsia-300: #e3bad4;
+    --color-fuchsia-400: #d493be;
+    --color-fuchsia-500: #c476ab;
+    --color-fuchsia-600: #ab6093;
+    --color-fuchsia-700: #8e507b;
+    --color-fuchsia-800: #754265;
+    --color-fuchsia-900: #603953;
+    --color-fuchsia-950: #3e2135;
+    /* cyan */
+    --color-cyan-50: #f3fcfc;
+    --color-cyan-100: #e0f5f6;
+    --color-cyan-200: #c6ecee;
+    --color-cyan-300: #a1e0e3;
+    --color-cyan-400: #7ccace;
+    --color-cyan-500: #6ab1b5;
+    --color-cyan-600: #528f92;
+    --color-cyan-700: #427275;
+    --color-cyan-800: #385d5f;
+    --color-cyan-900: #304d4f;
+    --color-cyan-950: #1d3334;
+    /* teal */
+    --color-teal-50: #f5fbfb;
+    --color-teal-100: #ddf5f3;
+    --color-teal-200: #beece8;
+    --color-teal-300: #9aded9;
+    --color-teal-400: #7ac6c1;
+    --color-teal-500: #6aaea9;
+    --color-teal-600: #548c88;
+    --color-teal-700: #456f6c;
+    --color-teal-800: #385956;
+    --color-teal-900: #304a48;
+    --color-teal-950: #1b2c2b;
+    /* lime */
+    --color-lime-50: #f8fcf2;
+    --color-lime-100: #eff8e2;
+    --color-lime-200: #e2f2c8;
+    --color-lime-300: #d0e8a8;
+    --color-lime-400: #bbd789;
+    --color-lime-500: #a4c074;
+    --color-lime-600: #82985a;
+    --color-lime-700: #637445;
+    --color-lime-800: #4f5c39;
+    --color-lime-900: #434d32;
+    --color-lime-950: #242a18;
+    /* red */
+    --color-red-50: #fbf4f2;
+    --color-red-100: #f7e5e1;
+    --color-red-200: #f1d1c9;
+    --color-red-300: #eab0a3;
+    --color-red-400: #df836f;
+    --color-red-500: #d5654e;
+    --color-red-600: #c25039;
+    --color-red-700: #a2422f;
+    --color-red-800: #853829;
+    --color-red-900: #6e3326;
+    --color-red-950: #3a1811;
+    /* rose */
+    --color-rose-50: #faf3f2;
+    --color-rose-100: #f7e7e6;
+    --color-rose-200: #f0d4d2;
+    --color-rose-300: #e8b1ae;
+    --color-rose-400: #dd8784;
+    --color-rose-500: #d36868;
+    --color-rose-600: #c15556;
+    --color-rose-700: #a24646;
+    --color-rose-800: #873c3c;
+    --color-rose-900: #723534;
+    --color-rose-950: #3f1a1a;
+    /* orange */
+    --color-orange-50: #fef7f3;
+    --color-orange-100: #feece2;
+    --color-orange-200: #f9d6c3;
+    --color-orange-300: #f5bb9b;
+    --color-orange-400: #e8986b;
+    --color-orange-500: #e1854f;
+    --color-orange-600: #cf7237;
+    --color-orange-700: #a95a28;
+    --color-orange-800: #854823;
+    --color-orange-900: #6a3c21;
+    --color-orange-950: #381e0e;
+    /* amber */
+    --color-amber-50: #fffaf1;
+    --color-amber-100: #fff0d9;
+    --color-amber-200: #ffe1b0;
+    --color-amber-300: #fccf89;
+    --color-amber-400: #efbd6e;
+    --color-amber-500: #dbab5b;
+    --color-amber-600: #b88b40;
+    --color-amber-700: #926b26;
+    --color-amber-800: #75551e;
+    --color-amber-900: #5f471d;
+    --color-amber-950: #35260b;
+    /* yellow */
+    --color-yellow-50: #fefbf0;
+    --color-yellow-100: #fff6d9;
+    --color-yellow-200: #ffecb7;
+    --color-yellow-300: #f9dd91;
+    --color-yellow-400: #eacc77;
+    --color-yellow-500: #d5ba6d;
+    --color-yellow-600: #ae9655;
+    --color-yellow-700: #84713d;
+    --color-yellow-800: #6a5b31;
+    --color-yellow-900: #584c2b;
+    --color-yellow-950: #312a14;
+    /* green */
+    --color-green-50: #f4fbf7;
+    --color-green-100: #e6f8ec;
+    --color-green-200: #cef0db;
+    --color-green-300: #a7e6c0;
+    --color-green-400: #76d29f;
+    --color-green-500: #5bbc88;
+    --color-green-600: #489c6f;
+    --color-green-700: #3b7a58;
+    --color-green-800: #336047;
+    --color-green-900: #2c4e3b;
+    --color-green-950: #152b1f;
+    /* emerald */
+    --color-emerald-50: #f1fbf6;
+    --color-emerald-100: #def5ea;
+    --color-emerald-200: #c1ebd7;
+    --color-emerald-300: #9bddbf;
+    --color-emerald-400: #73c7a3;
+    --color-emerald-500: #60b08f;
+    --color-emerald-600: #4d8e73;
+    --color-emerald-700: #3f715c;
+    --color-emerald-800: #335a49;
+    --color-emerald-900: #2b493c;
+    --color-emerald-950: #172921;
+    /* blue */
+    --color-blue-50: #f1f6f9;
+    --color-blue-100: #deebf1;
+    --color-blue-200: #c5dce8;
+    --color-blue-300: #9ec8dc;
+    --color-blue-400: #67aaca;
+    --color-blue-500: #3192bb;
+    --color-blue-600: #007ca9;
+    --color-blue-700: #006a97;
+    --color-blue-800: #00577a;
+    --color-blue-900: #054961;
+    --color-blue-950: #0d2d3b;
+    /* sky */
+    --color-sky-50: #f3f9fa;
+    --color-sky-100: #e6f1f4;
+    --color-sky-200: #cae4ea;
+    --color-sky-300: #9ed0dd;
+    --color-sky-400: #6ebacc;
+    --color-sky-500: #55a7ba;
+    --color-sky-600: #3c899a;
+    --color-sky-700: #2f6d7b;
+    --color-sky-800: #2b5b66;
+    --color-sky-900: #264c54;
+    --color-sky-950: #173036;
+
+    /* secondary/primary = emas (dulu violet) */
+    --color-secondary-50: var(--color-gold-50);
+    --color-secondary-100: var(--color-gold-100);
+    --color-secondary-200: var(--color-gold-200);
+    --color-secondary-300: var(--color-gold-300);
+    --color-secondary-400: var(--color-gold-400);
+    --color-secondary-500: var(--color-gold-500);
+    --color-secondary-600: var(--color-gold-600);
+    --color-secondary-700: var(--color-gold-700);
+    --color-secondary-800: var(--color-gold-800);
+    --color-secondary-900: var(--color-gold-900);
+    --color-secondary-950: var(--color-gold-950);
+    --color-primary-50: var(--color-gold-50);
+    --color-primary-100: var(--color-gold-100);
+    --color-primary-200: var(--color-gold-200);
+    --color-primary-300: var(--color-gold-300);
+    --color-primary-400: var(--color-gold-400);
+    --color-primary-500: var(--color-gold-500);
+    --color-primary-600: var(--color-gold-600);
+    --color-primary-700: var(--color-gold-700);
+    --color-primary-800: var(--color-gold-800);
+    --color-primary-900: var(--color-gold-900);
+    --color-primary-950: var(--color-gold-950);
 
     /* Sand: khusus pencapaian (streak, level, badge) di modul Tasbih */
     --color-sand-50:  #fbf7ee;
@@ -66,105 +303,88 @@
     --color-sand-900: #3d2c1d;
     --color-sand-950: #241a11;
 
-    /* Neutral: cool navy-tinted grays — never pure black/white */
-    --color-neutral-50:  #f8fafc;
-    --color-neutral-100: #f1f5f9;
-    --color-neutral-200: #e2e8f0;
-    --color-neutral-300: #cbd5e1;
-    --color-neutral-400: #94a3b8;
-    --color-neutral-500: #64748b;
-    --color-neutral-600: #475569;
-    --color-neutral-700: #334155;
-    --color-neutral-800: #1e293b;
-    --color-neutral-850: #172033;   /* extra surface step */
-    --color-neutral-900: #0f172a;
-    --color-neutral-925: #0b111f;   /* dark mode raised */
-    --color-neutral-950: #070b16;   /* ★ dark mode base — never pure black */
+    --color-success: #2f7a5b;
+    --color-warning: #b98a1e;
+    --color-error:   #a4432f;
+    --color-info:    #2e6466;
 
-    /* Semantic — desaturated for dark mode comfort */
-    --color-success: #10b981;
-    --color-success-bg: #064e3b;
-    --color-warning: #f59e0b;
-    --color-warning-bg: #78350f;
-    --color-error:   #ef4444;
-    --color-error-bg:   #7f1d1d;
-    --color-info:    #3b82f6;
-    --color-info-bg: #1e3a8a;
+    --radius-card: 16px;
 
-    /* Accent palette — for 8 feature highlights, use sparingly */
-    --color-accent-1: #22d3ee;   /* cyan — primary brand */
-    --color-accent-2: #a78bfa;   /* violet — secondary brand */
-    --color-accent-3: #34d399;   /* mint — growth/database */
-    --color-accent-4: #f472b6;   /* pink — notifications */
-    --color-accent-5: #fb923c;   /* orange — performance */
-    --color-accent-6: #38bdf8;   /* sky — integration */
-    --color-accent-7: #a3e635;   /* lime — automation */
-    --color-accent-8: #e879f9;   /* fuchsia — premium */
+    /* Bayangan bernada teal, hanya penanda elevasi */
+    --shadow-soft: 0 1px 2px rgb(15 53 55 / 0.06), 0 8px 24px rgb(15 53 55 / 0.08);
+    --shadow-raised: 0 18px 48px rgb(15 53 55 / 0.16);
+    --shadow-button: 0 10px 26px rgb(22 72 74 / 0.28);
 
-    /* Shadows — soft, not heavy. Dark mode uses subtle highlights instead */
-    --shadow-soft:
-        0 2px 15px -3px rgba(0, 0, 0, 0.07),
-        0 10px 20px -2px rgba(0, 0, 0, 0.04);
-    --shadow-glow-brand: 0 0 40px -8px rgba(34, 211, 238, 0.4);
-    --shadow-glow-brand-lg: 0 0 80px -12px rgba(34, 211, 238, 0.5);
+    --ease-out-soft: cubic-bezier(0.22, 0.61, 0.36, 1);
 
-    /* Animations */
-    --animate-blob: blob 7s infinite;
-    --animate-shimmer: shimmer 3s linear infinite;
-
-    /* Backwards-compat alias for legacy primary-* tokens used in Dashboard/Header */
-    --color-primary-50:  var(--color-secondary-50);
-    --color-primary-100: var(--color-secondary-100);
-    --color-primary-200: var(--color-secondary-200);
-    --color-primary-300: var(--color-secondary-300);
-    --color-primary-400: var(--color-secondary-400);
-    --color-primary-500: var(--color-secondary-500);
-    --color-primary-600: var(--color-secondary-600);
-    --color-primary-700: var(--color-secondary-700);
-    --color-primary-800: var(--color-secondary-800);
-    --color-primary-900: var(--color-secondary-900);
-    --color-primary-950: var(--color-secondary-950);
+    --animate-rise: rise 480ms var(--ease-out-soft) backwards;
 }
 
 /* Dark mode class strategy */
 @variant dark (&:where(.dark, .dark *));
 
-/* Background animations */
-@keyframes blob {
-    0%   { transform: translate(0px, 0px) scale(1); }
-    33%  { transform: translate(30px, -50px) scale(1.1); }
-    66%  { transform: translate(-20px, 20px) scale(0.9); }
-    100% { transform: translate(0px, 0px) scale(1); }
+/* Mode gelap: dua langkah abu dinaikkan agar teks pendukung tetap >= 4.5:1
+   di atas permukaan teal tua (kelas lama memakai text-neutral-500 tanpa varian gelap). */
+.dark {
+    --color-neutral-400: #92abab;
+    --color-neutral-500: #7e9898;
 }
 
-@keyframes shimmer {
-    0%   { background-position: -200% 0; }
-    100% { background-position: 200% 0; }
+@keyframes rise {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
 }
 
-/* Brand gradient utilities (reusable across landing + app) */
-@utility bg-gradient-brand {
-    background-image: linear-gradient(135deg, var(--color-brand-400) 0%, var(--color-secondary-500) 100%);
+@layer base {
+    html {
+        background-color: var(--color-neutral-50);
+        color: var(--color-neutral-900);
+        scrollbar-color: var(--color-neutral-300) transparent;
+        -webkit-font-smoothing: antialiased;
+    }
+    html.dark {
+        background-color: var(--color-neutral-950);
+        color: var(--color-neutral-100);
+        scrollbar-color: var(--color-neutral-700) transparent;
+        color-scheme: dark;
+    }
+    body { font-family: var(--font-sans); }
+    /* Judul memakai Playfair; label kecil berhuruf kapital tetap Inter. */
+    h1, h2:not(.uppercase) {
+        font-family: var(--font-display);
+        font-variant-numeric: lining-nums;
+        font-weight: 600;
+        letter-spacing: -0.005em;
+        text-wrap: balance;
+    }
+    ::selection { background: var(--color-gold-100); color: var(--color-neutral-900); }
+    .dark ::selection { background: var(--color-gold-700); color: var(--color-neutral-50); }
+    input, textarea { caret-color: var(--color-gold-600); }
+    table, .tabular-nums { font-variant-numeric: lining-nums tabular-nums; }
+    /* Playfair memakai angka oldstyle bawaan; data butuh angka lining. */
+    .font-display { font-variant-numeric: lining-nums; }
+    a { text-underline-offset: 3px; text-decoration-color: var(--color-gold-500); }
 }
 
-@utility bg-gradient-hero {
-    background-image:
-        radial-gradient(ellipse 80% 60% at 50% 0%, rgba(34, 211, 238, 0.18), transparent 60%),
-        radial-gradient(ellipse 60% 40% at 80% 100%, rgba(168, 85, 247, 0.12), transparent 60%);
+/* Ornamen DS: garis emas, belah ketupat, garis emas */
+@utility ornament {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--color-gold-500);
+    &::before, &::after {
+        content: "";
+        height: 1px;
+        flex: 1;
+        background: currentColor;
+        opacity: 0.7;
+    }
 }
 
-@utility text-gradient-brand {
-    background-image: linear-gradient(135deg, var(--color-brand-300) 0%, var(--color-brand-400) 50%, var(--color-secondary-400) 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    color: transparent;
-}
-
-/* Focus ring — visible on both light and dark, brand-cyan for distinction */
+/* Cincin fokus emas: terlihat di krem maupun teal tua */
 @layer base {
     *:focus-visible {
-        outline: 2px solid var(--color-brand-400);
+        outline: 2px solid var(--color-gold-600);
         outline-offset: 2px;
         border-radius: 4px;
     }

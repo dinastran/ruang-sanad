@@ -55,7 +55,7 @@
           <option value="ready">Siap mulai</option>
         </select>
       </label>
-      <button type="submit" class="rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white">Terapkan</button>
+      <button type="submit" class="rounded-lg bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 py-2.5 text-sm font-semibold text-white">Terapkan</button>
       {#if active}
         <a href="/app/onboarding/classes" use:inertia class="flex items-center gap-1 rounded-lg border border-neutral-200 px-3 py-2.5 text-sm dark:border-white/15"><X size={14}/> Reset</a>
       {/if}

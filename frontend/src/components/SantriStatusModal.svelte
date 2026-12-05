@@ -130,11 +130,11 @@
 			<div class="grid grid-cols-2 gap-3 mb-4">
 				<label class="block">
 					<span class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Mulai cuti</span>
-					<input type="date" bind:value={cutiMulai} class="mt-1 w-full px-3 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white outline-none text-sm" />
+					<input type="date" bind:value={cutiMulai} class="mt-1 w-full px-3 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm" />
 				</label>
 				<label class="block">
 					<span class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Sampai (hari terakhir)</span>
-					<input type="date" bind:value={cutiSelesai} min={cutiMulai > hariIni() ? cutiMulai : hariIni()} class="mt-1 w-full px-3 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white outline-none text-sm" />
+					<input type="date" bind:value={cutiSelesai} min={cutiMulai > hariIni() ? cutiMulai : hariIni()} class="mt-1 w-full px-3 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm" />
 				</label>
 			</div>
 		{/if}
@@ -153,14 +153,14 @@
 			</fieldset>
 			<label class="block mb-4">
 				<span class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Keterangan {#if alasanKategori === KATEGORI_ALASAN_LAINNYA}<span class="text-red-500">*</span>{:else}<span class="normal-case tracking-normal font-normal">(opsional)</span>{/if}</span>
-				<textarea bind:value={keteranganNonaktif} rows="2" maxlength="300" placeholder={alasanKategori === KATEGORI_ALASAN_LAINNYA ? "Tuliskan alasannya" : "Detail tambahan, contoh: bentrok jam kerja shift"} class="mt-1 w-full px-3 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white outline-none text-sm"></textarea>
+				<textarea bind:value={keteranganNonaktif} rows="2" maxlength="300" placeholder={alasanKategori === KATEGORI_ALASAN_LAINNYA ? "Tuliskan alasannya" : "Detail tambahan, contoh: bentrok jam kerja shift"} class="mt-1 w-full px-3 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm"></textarea>
 			</label>
 		{/if}
 
 		{#if statusBaru === "cuti"}
 			<label class="block mb-4">
 				<span class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Alasan <span class="text-red-500">*</span></span>
-				<textarea bind:value={statusAlasan} rows="3" placeholder="Contoh: sakit, safar, melahirkan" class="mt-1 w-full px-3 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white outline-none text-sm"></textarea>
+				<textarea bind:value={statusAlasan} rows="3" placeholder="Contoh: sakit, safar, melahirkan" class="mt-1 w-full px-3 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm"></textarea>
 			</label>
 		{/if}
 
@@ -171,7 +171,7 @@
 			<button
 				onclick={submit}
 				disabled={!formValid || isLoading}
-				class="flex-1 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold transition-all dark:bg-brand-500 dark:hover:bg-brand-400 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
+				class="flex-1 px-4 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-semibold transition-all dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
 			>
 				{isLoading ? "Menyimpan..." : "Simpan Status"}
 			</button>

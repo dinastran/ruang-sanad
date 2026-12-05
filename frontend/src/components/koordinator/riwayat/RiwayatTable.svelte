@@ -94,7 +94,7 @@
 				<tr>
 					{#each KOLOM as k (k.key)}
 						<th class="p-0 text-left font-semibold" aria-sort={sortKolom === k.key ? (sortNaik ? "ascending" : "descending") : "none"}>
-							<button type="button" onclick={() => urutkan(k.key)} class="inline-flex w-full items-center gap-1 px-4 py-3 uppercase tracking-wide hover:text-neutral-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-400/60 dark:hover:text-neutral-200">
+							<button type="button" onclick={() => urutkan(k.key)} class="inline-flex w-full items-center gap-1 px-4 py-3 uppercase tracking-wide hover:text-neutral-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold-500/35 dark:hover:text-neutral-200">
 								{k.label}
 								{#if sortKolom === k.key}
 									{#if sortNaik}<ArrowUp class="h-3.5 w-3.5" />{:else}<ArrowDown class="h-3.5 w-3.5" />{/if}
@@ -119,7 +119,7 @@
 							<p class="max-w-56 truncate text-xs text-neutral-500">{r.judul || "–"}</p>
 						</td>
 						<td class="px-4 py-3"><span class="whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold {WARNA_STATUS[status].pill}">{LABEL_STATUS[status]}</span></td>
-						<td class="px-4 py-3 font-mono text-xs tabular-nums text-neutral-600 dark:text-neutral-400">{r.jam_masuk || "–"}</td>
+						<td class="px-4 py-3 tabular-nums lining-nums text-xs text-neutral-600 dark:text-neutral-400">{r.jam_masuk || "–"}</td>
 						<td class="px-4 py-3 text-neutral-700 dark:text-neutral-300">
 							<p class="max-w-72">{r.keterangan || "–"}</p>
 							{#if r.alasan && r.kegiatan !== "kunjungan"}<p class="mt-0.5 text-xs text-neutral-500">Alasan: {r.alasan}</p>{/if}

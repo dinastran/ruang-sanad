@@ -24,7 +24,7 @@
 		history.replaceState(history.state, "", url);
 	}
 
-	const inputClass = "w-full px-3.5 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700 text-sm text-neutral-900 dark:text-white outline-none focus:border-brand-400";
+	const inputClass = "w-full px-3.5 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700 text-sm text-neutral-900 dark:text-white outline-none focus:border-gold-500";
 	const STATUS: Record<string, string> = { dijadwalkan: "Dijadwalkan", terlaksana: "Terlaksana", ditunda: "Ditunda", batal: "Batal" };
 	const STATUS_COLOR: Record<string, string> = { dijadwalkan: "bg-blue-500/10 text-blue-700 dark:text-blue-400", terlaksana: "bg-green-500/10 text-green-700 dark:text-green-400", ditunda: "bg-amber-500/10 text-amber-700 dark:text-amber-400", batal: "bg-red-500/10 text-red-600 dark:text-red-400" };
 	const KIRIM: Record<string, string> = { draft: "Belum dikirim", terkirim: "Terkirim · belum dibaca", dibaca: "Dibaca guru", ditanggapi: "Ditanggapi guru" };
@@ -80,7 +80,7 @@
 					{#if k.status === "terlaksana"}<span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium {KIRIM_COLOR[k.status_kirim]}">{KIRIM[k.status_kirim]}</span>{/if}
 				</div>
 				<p class="mt-1 text-sm text-neutral-600 dark:text-neutral-400">{k.kelas_nama || "Kelas belum dipilih"}</p>
-				<p class="mt-1 text-xs text-neutral-500">{#if k.tanggal}Pelaksanaan: {k.tanggal} {k.jam}{:else if k.target_mulai}Target: {k.target_mulai}{k.target_selesai && k.target_selesai !== k.target_mulai ? ` — ${k.target_selesai}` : ""}{/if}</p>
+				<p class="mt-1 text-xs text-neutral-500">{#if k.tanggal}Pelaksanaan: {k.tanggal} {k.jam}{:else if k.target_mulai}Target: {k.target_mulai}{k.target_selesai && k.target_selesai !== k.target_mulai ? `–${k.target_selesai}` : ""}{/if}</p>
 				{#if k.tindak_lanjut.length > 0}
 					<div class="mt-2 flex flex-wrap gap-1.5">
 						{#each k.tindak_lanjut as tl (tl.id)}
@@ -108,10 +108,10 @@
 			<div class="flex items-end justify-between gap-4 flex-wrap">
 				<div>
 					<div class="flex items-center gap-2 text-sm text-neutral-500 mb-3"><a href="/app/koordinator-guru" use:inertia class="hover:text-brand-600">Koordinator Guru</a><span>/</span><span class="text-neutral-700 dark:text-neutral-300">Kunjungan</span></div>
-					<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight">Kunjungan Kelas</h1>
+					<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white tracking-tight">Kunjungan Kelas</h1>
 					<p class="mt-2 text-neutral-600 dark:text-neutral-400">Jadwalkan kunjungan, nilai pengajaran, kirim hasilnya ke guru, dan pantau tindak lanjutnya.</p>
 				</div>
-				<button onclick={openCreate} class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold"><Plus class="w-4 h-4" /> Jadwalkan</button>
+				<button onclick={openCreate} class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 hover:bg-brand-800 text-white text-sm font-semibold"><Plus class="w-4 h-4" /> Jadwalkan</button>
 			</div>
 			<div class="mt-6 -mb-6 flex gap-1 overflow-x-auto" role="tablist">
 				{#each TABS as t (t.id)}
@@ -209,7 +209,7 @@
 		<div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" role="presentation" onclick={() => (showForm = false)}>
 			<div class="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-neutral-925 border border-neutral-200 dark:border-white/[0.06] shadow-xl" role="dialog" aria-modal="true" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === "Escape" && (showForm = false)}>
 				<div class="flex items-center justify-between px-5 py-4 border-b border-neutral-200/80 dark:border-white/[0.04]">
-					<h2 class="text-lg font-bold text-neutral-900 dark:text-white">Jadwalkan Kunjungan</h2>
+					<h2 class="text-lg font-semibold text-neutral-900 dark:text-white">Jadwalkan Kunjungan</h2>
 					<button onclick={() => (showForm = false)} aria-label="Tutup" class="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-500"><X class="w-5 h-5" /></button>
 				</div>
 				<form onsubmit={(e) => { e.preventDefault(); submit(); }} class="p-5 space-y-4">
@@ -230,7 +230,7 @@
 					{#if form.status === "terlaksana"}<p class="text-xs text-neutral-500">Setelah disimpan, Anda diarahkan ke halaman detail untuk mengisi penilaian per aspek.</p>{/if}
 					<div class="pt-3 border-t border-neutral-200/80 dark:border-white/[0.04] flex justify-end gap-3">
 						<button type="button" onclick={() => (showForm = false)} class="px-4 py-2.5 rounded-xl text-sm font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800">Batal</button>
-						<button type="submit" disabled={saving || !form.guru_id} class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold disabled:opacity-50">{saving ? "Menyimpan..." : "Simpan"}</button>
+						<button type="submit" disabled={saving || !form.guru_id} class="px-5 py-2.5 rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 hover:bg-brand-800 text-white text-sm font-semibold disabled:opacity-50">{saving ? "Menyimpan..." : "Simpan"}</button>
 					</div>
 				</form>
 			</div>

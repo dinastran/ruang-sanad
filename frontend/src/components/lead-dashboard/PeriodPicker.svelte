@@ -46,7 +46,7 @@
 		const end = key === -1 ? dateOffset(-1) : todayWIB();
 		apply(key === -1 ? end : dateOffset(1 - key), end);
 	}
-	const seg = "relative rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500";
+	const seg = "relative rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500";
 	const segIdle = " text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white";
 	const segOn = " bg-white text-neutral-900 shadow-[0_0_0_1px_rgba(15,23,42,.08),0_1px_2px_rgba(15,23,42,.08)] dark:bg-neutral-800 dark:text-white dark:shadow-[0_0_0_1px_rgba(255,255,255,.08)]";
 </script>
@@ -69,7 +69,7 @@
 			<label class="text-xs font-medium text-neutral-500 dark:text-neutral-400">Sampai
 				<input type="date" bind:value={customTo} class="mt-1 block rounded-md border border-neutral-300 bg-neutral-50 px-2 py-1.5 text-sm text-neutral-900 dark:border-white/10 dark:bg-neutral-950 dark:text-white" />
 			</label>
-			<button type="submit" class="rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-700 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-950">Terapkan</button>
+			<button type="submit" class="rounded-md bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-800 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-950">Terapkan</button>
 		</form>
 	{/if}
 	{#if validation}<p role="alert" class="text-sm text-error">{validation}</p>{/if}

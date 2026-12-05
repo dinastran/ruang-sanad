@@ -16,7 +16,7 @@
 			<h2 id="sumber-title" class="text-base font-semibold text-neutral-950 dark:text-white">Sumber lead</h2>
 			<p class="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">LP atau iklan asal lead, dikenali dari teks pesan pertama. Lead masuk periode ini dan status terkininya.</p>
 		</div>
-		<a href="/app/leads/sumber" use:inertia class="rounded text-xs font-medium text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-brand-400">Atur teks pemicu</a>
+		<a href="/app/leads/sumber" use:inertia class="rounded text-xs font-medium text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:text-brand-400">Atur teks pemicu</a>
 	</div>
 	{#if total === 0}
 		<p class="py-8 text-center text-sm text-neutral-500 dark:text-neutral-400">Belum ada lead pada periode ini.</p>
@@ -35,7 +35,7 @@
 					{#each sources as s (s.id)}
 						<tr>
 							<th scope="row" class="py-2 pr-3 text-left font-normal">
-								<button type="button" onclick={() => onselect(s.id ? String(s.id) : "none")} class="block w-full rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+								<button type="button" onclick={() => onselect(s.id ? String(s.id) : "none")} class="block w-full rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500">
 									<span class={"block truncate " + (s.id ? "font-medium text-neutral-900 hover:text-brand-700 dark:text-white dark:hover:text-brand-400" : "text-neutral-500 dark:text-neutral-400")}>{s.nama}</span>
 									<span class="mt-1 block h-1.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/[0.06]">
 										<span class={"block h-full rounded-full " + (s.id ? "bg-brand-600 dark:bg-brand-500" : "bg-neutral-300 dark:bg-neutral-600")} style={`width:${s.leads / max * 100}%`}></span>

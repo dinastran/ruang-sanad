@@ -86,7 +86,7 @@
 				</svg>
 				<span class="text-neutral-700 dark:text-neutral-300">Manage Users</span>
 			</div>
-			<h1 class="text-3xl font-bold text-neutral-900 dark:text-white mb-2 tracking-tight">User Management</h1>
+			<h1 class="text-3xl font-semibold text-neutral-900 dark:text-white mb-2 tracking-tight">User Management</h1>
 			<p class="text-neutral-600 dark:text-neutral-400">Kelola role dan akses pengguna</p>
 		</div>
 	</div>
@@ -128,13 +128,13 @@
 							<tr class="hover:bg-neutral-50/50 dark:hover:bg-white/[0.015] transition-colors">
 								<td class="px-4 py-3">
 									<div class="flex items-center gap-3">
-										<div class="w-9 h-9 rounded-full bg-brand-600 dark:bg-brand-500 flex items-center justify-center text-white font-bold text-sm shrink-0 ring-2 ring-neutral-300 dark:ring-neutral-700">
+										<div class="w-9 h-9 rounded-full bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 flex items-center justify-center text-white font-bold text-sm shrink-0 ring-2 ring-neutral-300 dark:ring-neutral-700">
 											{u.name.charAt(0).toUpperCase()}
 										</div>
 										<span class="font-medium text-neutral-900 dark:text-white">{u.name}</span>
 									</div>
 								</td>
-								<td class="px-4 py-3 text-neutral-600 dark:text-neutral-400 font-mono text-xs">{u.email}</td>
+								<td class="px-4 py-3 text-neutral-600 dark:text-neutral-400 tabular-nums lining-nums text-xs">{u.email}</td>
 								<td class="px-4 py-3">
 									{#if u.id === user?.id}
 										<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {ROLE_COLORS[u.role] || 'bg-neutral-500/10 text-neutral-600 dark:text-neutral-400'}">
@@ -145,7 +145,7 @@
 											value={u.role}
 											onchange={(e) => handleRoleChange(u.id, (e.target as HTMLSelectElement).value, user?.id ?? 0)}
 											disabled={changingRole[u.id]}
-											class="px-2.5 py-1 rounded-lg text-xs font-medium border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 focus:outline-none focus:ring-2 focus:ring-brand-400/40 disabled:opacity-50"
+											class="px-2.5 py-1 rounded-lg text-xs font-medium border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 focus:outline-none focus:ring-2 focus:ring-gold-500/35 disabled:opacity-50"
 										>
 											{#each ROLE_OPTIONS as role}
 												<option value={role}>{ROLE_LABELS[role] || role}</option>
@@ -160,7 +160,7 @@
 										<X class="w-4 h-4 text-red-400" />
 									{/if}
 								</td>
-								<td class="px-4 py-3 text-neutral-500 dark:text-neutral-400 text-xs font-mono">{formatDate(u.created_at)}</td>
+								<td class="px-4 py-3 text-neutral-500 dark:text-neutral-400 text-xs tabular-nums lining-nums">{formatDate(u.created_at)}</td>
 								<td class="px-4 py-3 text-right">
 									{#if u.id === user?.id}
 										<span class="text-xs text-neutral-400">Akun aktif</span>

@@ -1,7 +1,8 @@
 <script lang="ts">
     import { router, inertia } from "@inertiajs/svelte";
-    import { Lock, Mail, User, ArrowRight, Eye, EyeOff, Sparkles } from "lucide-svelte";
+    import { Lock, Mail, User, Eye, EyeOff, KeyRound } from "lucide-svelte";
     import AuthLayout from "@layouts/AuthLayout.svelte";
+    import { authInput, authLabel, authIcon, authPrimary, authSecondary, authLink } from "@lib/authUi";
     import type { Flash } from "@lib/types";
 
     let form = $state({
@@ -61,7 +62,7 @@
 >
     <a
         href="/auth/google"
-        class="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl border border-neutral-300 dark:border-white/[0.08] bg-white dark:bg-neutral-800/50 text-neutral-700 dark:text-white font-medium hover:bg-neutral-50 dark:hover:bg-neutral-800 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-brand-400/50 focus:ring-offset-2 focus:ring-offset-neutral-100 dark:focus:ring-offset-neutral-900"
+        class={authSecondary}
     >
         <svg class="h-5 w-5" viewBox="0 0 24 24">
             <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
@@ -83,10 +84,10 @@
 
     <form class="space-y-4" onsubmit={submitForm}>
         <div class="space-y-2">
-            <label for="name" class="block text-sm font-medium text-neutral-700 dark:text-neutral-300">Nama Lengkap</label>
+            <label for="name" class={authLabel}>Nama Lengkap</label>
             <div class="relative">
                 <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                    <User class="w-5 h-5 text-neutral-500" />
+                    <User class={authIcon} />
                 </div>
                 <input
                     bind:value={form.name}
@@ -94,17 +95,17 @@
                     type="text"
                     name="name"
                     id="name"
-                    class="w-full pl-12 pr-4 py-3 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700/80 text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/20 transition-colors duration-200"
+                    class={authInput}
                     placeholder="Nama lengkap Anda"
                 />
             </div>
         </div>
 
         <div class="space-y-2">
-            <label for="email" class="block text-sm font-medium text-neutral-700 dark:text-neutral-300">Email</label>
+            <label for="email" class={authLabel}>Email</label>
             <div class="relative">
                 <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                    <Mail class="w-5 h-5 text-neutral-500" />
+                    <Mail class={authIcon} />
                 </div>
                 <input
                     bind:value={form.email}
@@ -112,17 +113,17 @@
                     type="email"
                     name="email"
                     id="email"
-                    class="w-full pl-12 pr-4 py-3 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700/80 text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/20 transition-colors duration-200"
+                    class={authInput}
                     placeholder="nama@email.com"
                 />
             </div>
         </div>
 
         <div class="space-y-2">
-            <label for="password" class="block text-sm font-medium text-neutral-700 dark:text-neutral-300">Kata Sandi</label>
+            <label for="password" class={authLabel}>Kata Sandi</label>
             <div class="relative">
                 <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                    <Lock class="w-5 h-5 text-neutral-500" />
+                    <Lock class={authIcon} />
                 </div>
                 <input
                     bind:value={form.password}
@@ -131,12 +132,13 @@
                     name="password"
                     id="password"
                     placeholder="••••••••"
-                    class="w-full pl-12 pr-12 py-3 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700/80 text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/20 transition-colors duration-200"
+                    class="{authInput} pr-12"
                 />
                 <button
                     type="button"
                     onclick={() => showPassword = !showPassword}
-                    class="absolute inset-y-0 right-0 pr-4 flex items-center text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-300 transition-colors"
+                    aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                    class="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-neutral-500 transition-colors hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100"
                 >
                     {#if showPassword}
                         <EyeOff class="w-5 h-5" />
@@ -148,18 +150,18 @@
             <button
                 type="button"
                 onclick={generatePassword}
-                class="text-xs text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300 transition-colors flex items-center gap-1"
+                class="inline-flex min-h-9 items-center gap-1.5 text-xs {authLink}"
             >
-                <Sparkles class="w-3 h-3" />
+                <KeyRound class="h-3.5 w-3.5" />
                 Buat kata sandi otomatis
             </button>
         </div>
 
         <div class="space-y-2">
-            <label for="confirm-password" class="block text-sm font-medium text-neutral-700 dark:text-neutral-300">Konfirmasi Kata Sandi</label>
+            <label for="confirm-password" class={authLabel}>Konfirmasi Kata Sandi</label>
             <div class="relative">
                 <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                    <Lock class="w-5 h-5 text-neutral-500" />
+                    <Lock class={authIcon} />
                 </div>
                 <input
                     bind:value={form.password_confirmation}
@@ -168,18 +170,18 @@
                     name="confirm-password"
                     id="confirm-password"
                     placeholder="••••••••"
-                    class="w-full pl-12 pr-4 py-3 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700/80 text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/20 transition-colors duration-200"
+                    class={authInput}
                 />
             </div>
             {#if passwordError}
-                <p class="text-xs text-red-400">{passwordError}</p>
+                <p role="alert" class="text-xs text-red-700 dark:text-red-300">{passwordError}</p>
             {/if}
         </div>
 
         <button
             type="submit"
             disabled={isLoading}
-            class="w-full py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold dark:bg-brand-500 dark:hover:bg-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-400/50 focus:ring-offset-2 focus:ring-offset-neutral-100 dark:focus:ring-offset-neutral-900 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 mt-6"
+            class="{authPrimary} mt-6"
         >
             {#if isLoading}
                 <svg class="animate-spin h-5 w-5" viewBox="0 0 24 24">
@@ -188,14 +190,13 @@
                 </svg>
                 Membuat akun...
             {:else}
-                Daftar
-                <ArrowRight class="w-5 h-5" />
+                Buat akun
             {/if}
         </button>
     </form>
 
-    <p class="mt-6 text-center text-sm text-neutral-600 dark:text-neutral-400">
+    <p class="mt-7 text-center text-sm text-neutral-600 dark:text-neutral-300">
         Sudah punya akun?
-        <a href="/login" use:inertia class="text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300 font-medium transition-colors">Masuk</a>
+        <a href="/login" use:inertia class={authLink}>Masuk</a>
     </p>
 </AuthLayout>

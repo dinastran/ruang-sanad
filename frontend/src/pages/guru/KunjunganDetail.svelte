@@ -27,7 +27,7 @@
 
 		<header class="flex items-end justify-between gap-4 flex-wrap">
 			<div>
-				<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight">{k.kelas_nama || "Kunjungan kelas"}</h1>
+				<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white tracking-tight">{k.kelas_nama || "Kunjungan kelas"}</h1>
 				<p class="mt-1 text-neutral-600 dark:text-neutral-400">Kunjungan {k.tanggal} {k.jam}</p>
 			</div>
 			<div class="text-right">
@@ -81,10 +81,10 @@
 			{:else if isGuru}
 				<p class="mt-0.5 text-xs text-neutral-500">Tulis tanggapan atau komitmen perbaikan. Koordinator dapat melihatnya.</p>
 				<form onsubmit={(e) => { e.preventDefault(); simpan(); }} class="mt-3 space-y-3">
-					<textarea bind:value={tanggapan} rows="4" maxlength="2000" required class="w-full px-3.5 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700 text-sm text-neutral-900 dark:text-white outline-none focus:border-brand-400"></textarea>
+					<textarea bind:value={tanggapan} rows="4" maxlength="2000" required class="w-full px-3.5 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700 text-sm text-neutral-900 dark:text-white outline-none focus:border-gold-500"></textarea>
 					<div class="flex justify-end gap-3">
 						{#if k.tanggapan_guru}<button type="button" onclick={() => { tanggapan = k.tanggapan_guru; editing = false; }} class="px-4 py-2.5 rounded-xl text-sm font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800">Batal</button>{/if}
-						<button type="submit" disabled={saving || !tanggapan.trim()} class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold disabled:opacity-50">{saving ? "Menyimpan..." : "Kirim tanggapan"}</button>
+						<button type="submit" disabled={saving || !tanggapan.trim()} class="px-5 py-2.5 rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 hover:bg-brand-800 text-white text-sm font-semibold disabled:opacity-50">{saving ? "Menyimpan..." : "Kirim tanggapan"}</button>
 					</div>
 				</form>
 			{:else}

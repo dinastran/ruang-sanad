@@ -210,7 +210,7 @@
 			</div>
 			<div class="flex items-start justify-between gap-4 flex-wrap">
 				<div>
-					<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white mb-2 tracking-tight">
+					<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white mb-2 tracking-tight">
 						Daftar Kelas
 					</h1>
 					<p class="text-neutral-600 dark:text-neutral-400">
@@ -263,7 +263,7 @@
 					</div>
 					<span class="text-xs sm:text-sm font-medium text-neutral-500 dark:text-neutral-400 leading-tight">Total Kelas</span>
 				</div>
-				<div class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight font-mono">{totalKelas}</div>
+				<div class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight tabular-nums lining-nums">{totalKelas}</div>
 			</div>
 			<div class="rounded-2xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 p-4 sm:p-5">
 				<div class="flex items-center gap-2.5 sm:gap-3 mb-2">
@@ -272,7 +272,7 @@
 					</div>
 					<span class="text-xs sm:text-sm font-medium text-neutral-500 dark:text-neutral-400 leading-tight">Santri Terisi</span>
 				</div>
-				<div class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight font-mono">{totalSantriTerisi}</div>
+				<div class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight tabular-nums lining-nums">{totalSantriTerisi}</div>
 			</div>
 			<div class="rounded-2xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 p-4 sm:p-5">
 				<div class="flex items-center gap-2.5 sm:gap-3 mb-2">
@@ -281,7 +281,7 @@
 					</div>
 					<span class="text-xs sm:text-sm font-medium text-neutral-500 dark:text-neutral-400 leading-tight">Total Kapasitas</span>
 				</div>
-				<div class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight font-mono">{totalKapasitas}</div>
+				<div class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight tabular-nums lining-nums">{totalKapasitas}</div>
 			</div>
 			<div class="rounded-2xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 p-4 sm:p-5">
 				<div class="flex items-center gap-2.5 sm:gap-3 mb-2">
@@ -290,7 +290,7 @@
 					</div>
 					<span class="text-xs sm:text-sm font-medium text-neutral-500 dark:text-neutral-400 leading-tight">Kapasitas Terpakai</span>
 				</div>
-				<div class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight font-mono">{capacityPercent}%</div>
+				<div class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight tabular-nums lining-nums">{capacityPercent}%</div>
 			</div>
 		</div>
 
@@ -307,14 +307,14 @@
 					bind:value={searchQuery}
 					oninput={syncFilterURL}
 					placeholder="Cari kelas, guru, jadwal..."
-					class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-neutral-925/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none text-sm"
+					class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-neutral-925/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white placeholder-neutral-500 transition-all outline-none text-sm"
 				/>
 			</div>
 			<select
 				aria-label="Angkatan kelas"
 				bind:value={filterAngkatan}
 				onchange={syncFilterURL}
-				class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-white dark:bg-neutral-925/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white outline-none text-sm appearance-none"
+				class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-white dark:bg-neutral-925/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm appearance-none"
 			>
 				<option value="">Semua Angkatan Kelas</option>
 				{#each angkatan as ang}
@@ -323,21 +323,21 @@
 			</select>
 			</div>
 			<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-				<select aria-label="Guru" bind:value={filterGuru} onchange={syncFilterURL} class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-neutral-925/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white outline-none text-sm">
+				<select aria-label="Guru" bind:value={filterGuru} onchange={syncFilterURL} class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-neutral-925/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm">
 					<option value="">Semua Guru</option>
 					<option value="unassigned">Belum Ada Guru</option>
 					{#each guruOptions as guru}<option value={guru.id}>{guru.nama}</option>{/each}
 				</select>
-				<select aria-label="Status kelas" bind:value={filterStatus} onchange={syncFilterURL} class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-neutral-925/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white outline-none text-sm">
+				<select aria-label="Status kelas" bind:value={filterStatus} onchange={syncFilterURL} class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-neutral-925/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm">
 					<option value="">Semua Status</option><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option>
 				</select>
-				<select aria-label="Jenis kelamin kelas" bind:value={filterGender} onchange={syncFilterURL} class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-neutral-925/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white outline-none text-sm">
+				<select aria-label="Jenis kelamin kelas" bind:value={filterGender} onchange={syncFilterURL} class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-neutral-925/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm">
 					<option value="">Semua Gender</option><option value="L">Laki-laki</option><option value="P">Perempuan</option>
 				</select>
-				<select aria-label="Level kelas" bind:value={filterLevel} onchange={syncFilterURL} class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-neutral-925/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white outline-none text-sm">
+				<select aria-label="Level kelas" bind:value={filterLevel} onchange={syncFilterURL} class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-neutral-925/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm">
 					<option value="">Semua Level</option>{#each levelOptions as level}<option value={level}>{level}</option>{/each}
 				</select>
-				<select aria-label="Jadwal kelas" bind:value={filterJadwal} onchange={syncFilterURL} class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-neutral-925/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white outline-none text-sm">
+				<select aria-label="Jadwal kelas" bind:value={filterJadwal} onchange={syncFilterURL} class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-neutral-925/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm">
 					<option value="">Semua Jadwal</option>{#each jadwalOptions as jadwal}<option value={jadwal}>{jadwal}</option>{/each}
 				</select>
 				{#if hasActiveFilters}
@@ -355,8 +355,8 @@
 					<div class="flex items-center justify-center w-8 h-8 rounded-lg bg-brand-400/15 text-brand-600 dark:text-brand-400 text-sm font-bold">
 						{angkatanKey}
 					</div>
-					<h2 class="text-xl font-bold text-neutral-900 dark:text-white">Angkatan Kelas {angkatanKey}</h2>
-					<span class="text-sm text-neutral-500 dark:text-neutral-400 font-mono">({grouped[angkatanKey].length} kelas)</span>
+					<h2 class="text-xl font-semibold text-neutral-900 dark:text-white">Angkatan Kelas {angkatanKey}</h2>
+					<span class="text-sm text-neutral-500 dark:text-neutral-400 tabular-nums lining-nums">({grouped[angkatanKey].length} kelas)</span>
 				</div>
 
 				<div class="grid md:grid-cols-2 xl:grid-cols-3 gap-4">

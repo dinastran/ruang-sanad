@@ -43,9 +43,9 @@
 	}
 
 	const panel = "rounded-xl border border-neutral-200/80 bg-white dark:border-white/[0.07] dark:bg-neutral-925/60";
-	const field = "h-9 w-full rounded-md border border-neutral-200 bg-neutral-50 px-2.5 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 dark:border-white/10 dark:bg-neutral-950 dark:text-white";
-	const btn = "inline-flex h-9 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50";
-	const btnPrimary = btn + " bg-brand-600 text-white hover:bg-brand-700 dark:bg-brand-500";
+	const field = "h-9 w-full rounded-md border border-neutral-200 bg-neutral-50 px-2.5 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/35 dark:border-white/10 dark:bg-neutral-950 dark:text-white";
+	const btn = "inline-flex h-9 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 disabled:opacity-50";
+	const btnPrimary = btn + " bg-brand-700 text-white hover:bg-brand-800 dark:bg-gold-500 dark:text-neutral-950";
 	const btnGhost = btn + " border border-neutral-200 text-neutral-700 hover:bg-neutral-50 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/[0.04]";
 	const lbl = "block text-[11px] font-medium text-neutral-500 dark:text-neutral-400";
 </script>
@@ -110,7 +110,7 @@
 		<ul class="space-y-3">
 			{#each programs as p (p.id)}
 				<li>
-					<a href={`/app/leads/program/${p.id}`} use:inertia class={panel + " group flex items-start gap-4 p-4 transition-colors hover:border-brand-400/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 sm:p-5 " + (p.is_aktif ? "" : "opacity-70")}>
+					<a href={`/app/leads/program/${p.id}`} use:inertia class={panel + " group flex items-start gap-4 p-4 transition-colors hover:border-brand-400/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 sm:p-5 " + (p.is_aktif ? "" : "opacity-70")}>
 						<span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg {p.jenis === 'reguler' ? 'bg-brand-400/10 text-brand-700 dark:text-brand-300' : 'bg-sky-500/10 text-sky-700 dark:text-sky-300'}"><CalendarRange size={17} /></span>
 						<div class="min-w-0 flex-1">
 							<div class="flex flex-wrap items-center gap-2">

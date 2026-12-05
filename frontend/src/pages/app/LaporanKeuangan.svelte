@@ -17,7 +17,7 @@
 
 	const rupiah = (n: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
 	const tanggal = (t: string) => (t ? new Date(t + "T00:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "-");
-	const inputClass = "rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/15 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white";
+	const inputClass = "rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 outline-none focus:border-gold-500 focus:ring-2 focus:ring-gold-500/35 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white";
 
 	// --- Periode ---
 	// svelte-ignore state_referenced_locally
@@ -104,17 +104,17 @@
 </script>
 
 <AppLayout user={props.user}>
-	<main class="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+	<div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
 		<section class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
 			<div>
-				<p class="text-xs font-bold tracking-[0.16em] uppercase text-brand-600 dark:text-brand-400">Keuangan</p>
-				<h1 class="mt-2 text-3xl font-bold text-neutral-900 dark:text-white">Laporan Keuangan</h1>
+				<p class="text-xs font-semibold tracking-[0.16em] uppercase text-gold-700 dark:text-gold-300">Keuangan</p>
+				<h1 class="mt-2 text-3xl font-semibold text-neutral-900 dark:text-white">Laporan Keuangan</h1>
 				<p class="mt-2 text-neutral-600 dark:text-neutral-400">Periode {labelPeriode}</p>
 			</div>
 			<div class="flex flex-wrap items-end gap-2 print:hidden">
 				<label class="text-xs font-medium text-neutral-600 dark:text-neutral-400">Dari<input type="date" bind:value={dari} class="{inputClass} mt-1 block" /></label>
 				<label class="text-xs font-medium text-neutral-600 dark:text-neutral-400">Sampai<input type="date" bind:value={sampai} class="{inputClass} mt-1 block" /></label>
-				<button onclick={() => terapkan()} disabled={!dari || !sampai || sampai < dari} class="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">Terapkan</button>
+				<button onclick={() => terapkan()} disabled={!dari || !sampai || sampai < dari} class="rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50">Terapkan</button>
 				<a href={exportHref} class="inline-flex items-center gap-2 rounded-xl border border-neutral-300 px-3.5 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"><Download size="16" /> Excel</a>
 				<button onclick={() => window.print()} class="inline-flex items-center gap-2 rounded-xl border border-neutral-300 px-3.5 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"><Printer size="16" /> Cetak</button>
 			</div>
@@ -139,19 +139,19 @@
 			<section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
 				<div class="rounded-2xl border border-success/20 bg-success/10 p-5">
 					<p class="flex items-center gap-1.5 text-xs text-neutral-600 dark:text-neutral-300"><ArrowDownCircle size="14" class="text-success" /> Pemasukan</p>
-					<p class="mt-3 text-2xl font-bold text-success font-mono">{rupiah(l.ringkasan.total_pemasukan)}</p>
+					<p class="mt-3 text-2xl font-bold text-success tabular-nums lining-nums">{rupiah(l.ringkasan.total_pemasukan)}</p>
 				</div>
 				<div class="rounded-2xl border border-error/20 bg-error/10 p-5">
 					<p class="flex items-center gap-1.5 text-xs text-neutral-600 dark:text-neutral-300"><ArrowUpCircle size="14" class="text-error" /> Pengeluaran</p>
-					<p class="mt-3 text-2xl font-bold text-error font-mono">{rupiah(l.ringkasan.total_pengeluaran)}</p>
+					<p class="mt-3 text-2xl font-bold text-error tabular-nums lining-nums">{rupiah(l.ringkasan.total_pengeluaran)}</p>
 				</div>
 				<div class="rounded-2xl bg-neutral-900 p-5 text-white">
 					<p class="flex items-center gap-1.5 text-xs text-neutral-400"><Scale size="14" /> Saldo periode</p>
-					<p class="mt-3 text-2xl font-bold font-mono {l.ringkasan.saldo < 0 ? 'text-red-300' : ''}">{rupiah(l.ringkasan.saldo)}</p>
+					<p class="mt-3 text-2xl font-bold tabular-nums lining-nums {l.ringkasan.saldo < 0 ? 'text-red-300' : ''}">{rupiah(l.ringkasan.saldo)}</p>
 				</div>
 				<div class="rounded-2xl border border-warning/20 bg-warning/10 p-5">
 					<p class="flex items-center gap-1.5 text-xs text-neutral-600 dark:text-neutral-300"><TriangleAlert size="14" class="text-warning" /> Piutang hari ini</p>
-					<p class="mt-3 text-2xl font-bold text-warning font-mono">{rupiah(l.piutang.belum_bayar)}</p>
+					<p class="mt-3 text-2xl font-bold text-warning tabular-nums lining-nums">{rupiah(l.piutang.belum_bayar)}</p>
 					<p class="mt-1 text-xs text-neutral-600 dark:text-neutral-400">{l.piutang.jumlah_santri} santri · {rupiah(l.piutang.terlambat)} lewat jatuh tempo</p>
 				</div>
 			</section>
@@ -160,13 +160,13 @@
 				<div class="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-925">
 					<h2 class="font-semibold text-neutral-900 dark:text-white">Arus kas</h2>
 					<dl class="mt-4 space-y-2 text-sm">
-						<div class="flex justify-between gap-3"><dt class="text-neutral-600 dark:text-neutral-400">SPP / infaq ({l.ringkasan.jumlah_bayar_spp} pembayaran)</dt><dd class="font-mono">{rupiah(l.ringkasan.pemasukan_spp)}</dd></div>
-						<div class="flex justify-between gap-3"><dt class="text-neutral-600 dark:text-neutral-400">Produk ({l.ringkasan.jumlah_order_produk} order)</dt><dd class="font-mono">{rupiah(l.ringkasan.pemasukan_produk)}</dd></div>
-						<div class="flex justify-between gap-3 border-t border-neutral-200 pt-2 font-semibold dark:border-neutral-800"><dt>Total pemasukan</dt><dd class="font-mono text-success">{rupiah(l.ringkasan.total_pemasukan)}</dd></div>
-						<div class="flex justify-between gap-3 pt-3"><dt class="text-neutral-600 dark:text-neutral-400">Ujroh guru dibayar ({l.ringkasan.jumlah_ujroh})</dt><dd class="font-mono">{rupiah(l.ringkasan.pengeluaran_ujroh)}</dd></div>
-						<div class="flex justify-between gap-3"><dt class="text-neutral-600 dark:text-neutral-400">Kasbon dicairkan ({l.ringkasan.jumlah_kasbon})</dt><dd class="font-mono">{rupiah(l.ringkasan.pengeluaran_kasbon)}</dd></div>
-						<div class="flex justify-between gap-3 border-t border-neutral-200 pt-2 font-semibold dark:border-neutral-800"><dt>Total pengeluaran</dt><dd class="font-mono text-error">{rupiah(l.ringkasan.total_pengeluaran)}</dd></div>
-						<div class="flex justify-between gap-3 border-t-2 border-neutral-900 pt-2 text-base font-bold dark:border-white"><dt>Saldo periode</dt><dd class="font-mono">{rupiah(l.ringkasan.saldo)}</dd></div>
+						<div class="flex justify-between gap-3"><dt class="text-neutral-600 dark:text-neutral-400">SPP / infaq ({l.ringkasan.jumlah_bayar_spp} pembayaran)</dt><dd class="tabular-nums lining-nums">{rupiah(l.ringkasan.pemasukan_spp)}</dd></div>
+						<div class="flex justify-between gap-3"><dt class="text-neutral-600 dark:text-neutral-400">Produk ({l.ringkasan.jumlah_order_produk} order)</dt><dd class="tabular-nums lining-nums">{rupiah(l.ringkasan.pemasukan_produk)}</dd></div>
+						<div class="flex justify-between gap-3 border-t border-neutral-200 pt-2 font-semibold dark:border-neutral-800"><dt>Total pemasukan</dt><dd class="tabular-nums lining-nums text-success">{rupiah(l.ringkasan.total_pemasukan)}</dd></div>
+						<div class="flex justify-between gap-3 pt-3"><dt class="text-neutral-600 dark:text-neutral-400">Ujroh guru dibayar ({l.ringkasan.jumlah_ujroh})</dt><dd class="tabular-nums lining-nums">{rupiah(l.ringkasan.pengeluaran_ujroh)}</dd></div>
+						<div class="flex justify-between gap-3"><dt class="text-neutral-600 dark:text-neutral-400">Kasbon dicairkan ({l.ringkasan.jumlah_kasbon})</dt><dd class="tabular-nums lining-nums">{rupiah(l.ringkasan.pengeluaran_kasbon)}</dd></div>
+						<div class="flex justify-between gap-3 border-t border-neutral-200 pt-2 font-semibold dark:border-neutral-800"><dt>Total pengeluaran</dt><dd class="tabular-nums lining-nums text-error">{rupiah(l.ringkasan.total_pengeluaran)}</dd></div>
+						<div class="flex justify-between gap-3 border-t-2 border-neutral-900 pt-2 text-base font-bold dark:border-white"><dt>Saldo periode</dt><dd class="tabular-nums lining-nums">{rupiah(l.ringkasan.saldo)}</dd></div>
 					</dl>
 				</div>
 
@@ -175,7 +175,7 @@
 					<p class="mt-1 text-xs text-neutral-500">Berdasarkan tanggal tagih; pembayaran bisa terjadi di periode lain.</p>
 					<div class="mt-4 flex items-end justify-between gap-3">
 						<div>
-							<p class="text-2xl font-bold font-mono text-neutral-900 dark:text-white">{rupiah(l.tagihan.nominal)}</p>
+							<p class="text-2xl font-bold tabular-nums lining-nums text-neutral-900 dark:text-white">{rupiah(l.tagihan.nominal)}</p>
 							<p class="text-xs text-neutral-500">{l.tagihan.jumlah} tagihan{l.tagihan.jumlah_batal ? ` · ${l.tagihan.jumlah_batal} dibatalkan (tidak dihitung)` : ""}</p>
 						</div>
 						<p class="text-right text-sm"><span class="font-semibold text-success">{l.tagihan.persen_lunas.toFixed(0)}%</span> lunas<br /><span class="text-xs text-neutral-500">{rupiah(l.tagihan.nominal_lunas)}</span></p>
@@ -186,13 +186,13 @@
 						<div>
 							<p class="text-xs font-semibold uppercase tracking-wide text-neutral-500">SPP masuk per metode</p>
 							<ul class="mt-2 space-y-1 text-sm">
-								{#each l.spp_per_metode as g (g.nama)}<li class="flex justify-between gap-2"><span class="truncate text-neutral-600 dark:text-neutral-400">{g.nama} ({g.jumlah})</span><span class="font-mono">{rupiah(g.nominal)}</span></li>{:else}<li class="text-neutral-500">-</li>{/each}
+								{#each l.spp_per_metode as g (g.nama)}<li class="flex justify-between gap-2"><span class="truncate text-neutral-600 dark:text-neutral-400">{g.nama} ({g.jumlah})</span><span class="tabular-nums lining-nums">{rupiah(g.nominal)}</span></li>{:else}<li class="text-neutral-500">-</li>{/each}
 							</ul>
 						</div>
 						<div>
 							<p class="text-xs font-semibold uppercase tracking-wide text-neutral-500">SPP masuk per angkatan kelas</p>
 							<ul class="mt-2 space-y-1 text-sm">
-								{#each l.spp_per_angkatan as g (g.nama)}<li class="flex justify-between gap-2"><span class="truncate text-neutral-600 dark:text-neutral-400">{g.nama} ({g.jumlah})</span><span class="font-mono">{rupiah(g.nominal)}</span></li>{:else}<li class="text-neutral-500">-</li>{/each}
+								{#each l.spp_per_angkatan as g (g.nama)}<li class="flex justify-between gap-2"><span class="truncate text-neutral-600 dark:text-neutral-400">{g.nama} ({g.jumlah})</span><span class="tabular-nums lining-nums">{rupiah(g.nominal)}</span></li>{:else}<li class="text-neutral-500">-</li>{/each}
 							</ul>
 						</div>
 					</div>
@@ -252,12 +252,12 @@
 											<p class="flex flex-wrap items-center gap-1.5 text-xs text-neutral-500">{s.id_mahasantri || "-"}{#if s.status !== "aktif"}<StatusBadge status={s.status} />{/if}</p>
 										</td>
 										<td class="px-4 py-3 text-neutral-600 dark:text-neutral-400">{s.kelas_nama || "-"}<span class="block text-xs">Angkatan {s.angkatan_kelas || "-"}</span></td>
-										<td class="px-4 py-3 text-right font-mono">{rupiah(s.nominal_spp)}</td>
-										<td class="px-4 py-3 text-right font-mono">{s.terbit_periode ? rupiah(s.terbit_periode) : "-"}</td>
-										<td class="px-4 py-3 text-right font-mono {s.dibayar_periode ? 'text-success' : ''}">{s.dibayar_periode ? rupiah(s.dibayar_periode) : "-"}</td>
+										<td class="px-4 py-3 text-right tabular-nums lining-nums">{rupiah(s.nominal_spp)}</td>
+										<td class="px-4 py-3 text-right tabular-nums lining-nums">{s.terbit_periode ? rupiah(s.terbit_periode) : "-"}</td>
+										<td class="px-4 py-3 text-right tabular-nums lining-nums {s.dibayar_periode ? 'text-success' : ''}">{s.dibayar_periode ? rupiah(s.dibayar_periode) : "-"}</td>
 										<td class="px-4 py-3 text-right">
 											{#if s.belum_bayar > 0}
-												<p class="font-mono font-semibold text-warning">{rupiah(s.belum_bayar)}</p>
+												<p class="tabular-nums lining-nums font-semibold text-warning">{rupiah(s.belum_bayar)}</p>
 												<p class="text-xs text-neutral-500">{s.jumlah_belum_bayar} tagihan{#if s.jumlah_terlambat > 0} · <span class="text-error">{s.jumlah_terlambat} lewat tempo</span>{/if}</p>
 											{:else}
 												<span class="text-neutral-400">-</span>
@@ -283,9 +283,9 @@
 								<tfoot>
 									<tr class="border-t border-neutral-200 bg-neutral-50 font-semibold dark:border-neutral-800 dark:bg-neutral-900/60">
 										<td class="px-4 py-3" colspan="3">Total {santri.length} santri</td>
-										<td class="px-4 py-3 text-right font-mono">{rupiah(totalSantriTabel.terbit)}</td>
-										<td class="px-4 py-3 text-right font-mono">{rupiah(totalSantriTabel.dibayar)}</td>
-										<td class="px-4 py-3 text-right font-mono">{rupiah(totalSantriTabel.belum)}</td>
+										<td class="px-4 py-3 text-right tabular-nums lining-nums">{rupiah(totalSantriTabel.terbit)}</td>
+										<td class="px-4 py-3 text-right tabular-nums lining-nums">{rupiah(totalSantriTabel.dibayar)}</td>
+										<td class="px-4 py-3 text-right tabular-nums lining-nums">{rupiah(totalSantriTabel.belum)}</td>
 										<td></td>
 									</tr>
 								</tfoot>
@@ -310,9 +310,9 @@
 										<td class="px-4 py-3 whitespace-nowrap">{tanggal(p.tanggal_bayar)}</td>
 										<td class="px-4 py-3"><p class="font-medium text-neutral-900 dark:text-white">{p.santri_nama}</p><p class="text-xs text-neutral-500">{p.id_mahasantri || "-"}</p></td>
 										<td class="px-4 py-3 text-neutral-600 dark:text-neutral-400">{p.kelas_nama || "-"}<span class="block text-xs">Angkatan {p.angkatan_kelas || "-"}</span></td>
-										<td class="px-4 py-3 text-right font-mono">{p.bulan_ke}</td>
+										<td class="px-4 py-3 text-right tabular-nums lining-nums">{p.bulan_ke}</td>
 										<td class="px-4 py-3 text-neutral-600 dark:text-neutral-400">{p.metode || "-"}{#if p.catatan}<span class="block text-xs">{p.catatan}</span>{/if}{#if p.dicatat_oleh}<span class="block text-xs text-neutral-500">dicatat {p.dicatat_oleh}</span>{/if}</td>
-										<td class="px-4 py-3 text-right font-mono font-semibold">{rupiah(p.nominal)}</td>
+										<td class="px-4 py-3 text-right tabular-nums lining-nums font-semibold">{rupiah(p.nominal)}</td>
 									</tr>
 								{:else}
 									<tr><td colspan="6" class="px-4 py-10 text-center text-neutral-500">Tidak ada pembayaran SPP di periode ini.</td></tr>
@@ -338,7 +338,7 @@
 										<td class="px-4 py-3"><span class="rounded-md px-1.5 py-0.5 text-xs font-medium {p.jenis === 'Ujroh' ? 'bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300' : 'bg-warning/10 text-warning'}">{p.jenis}</span></td>
 										<td class="px-4 py-3 font-medium text-neutral-900 dark:text-white">{p.nama}</td>
 										<td class="px-4 py-3 text-xs text-neutral-600 dark:text-neutral-400">{p.rincian}{#if p.catatan}<span class="block">{p.catatan}</span>{/if}</td>
-										<td class="px-4 py-3 text-right font-mono font-semibold">{rupiah(p.nominal)}</td>
+										<td class="px-4 py-3 text-right tabular-nums lining-nums font-semibold">{rupiah(p.nominal)}</td>
 									</tr>
 								{:else}
 									<tr><td colspan="5" class="px-4 py-10 text-center text-neutral-500">Tidak ada pengeluaran tercatat di periode ini.</td></tr>
@@ -362,7 +362,7 @@
 										<td class="px-4 py-3"><p class="font-medium text-neutral-900 dark:text-white">{s.nama}</p><p class="text-xs text-neutral-500">{s.id_mahasantri || "-"}</p></td>
 										<td class="px-4 py-3 text-neutral-600 dark:text-neutral-400">Daftar {s.angkatan || "-"}<span class="block text-xs">Kelas {s.angkatan_kelas || "-"}</span></td>
 										<td class="px-4 py-3 text-neutral-700 dark:text-neutral-300">{s.keterangan_tidak_lanjut || "-"}</td>
-										<td class="px-4 py-3 text-right font-mono {s.belum_bayar ? 'text-warning font-semibold' : 'text-neutral-400'}">{s.belum_bayar ? rupiah(s.belum_bayar) : "-"}</td>
+										<td class="px-4 py-3 text-right tabular-nums lining-nums {s.belum_bayar ? 'text-warning font-semibold' : 'text-neutral-400'}">{s.belum_bayar ? rupiah(s.belum_bayar) : "-"}</td>
 									</tr>
 								{:else}
 									<tr><td colspan="4" class="px-4 py-10 text-center text-neutral-500">Tidak ada santri tidak lanjut.</td></tr>
@@ -374,5 +374,5 @@
 				</div>
 			</section>
 		{/if}
-	</main>
+	</div>
 </AppLayout>

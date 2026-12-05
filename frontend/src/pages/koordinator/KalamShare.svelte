@@ -17,8 +17,8 @@
 	<div class="pt-8 pb-8 border-b border-neutral-200/80 dark:border-white/[0.04]">
 		<div class="max-w-3xl mx-auto px-4 sm:px-6">
 			<a href="/app/koordinator-guru/kalam" use:inertia class="inline-flex items-center gap-1.5 text-sm text-neutral-500 hover:text-brand-600 mb-4"><ArrowLeft class="w-4 h-4" /> Kalam Bersanad</a>
-			<h1 class="text-2xl font-bold text-neutral-900 dark:text-white">Pelacakan Share</h1>
-			<p class="mt-1.5 text-neutral-600 dark:text-neutral-400">{kalam.tanggal} — {kalam.topik || "(tanpa topik)"}</p>
+			<h1 class="text-2xl font-semibold text-neutral-900 dark:text-white">Pelacakan Share</h1>
+			<p class="mt-1.5 text-neutral-600 dark:text-neutral-400">{kalam.tanggal} · {kalam.topik || "(tanpa topik)"}</p>
 		</div>
 	</div>
 

@@ -8,7 +8,7 @@
 	interface Props { user?: User; todos?: Todo[]; success?: string; error?: string; }
 	let { user, todos = [], success, error }: Props = $props();
 
-	const inputClass = "w-full px-3.5 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700 text-sm text-neutral-900 dark:text-white outline-none focus:border-brand-400";
+	const inputClass = "w-full px-3.5 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700 text-sm text-neutral-900 dark:text-white outline-none focus:border-gold-500";
 	const STATUS = ["belum", "proses", "selesai", "batal"];
 	const STATUS_LABEL: Record<string, string> = { belum: "Belum", proses: "Proses", selesai: "Selesai", batal: "Batal" };
 	const STATUS_COLOR: Record<string, string> = { belum: "bg-neutral-500/10 text-neutral-600 dark:text-neutral-400", proses: "bg-amber-500/10 text-amber-700 dark:text-amber-400", selesai: "bg-green-500/10 text-green-700 dark:text-green-400", batal: "bg-red-500/10 text-red-600 dark:text-red-400" };
@@ -37,10 +37,10 @@
 		<div class="max-w-5xl mx-auto px-4 sm:px-6 flex items-end justify-between gap-4 flex-wrap">
 			<div>
 				<div class="flex items-center gap-2 text-sm text-neutral-500 mb-3"><a href="/app/koordinator-guru" use:inertia class="hover:text-brand-600">Koordinator Guru</a><span>/</span><span class="text-neutral-700 dark:text-neutral-300">Todo</span></div>
-				<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight">Todo Koordinator</h1>
+				<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white tracking-tight">Todo Koordinator</h1>
 				<p class="mt-2 text-neutral-600 dark:text-neutral-400">Rencana & eksekusi kegiatan koordinator, dengan status dan penanda berulang.</p>
 			</div>
-			<button onclick={openCreate} class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold"><Plus class="w-4 h-4" /> Tambah Todo</button>
+			<button onclick={openCreate} class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 hover:bg-brand-800 text-white text-sm font-semibold"><Plus class="w-4 h-4" /> Tambah Todo</button>
 		</div>
 	</div>
 
@@ -55,7 +55,7 @@
 						<div class="flex items-center gap-2 flex-wrap">
 							<h2 class="font-semibold text-neutral-900 dark:text-white {t.status === 'selesai' ? 'line-through text-neutral-500' : ''}">{t.judul}</h2>
 							{#if t.recurring !== "none"}<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-brand-400/10 text-brand-700 dark:text-brand-300"><Repeat class="w-3 h-3" /> {RECUR_LABEL[t.recurring]}</span>{/if}
-							{#if t.deadline}<span class="text-xs font-mono text-neutral-500">⏰ {t.deadline}</span>{/if}
+							{#if t.deadline}<span class="text-xs tabular-nums lining-nums text-neutral-500">⏰ {t.deadline}</span>{/if}
 							{#if t.pic}<span class="text-xs text-neutral-500">PIC: {t.pic}</span>{/if}
 						</div>
 						{#if t.teknis}<p class="mt-1 text-sm text-neutral-600 dark:text-neutral-400">{t.teknis}</p>{/if}
@@ -81,7 +81,7 @@
 		<div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onclick={() => (showForm = false)}>
 			<div class="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-neutral-925 border border-neutral-200 dark:border-white/[0.06] shadow-xl" onclick={(e) => e.stopPropagation()}>
 				<div class="flex items-center justify-between px-5 py-4 border-b border-neutral-200/80 dark:border-white/[0.04]">
-					<h2 class="text-lg font-bold text-neutral-900 dark:text-white">{editId ? "Edit" : "Tambah"} Todo</h2>
+					<h2 class="text-lg font-semibold text-neutral-900 dark:text-white">{editId ? "Edit" : "Tambah"} Todo</h2>
 					<button onclick={() => (showForm = false)} class="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-500"><X class="w-5 h-5" /></button>
 				</div>
 				<form onsubmit={(e) => { e.preventDefault(); submit(); }} class="p-5 space-y-4">
@@ -98,7 +98,7 @@
 					<label class="block text-sm font-medium text-neutral-700 dark:text-neutral-300">Catatan<textarea bind:value={form.catatan} rows="2" class={`${inputClass} mt-1.5`}></textarea></label>
 					<div class="pt-3 border-t border-neutral-200/80 dark:border-white/[0.04] flex justify-end gap-3">
 						<button type="button" onclick={() => (showForm = false)} class="px-4 py-2.5 rounded-xl text-sm font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800">Batal</button>
-						<button type="submit" disabled={saving} class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold disabled:opacity-50">{saving ? "Menyimpan..." : "Simpan"}</button>
+						<button type="submit" disabled={saving} class="px-5 py-2.5 rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 hover:bg-brand-800 text-white text-sm font-semibold disabled:opacity-50">{saving ? "Menyimpan..." : "Simpan"}</button>
 					</div>
 				</form>
 			</div>

@@ -13,7 +13,7 @@
 	let { komponen, guru, bulan, canEdit }: Props = $props();
 
 	const rupiah = (n: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
-	const inputClass = "w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/15 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white";
+	const inputClass = "w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 outline-none focus:border-gold-500 focus:ring-2 focus:ring-gold-500/35 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white";
 	let q = $derived(`?bulan=${encodeURIComponent(bulan)}`);
 
 	let open = $state(false);
@@ -130,7 +130,7 @@
 						</select>
 					</label>
 					<label class="text-xs font-medium text-neutral-600 dark:text-neutral-400">Nominal default (Rp)<input type="number" min="0" step="1000" bind:value={baru.nominal_default} class="{inputClass} mt-1" /></label>
-					<button onclick={tambah} disabled={busy || !baru.nama.trim()} class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"><Plus size="16" /> Tambah</button>
+					<button onclick={tambah} disabled={busy || !baru.nama.trim()} class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50"><Plus size="16" /> Tambah</button>
 				</div>
 			{/if}
 
@@ -144,7 +144,7 @@
 								<label class="text-xs text-neutral-600 dark:text-neutral-400">Nominal default (Rp)<input type="number" min="0" step="1000" bind:value={edit.nominal_default} class="{inputClass} mt-1" /></label>
 								<div class="flex gap-2">
 									<button onclick={() => (editID = null)} class="rounded-lg px-3 py-2 text-xs font-medium text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800">Batal</button>
-									<button onclick={() => simpanEdit(k)} disabled={busy || !edit.nama.trim()} class="rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50">Simpan</button>
+									<button onclick={() => simpanEdit(k)} disabled={busy || !edit.nama.trim()} class="rounded-lg bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-800 disabled:opacity-50">Simpan</button>
 								</div>
 							</div>
 						{:else}
@@ -196,7 +196,7 @@
 												{#if d.terima}
 													<label class="flex items-center gap-2 pl-8 text-xs text-neutral-500 sm:pl-0">
 														Rp
-														<input type="number" min="0" step="1000" bind:value={d.nominal} aria-label="Nominal {k.nama} untuk {g.nama}" class="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/15 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white sm:w-36" />
+														<input type="number" min="0" step="1000" bind:value={d.nominal} aria-label="Nominal {k.nama} untuk {g.nama}" class="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 outline-none focus:border-gold-500 focus:ring-2 focus:ring-gold-500/35 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white sm:w-36" />
 													</label>
 												{:else}
 													<span class="pl-8 text-xs text-neutral-400 sm:pl-0">Tidak menerima</span>
@@ -212,7 +212,7 @@
 										<strong>{ringkasPenerima.jumlah}</strong> guru menerima · {rupiah(ringkasPenerima.total)}/bulan
 										{#if perubahan.length > 0}<span class="block text-xs text-warning">{perubahan.length} perubahan belum disimpan</span>{/if}
 									</p>
-									<button onclick={() => simpanPenerima(k)} disabled={busy || perubahan.length === 0 || !draftValid} class="rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">Simpan penerima</button>
+									<button onclick={() => simpanPenerima(k)} disabled={busy || perubahan.length === 0 || !draftValid} class="rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50">Simpan penerima</button>
 								</div>
 							</div>
 						{/if}

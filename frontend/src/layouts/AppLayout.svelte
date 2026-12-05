@@ -293,7 +293,36 @@
 			document.body.style.overflow = isMenuOpen ? "hidden" : "unset";
 		}
 	});
+
+	let roleLabel = $derived((user?.role ?? "").replace(/_/g, " "));
+	let menuButtonEl = $state<HTMLButtonElement>();
+	let drawerCloseEl = $state<HTMLButtonElement>();
+
+	function closeDrawer() {
+		isMenuOpen = false;
+		menuButtonEl?.focus();
+	}
+
+	$effect(() => {
+		if (isMenuOpen) drawerCloseEl?.focus();
+	});
+
+	function onKeydown(e: KeyboardEvent) {
+		if (e.key !== "Escape") return;
+		if (isMenuOpen) closeDrawer();
+		isDesktopUserMenuOpen = false;
+		isUserMenuOpen = false;
+		openNavCategory = null;
+	}
+
+	// Kelas bersama untuk baris navigasi: penanda aktif = isian emas + garis emas,
+	// tetap terlihat saat sidebar diciutkan menjadi ikon.
+	const navActive = "bg-gold-100/70 text-neutral-900 border-gold-500/45 dark:bg-gold-500/10 dark:text-gold-100 dark:border-gold-500/30";
+	const navIdle = "text-neutral-600 border-transparent hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-white/[0.05] dark:hover:text-neutral-50";
+	const eyebrow = "text-[11px] font-semibold uppercase tracking-[0.16em] text-gold-700 dark:text-gold-300";
 </script>
+
+<svelte:window onkeydown={onKeydown} />
 
 {#if appMode}
 <TasbihShell {user} onlogout={handleLogout}>
@@ -301,49 +330,74 @@
 </TasbihShell>
 {:else}
 
+{#snippet brand(size: number, caption: boolean)}
+	<span class="flex shrink-0 items-center justify-center rounded-xl bg-white ring-1 ring-gold-500/30 dark:bg-neutral-50" style="width:{size + 10}px;height:{size + 10}px">
+		<Logo {size} />
+	</span>
+	{#if caption}
+		<span class="min-w-0 leading-tight">
+			<span class="block whitespace-nowrap font-display text-[21px] font-semibold text-neutral-900 dark:text-neutral-50">Ruang <em class="font-medium text-gold-600 dark:text-gold-300">Sanad</em></span>
+			<span class="block truncate text-xs capitalize text-neutral-500 dark:text-neutral-400">Dashboard {roleLabel}</span>
+		</span>
+	{/if}
+{/snippet}
+
+{#snippet avatar(px: number)}
+	{#if user?.avatar}
+		<img src={user.avatar} alt="" width={px} height={px} class="rounded-full object-cover ring-2 ring-gold-500/50 shrink-0" style="width:{px}px;height:{px}px" />
+	{:else}
+		<span class="flex shrink-0 items-center justify-center rounded-full bg-neutral-800 font-display text-sm font-semibold text-gold-200 ring-2 ring-gold-500/50" style="width:{px}px;height:{px}px" aria-hidden="true">
+			{user?.name.charAt(0).toUpperCase()}
+		</span>
+	{/if}
+{/snippet}
+
+{#snippet badge(n: number)}
+	<span class="ml-auto rounded-full bg-red-700 px-1.5 text-[11px] font-semibold leading-5 text-white tabular-nums dark:bg-red-400 dark:text-neutral-950" aria-label="{n} perlu dihubungi">{n}</span>
+{/snippet}
+
 <header
-	class="hidden lg:flex fixed top-0 right-0 h-16 z-40 bg-white/95 dark:bg-neutral-950/95 backdrop-blur-xl border-b border-neutral-200/80 dark:border-white/[0.04] items-center justify-between px-4 gap-3 transition-all duration-300"
-	style="left: {sidebarCollapsed ? '4rem' : '18rem'}"
+	class="hidden lg:flex fixed top-0 right-0 h-16 z-40 items-center justify-between gap-3 px-4 border-b border-neutral-200 bg-neutral-50/85 backdrop-blur-md dark:border-white/[0.06] dark:bg-neutral-950/85 transition-[left] duration-300 ease-[cubic-bezier(.22,.61,.36,1)]"
+	style="left: {sidebarCollapsed ? '4.5rem' : '17rem'}"
 >
 	<button onclick={toggleSidebar}
-		class="p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-500 dark:text-neutral-400 transition-colors"
-		aria-label={sidebarCollapsed ? "Buka sidebar" : "Tutup sidebar"}
+		class="flex h-10 w-10 items-center justify-center rounded-lg text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/[0.05] dark:hover:text-neutral-50 transition-colors"
+		aria-label={sidebarCollapsed ? "Lebarkan sidebar" : "Ciutkan sidebar"}
+		aria-expanded={!sidebarCollapsed}
 	>
-		{#if sidebarCollapsed}
-			<PanelLeft class="w-5 h-5" />
-		{:else}
-			<PanelLeftClose class="w-5 h-5" />
-		{/if}
+		{#if sidebarCollapsed}<PanelLeft class="w-5 h-5" />{:else}<PanelLeftClose class="w-5 h-5" />{/if}
 	</button>
-	<nav bind:this={desktopNavEl} class="flex items-center gap-1" aria-label="Navigasi utama">
+	<nav bind:this={desktopNavEl} class="flex min-w-0 items-center gap-0.5" aria-label="Navigasi kategori">
 		{#each menuCategories as category}
 			{#if category.items.length === 1}
 				{@const item = category.items[0]}
-				<a href={item.href} use:inertia class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors {item.group === activeGroup ? 'bg-brand-400/10 text-brand-600 dark:text-brand-400' : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-white'}">
+				<a href={item.href} use:inertia aria-current={item.group === activeGroup ? "page" : undefined} class="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-colors {item.group === activeGroup ? navActive : navIdle}">
 					{item.label}
-					{#if item.badge}<span class="ml-auto rounded-full bg-red-500 px-1.5 text-[11px] font-semibold leading-5 text-white tabular-nums" aria-label="{item.badge} perlu dihubungi">{item.badge}</span>{/if}
+					{#if item.badge}{@render badge(item.badge)}{/if}
 				</a>
 			{:else}
 				<div class="relative">
 					<button
 						onclick={() => (openNavCategory = openNavCategory === category.label ? null : category.label)}
-						class="flex items-center gap-1 px-3 py-2 rounded-lg text-sm font-medium transition-colors {category.items.some((item) => item.group === activeGroup) ? 'bg-brand-400/10 text-brand-600 dark:text-brand-400' : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-white'}"
+						class="flex items-center gap-1 rounded-lg border px-3 py-2 text-sm font-medium transition-colors {category.items.some((item) => item.group === activeGroup) ? navActive : navIdle}"
 						aria-expanded={openNavCategory === category.label}
 					>
 						{category.label}
-						<ChevronDown size="15" class="transition-transform {openNavCategory === category.label ? 'rotate-180' : ''}" />
+						<ChevronDown size="15" class="transition-transform duration-200 {openNavCategory === category.label ? 'rotate-180' : ''}" />
 					</button>
 					{#if openNavCategory === category.label}
-						<div class="absolute left-0 mt-2 w-60 max-h-[calc(100vh-5rem)] overflow-y-auto rounded-xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925 shadow-xl p-2">
+						<div class="absolute left-0 mt-2 w-64 max-h-[calc(100vh-5rem)] overflow-y-auto rounded-2xl border border-neutral-200 bg-white p-2 shadow-raised dark:border-white/[0.08] dark:bg-neutral-900"
+							transition:fly={{ y: 6, duration: 180 }}
+						>
 							{#each category.items as item, i}
 								{@const Icon = item.icon}
 								{#if item.section && item.section !== category.items[i - 1]?.section}
-									<p class="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500 {i > 0 ? 'mt-2 border-t border-neutral-100 pt-3 dark:border-white/[0.06]' : 'pt-1'}">{item.section}</p>
+									<p class="px-3 pb-1 {eyebrow} {i > 0 ? 'mt-2 border-t border-neutral-200 pt-3 dark:border-white/[0.06]' : 'pt-1'}">{item.section}</p>
 								{/if}
-								<a href={item.href} use:inertia onclick={() => (openNavCategory = null)} class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors {item.group === activeGroup ? 'bg-brand-400/10 text-brand-600 dark:text-brand-400' : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'}">
-									<Icon size="16" />
+								<a href={item.href} use:inertia onclick={() => (openNavCategory = null)} aria-current={item.group === activeGroup ? "page" : undefined} class="flex items-center gap-2.5 rounded-lg border px-3 py-2 text-sm transition-colors {item.group === activeGroup ? navActive : navIdle}">
+									<Icon size="16" class={item.group === activeGroup ? "text-gold-700 dark:text-gold-300" : ""} />
 									{item.label}
-									{#if item.badge}<span class="ml-auto rounded-full bg-red-500 px-1.5 text-[11px] font-semibold leading-5 text-white tabular-nums" aria-label="{item.badge} perlu dihubungi">{item.badge}</span>{/if}
+									{#if item.badge}{@render badge(item.badge)}{/if}
 								</a>
 							{/each}
 						</div>
@@ -353,49 +407,41 @@
 		{/each}
 	</nav>
 
-	<div class="flex items-center gap-3 ml-auto">
+	<div class="ml-auto flex items-center gap-2">
 		<DarkModeToggle />
 		{#if user && user.id}
-			<div bind:this={desktopMenuEl} class="relative" role="menu">
+			<div bind:this={desktopMenuEl} class="relative">
 				<button
 					onclick={() => (isDesktopUserMenuOpen = !isDesktopUserMenuOpen)}
-					class="flex items-center gap-2.5 px-3 py-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+					aria-expanded={isDesktopUserMenuOpen}
+					aria-haspopup="menu"
+					class="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-3 hover:bg-neutral-100 dark:hover:bg-white/[0.05] transition-colors"
 				>
-					{#if user.avatar}
-						<img src={user.avatar} alt={user.name} class="w-8 h-8 rounded-full object-cover ring-2 ring-neutral-300 dark:ring-neutral-700 shrink-0" />
-					{:else}
-						<div class="w-8 h-8 rounded-full bg-brand-600 dark:bg-brand-500 flex items-center justify-center text-white font-bold text-sm ring-2 ring-neutral-300 dark:ring-neutral-700 shrink-0">
-							{user.name.charAt(0).toUpperCase()}
-						</div>
-					{/if}
-					<span class="text-sm font-semibold text-neutral-900 dark:text-white">{user.name}</span>
+					{@render avatar(32)}
+					<span class="text-sm font-semibold text-neutral-900 dark:text-neutral-50">{user.name}</span>
+					<ChevronDown size="15" class="text-neutral-500" />
 				</button>
 				{#if isDesktopUserMenuOpen}
 					<div
-						class="absolute right-0 mt-2 w-56 bg-white dark:bg-neutral-925 rounded-xl shadow-xl border border-neutral-200/80 dark:border-white/[0.06] overflow-hidden ring-1 ring-black/10 dark:ring-white/10"
-						transition:fly={{ y: 10, duration: 200 }}
+						class="absolute right-0 mt-2 w-60 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-raised dark:border-white/[0.08] dark:bg-neutral-900"
+						role="menu"
+						transition:fly={{ y: 6, duration: 180 }}
 					>
-						<div class="px-4 py-3 border-b border-neutral-200/80 dark:border-white/[0.04]">
-							<p class="text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">Masuk sebagai</p>
-							<p class="text-sm font-semibold text-neutral-900 dark:text-white mt-0.5">{user.name}</p>
-							<p class="text-xs text-neutral-500 dark:text-neutral-400 truncate">{user.email}</p>
-							<p class="text-xs text-neutral-500 dark:text-neutral-400 mt-1 capitalize">{user.role?.replace('_', ' ')}</p>
+						<div class="border-b border-neutral-200 px-4 py-3 dark:border-white/[0.06]">
+							<p class={eyebrow}>Masuk sebagai</p>
+							<p class="mt-1 font-display text-base font-semibold text-neutral-900 dark:text-neutral-50">{user.name}</p>
+							<p class="truncate text-xs text-neutral-500 dark:text-neutral-400">{user.email}</p>
+							<p class="mt-0.5 text-xs capitalize text-neutral-500 dark:text-neutral-400">{roleLabel}</p>
 						</div>
 						<div class="p-2">
-							<a href="/app/profile" use:inertia onclick={() => (isDesktopUserMenuOpen = false)}
-								class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
-							>
-								<User size="16" />
-								Profil
-							</a>
+							<a href="/app/profile" use:inertia role="menuitem" onclick={() => (isDesktopUserMenuOpen = false)}
+								class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-white/[0.05] transition-colors"
+							><User size="16" /> Profil</a>
 						</div>
-						<div class="p-2 border-t border-neutral-200/80 dark:border-white/[0.04]">
-							<button onclick={() => { isDesktopUserMenuOpen = false; handleLogout(); }}
-								class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-red-500 dark:text-red-400 hover:bg-red-500/10 transition-colors"
-							>
-								<LogOut size="16" />
-								Keluar
-							</button>
+						<div class="border-t border-neutral-200 p-2 dark:border-white/[0.06]">
+							<button role="menuitem" onclick={() => { isDesktopUserMenuOpen = false; handleLogout(); }}
+								class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-700 hover:bg-red-500/10 dark:text-red-300 transition-colors"
+							><LogOut size="16" /> Keluar</button>
 						</div>
 					</div>
 				{/if}
@@ -405,43 +451,38 @@
 </header>
 
 <aside
-	class="hidden lg:flex flex-col fixed left-0 top-0 h-full bg-white/95 dark:bg-neutral-950/95 backdrop-blur-xl border-r border-neutral-200/80 dark:border-white/[0.04] z-30 transition-all duration-300"
-	style="width: {sidebarCollapsed ? '4rem' : '18rem'}"
+	class="hidden lg:flex flex-col fixed left-0 top-0 z-30 h-full border-r border-neutral-200 bg-white dark:border-white/[0.06] dark:bg-neutral-925 transition-[width] duration-300 ease-[cubic-bezier(.22,.61,.36,1)]"
+	style="width: {sidebarCollapsed ? '4.5rem' : '17rem'}"
+	aria-label="Navigasi utama"
 >
-	<a href={homeHref} use:inertia class="flex items-center gap-3 px-4 py-6 hover:opacity-80 transition-opacity no-underline min-h-[88px]">
-		<Logo size={36} />
-		{#if showLabel}
-			<div class="overflow-hidden">
-				<h1 class="text-xl font-black italic text-neutral-900 dark:text-white whitespace-nowrap">
-					Ruang<span class="text-brand-400">Sanad</span>
-				</h1>
-				<p class="text-xs text-neutral-500 dark:text-neutral-400 truncate">Dashboard {user?.role?.replace('_', ' ') || ''}</p>
-			</div>
-		{/if}
+	<a href={homeHref} use:inertia class="flex min-h-[88px] items-center gap-3 px-4 py-5 no-underline" aria-label="Ruang Sanad, beranda">
+		{@render brand(30, showLabel)}
 	</a>
+	{#if showLabel}<div class="ornament mx-5 -mt-1 mb-2" aria-hidden="true"><span class="block h-1.5 w-1.5 rotate-45 bg-gold-500"></span></div>{/if}
 
-	<nav class="flex-1 px-2 py-4 space-y-4 overflow-y-auto">
+	<nav class="flex-1 space-y-5 overflow-y-auto px-3 py-3">
 		{#each menuCategories as category}
-			<div class="space-y-1">
-				{#if showLabel}<p class="px-3 text-[11px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">{category.label}</p>{/if}
+			<div class="space-y-0.5">
+				{#if showLabel}<p class="px-3 pb-1.5 {eyebrow}">{category.label}</p>{:else}<div class="mx-auto mb-2 h-px w-6 bg-gold-500/40" aria-hidden="true"></div>{/if}
 				{#each category.items as item, i}
 					{@const Icon = item.icon}
 					{#if showLabel && item.section && item.section !== category.items[i - 1]?.section}
-						<p class="px-3 pt-2 text-[11px] font-medium text-neutral-400 dark:text-neutral-500">{item.section}</p>
+						<p class="px-3 pt-2.5 pb-0.5 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">{item.section}</p>
 					{/if}
 					<a
 						href={item.href}
 						use:inertia
-						class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 group {item.group === activeGroup
-							? 'bg-brand-400/10 text-brand-600 dark:text-brand-400 border border-brand-400/20'
-							: 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800/50 border border-transparent'}"
-						title={!showLabel ? item.label : ''}
+						aria-current={item.group === activeGroup ? "page" : undefined}
+						aria-label={!showLabel ? item.label : undefined}
+						title={!showLabel ? item.label : undefined}
+						class="relative flex min-h-10 items-center gap-3 rounded-xl border px-3 py-2 text-sm font-medium transition-colors duration-150 {showLabel ? '' : 'justify-center px-0'} {item.group === activeGroup ? navActive : navIdle}"
 					>
-						<Icon size="20" class={item.group === activeGroup ? 'text-brand-400 shrink-0' : 'text-neutral-500 dark:text-neutral-400 group-hover:text-neutral-900 dark:group-hover:text-white shrink-0'} />
+						<Icon size="19" class="shrink-0 {item.group === activeGroup ? 'text-gold-700 dark:text-gold-300' : 'text-neutral-500 dark:text-neutral-400'}" />
 						{#if showLabel}
 							<span class="truncate">{item.label}</span>
-							{#if item.badge}<span class="ml-auto rounded-full bg-red-500 px-1.5 text-[11px] font-semibold leading-5 text-white tabular-nums" aria-label="{item.badge} perlu dihubungi">{item.badge}</span>{/if}
-							{#if item.group === activeGroup && !item.badge}<div class="ml-auto w-1.5 h-1.5 rounded-full bg-brand-400 shrink-0"></div>{/if}
+							{#if item.badge}{@render badge(item.badge)}{/if}
+						{:else if item.badge}
+							<span class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-700 dark:bg-red-400" aria-hidden="true"></span>
 						{/if}
 					</a>
 				{/each}
@@ -450,68 +491,60 @@
 	</nav>
 
 	{#if user && user.id}
-		<div class="p-2 border-t border-neutral-200/80 dark:border-white/[0.04]">
+		<div class="border-t border-neutral-200 p-3 dark:border-white/[0.06]">
 			<button onclick={handleLogout}
-				class="w-full flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg text-[11px] font-medium text-red-500 dark:text-red-400 hover:bg-red-500/10 transition-colors"
-				title="Keluar"
+				class="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-medium text-red-700 hover:bg-red-500/10 dark:text-red-300 transition-colors {showLabel ? '' : 'justify-center px-0'}"
+				aria-label="Keluar"
 			>
-				<LogOut size="14" class="shrink-0" />
+				<LogOut size="17" class="shrink-0" />
 				{#if showLabel}<span>Keluar</span>{/if}
 			</button>
 		</div>
 	{/if}
 </aside>
 
-<header class="lg:hidden fixed top-0 left-0 right-0 z-50 bg-white dark:bg-neutral-950 backdrop-blur-xl border-b border-neutral-200/80 dark:border-white/[0.04]">
-	<div class="flex items-center justify-between px-4 h-16">
-		<a href={homeHref} use:inertia class="flex items-center gap-2">
-			<Logo size={28} />
-			<span class="text-lg font-black italic text-neutral-900 dark:text-white">
-				Ruang<span class="text-brand-400">Sanad</span>
-			</span>
+<header class="lg:hidden fixed top-0 left-0 right-0 z-40 border-b border-neutral-200 bg-neutral-50/85 backdrop-blur-md dark:border-white/[0.06] dark:bg-neutral-950/85">
+	<div class="flex h-16 items-center justify-between gap-3 px-4">
+		<a href={homeHref} use:inertia class="flex min-h-11 min-w-0 items-center gap-2.5" aria-label="Ruang Sanad, beranda">
+			{@render brand(24, false)}
+			<span class="font-display text-lg font-semibold text-neutral-900 dark:text-neutral-50">Ruang <em class="font-medium text-gold-600 dark:text-gold-300">Sanad</em></span>
 		</a>
 		<div class="flex items-center gap-2">
 			{#if user && user.id}
-				<div class="relative" role="menu">
-					<button onclick={() => (isUserMenuOpen = !isUserMenuOpen)}
-						class="w-9 h-9 rounded-full ring-2 ring-neutral-300 dark:ring-neutral-700 overflow-hidden"
-					>
-						{#if user.avatar}
-							<img src={user.avatar} alt={user.name} class="w-full h-full object-cover" />
-						{:else}
-							<div class="w-full h-full bg-brand-600 dark:bg-brand-500 flex items-center justify-center text-white font-bold text-sm">
-								{user.name.charAt(0).toUpperCase()}
-							</div>
-						{/if}
-					</button>
+				<div class="relative">
+					<button onclick={() => (isUserMenuOpen = !isUserMenuOpen)} aria-expanded={isUserMenuOpen} aria-haspopup="menu" aria-label="Menu akun"
+						class="flex h-11 w-11 items-center justify-center rounded-full"
+					>{@render avatar(36)}</button>
 					{#if isUserMenuOpen}
 						<div class="fixed inset-0 z-10" role="presentation" onclick={() => (isUserMenuOpen = false)}></div>
-						<div class="absolute z-20 right-0 mt-2 w-48 bg-white dark:bg-neutral-925 rounded-xl shadow-xl border border-neutral-200/80 dark:border-white/[0.06] overflow-hidden"
-							transition:fly={{ y: 10, duration: 200 }}
+						<div class="absolute right-0 z-20 mt-2 w-56 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-raised dark:border-white/[0.08] dark:bg-neutral-900"
+							role="menu"
+							transition:fly={{ y: 6, duration: 180 }}
 						>
-							<div class="p-3 border-b border-neutral-200/80 dark:border-white/[0.04]">
-								<p class="text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase">Masuk sebagai</p>
-								<p class="text-sm font-semibold text-neutral-900 dark:text-white truncate">{user.name}</p>
+							<div class="border-b border-neutral-200 p-3 dark:border-white/[0.06]">
+								<p class={eyebrow}>Masuk sebagai</p>
+								<p class="mt-1 truncate font-display text-base font-semibold text-neutral-900 dark:text-neutral-50">{user.name}</p>
 							</div>
 							<div class="p-2">
-								<a href="/app/profile" use:inertia
-									class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+								<a href="/app/profile" use:inertia role="menuitem" onclick={() => (isUserMenuOpen = false)}
+									class="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-neutral-700 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-white/[0.05] transition-colors"
 								><User size="16" /> Profil</a>
 							</div>
-							<div class="p-2 border-t border-neutral-200/80 dark:border-white/[0.04]">
-								<button onclick={handleLogout}
-									class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-red-500 dark:text-red-400 hover:bg-red-500/10 transition-colors"
+							<div class="border-t border-neutral-200 p-2 dark:border-white/[0.06]">
+								<button role="menuitem" onclick={handleLogout}
+									class="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm text-red-700 hover:bg-red-500/10 dark:text-red-300 transition-colors"
 								><LogOut size="16" /> Keluar</button>
 							</div>
 						</div>
 					{/if}
 				</div>
 			{/if}
-			<button onclick={() => (isMenuOpen = !isMenuOpen)}
-				class="p-2 rounded-lg bg-neutral-200/80 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition-colors"
-				aria-label="Menu"
+			<button bind:this={menuButtonEl} onclick={() => (isMenuOpen = !isMenuOpen)}
+				class="flex h-11 items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-3.5 text-sm font-semibold text-neutral-800 hover:border-gold-500 dark:border-white/[0.1] dark:bg-neutral-900 dark:text-neutral-100 transition-colors"
+				aria-expanded={isMenuOpen}
+				aria-controls="drawer-menu"
 			>
-				{#if isMenuOpen}<X size="20" />{:else}<Menu size="20" />{/if}
+				<Menu size="18" /> Menu
 			</button>
 		</div>
 	</div>
@@ -519,52 +552,60 @@
 
 {#if isMenuOpen}
 	<div class="lg:hidden fixed inset-0 z-50">
-		<button class="absolute inset-0 w-full h-full bg-neutral-900/50 backdrop-blur-sm" aria-label="Tutup menu"
-			transition:fade={{ duration: 200 }} onclick={() => (isMenuOpen = false)}
+		<button class="absolute inset-0 h-full w-full bg-neutral-950/45" aria-label="Tutup menu" tabindex="-1"
+			transition:fade={{ duration: 200 }} onclick={closeDrawer}
 		></button>
-		<div class="absolute right-0 top-0 h-full w-[85%] max-w-[320px] bg-white dark:bg-neutral-925 shadow-2xl border-l border-neutral-200/80 dark:border-white/[0.04] flex flex-col"
-			transition:fly={{ x: 300, duration: 400, opacity: 1 }}
+		<div id="drawer-menu" role="dialog" aria-modal="true" aria-label="Menu navigasi"
+			class="absolute right-0 top-0 flex h-full w-[86%] max-w-[340px] flex-col border-l border-neutral-200 bg-white shadow-raised dark:border-white/[0.06] dark:bg-neutral-925"
+			transition:fly={{ x: 340, duration: 320, opacity: 1, easing: (t) => 1 - Math.pow(1 - t, 3) }}
 		>
-			<div class="flex items-center justify-between p-4 border-b border-neutral-200/80 dark:border-white/[0.04]">
-				<span class="text-base font-bold text-neutral-900 dark:text-white">Menu</span>
-				<button onclick={() => (isMenuOpen = false)}
-					class="p-2 rounded-lg hover:bg-neutral-200/80 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 transition-colors"
+			<div class="flex items-center justify-between gap-3 border-b border-neutral-200 px-4 py-3 dark:border-white/[0.06]">
+				<div class="flex min-w-0 items-center gap-3">{@render brand(24, true)}</div>
+				<button bind:this={drawerCloseEl} onclick={closeDrawer}
+					class="flex h-11 w-11 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-white/[0.05] transition-colors"
+					aria-label="Tutup menu"
 				><X size="20" /></button>
 			</div>
-			<div class="flex-1 overflow-y-auto p-4 space-y-2">
+			<nav class="flex-1 space-y-1 overflow-y-auto p-3" aria-label="Navigasi utama">
 				{#each menuCategories as category}
-					<button onclick={() => (openMobileCategory = openMobileCategory === category.label ? null : category.label)} class="w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800">
+					{@const terbuka = openMobileCategory === category.label || category.items.some((item) => item.group === activeGroup)}
+					<button onclick={() => (openMobileCategory = openMobileCategory === category.label ? null : category.label)}
+						aria-expanded={terbuka}
+						class="flex min-h-11 w-full items-center justify-between rounded-xl px-3 text-left {eyebrow} hover:bg-neutral-100 dark:hover:bg-white/[0.05]"
+					>
 						{category.label}
-						<ChevronDown size="18" class="transition-transform {openMobileCategory === category.label ? 'rotate-180' : ''}" />
+						<ChevronDown size="17" class="text-neutral-500 transition-transform duration-200 {terbuka ? 'rotate-180' : ''}" />
 					</button>
-					{#if openMobileCategory === category.label || category.items.some((item) => item.group === activeGroup)}
-						<div class="space-y-1 pb-2">
+					{#if terbuka}
+						<div class="space-y-0.5 pb-2" transition:fly={{ y: -4, duration: 160 }}>
 							{#each category.items as item, i}
 								{@const Icon = item.icon}
 								{#if item.section && item.section !== category.items[i - 1]?.section}
-									<p class="ml-2 px-4 pt-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">{item.section}</p>
+									<p class="px-3 pt-2 pb-0.5 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">{item.section}</p>
 								{/if}
-								<a href={item.href} use:inertia class="flex items-center gap-3 ml-2 px-4 py-3 rounded-xl text-sm font-medium transition-all {item.group === activeGroup ? 'bg-brand-400/10 text-brand-600 dark:text-brand-400' : 'text-neutral-700 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'}" onclick={() => (isMenuOpen = false)}>
-									<Icon size="20" />
+								<a href={item.href} use:inertia onclick={() => (isMenuOpen = false)} aria-current={item.group === activeGroup ? "page" : undefined}
+									class="flex min-h-11 items-center gap-3 rounded-xl border px-3 text-sm font-medium transition-colors {item.group === activeGroup ? navActive : navIdle}"
+								>
+									<Icon size="19" class="shrink-0 {item.group === activeGroup ? 'text-gold-700 dark:text-gold-300' : 'text-neutral-500 dark:text-neutral-400'}" />
 									{item.label}
-									{#if item.badge}<span class="ml-auto rounded-full bg-red-500 px-1.5 text-[11px] font-semibold leading-5 text-white tabular-nums" aria-label="{item.badge} perlu dihubungi">{item.badge}</span>{/if}
+									{#if item.badge}{@render badge(item.badge)}{/if}
 								</a>
 							{/each}
 						</div>
 					{/if}
 				{/each}
-			</div>
-			<div class="p-4 border-t border-neutral-200/80 dark:border-white/[0.04]">
+			</nav>
+			<div class="flex items-center justify-between gap-3 border-t border-neutral-200 px-4 py-3 dark:border-white/[0.06]">
+				<span class="text-sm text-neutral-600 dark:text-neutral-300">Tampilan</span>
 				<DarkModeToggle />
 			</div>
 		</div>
 	</div>
 {/if}
 
-<div class="hidden lg:block h-16"></div>
-<div class="lg:hidden h-16"></div>
+<div class="h-16"></div>
 
-<div class="min-h-screen bg-neutral-50 dark:bg-neutral-950 transition-all duration-300 {sidebarCollapsed ? 'lg:ml-16' : 'lg:ml-72'}">
+<main class="min-h-screen bg-neutral-50 dark:bg-neutral-950 transition-[margin] duration-300 ease-[cubic-bezier(.22,.61,.36,1)] {sidebarCollapsed ? 'lg:ml-[4.5rem]' : 'lg:ml-[17rem]'}">
 	{@render children()}
-</div>
+</main>
 {/if}

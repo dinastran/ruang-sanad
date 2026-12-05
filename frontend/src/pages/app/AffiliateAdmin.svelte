@@ -69,10 +69,10 @@
 	}
 
 	const panel = "rounded-xl border border-neutral-200/80 bg-white dark:border-white/[0.07] dark:bg-neutral-925/60";
-	const field = "h-9 w-full rounded-md border border-neutral-200 bg-neutral-50 px-2.5 text-sm text-neutral-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 dark:border-white/10 dark:bg-neutral-950 dark:text-white";
+	const field = "h-9 w-full rounded-md border border-neutral-200 bg-neutral-50 px-2.5 text-sm text-neutral-900 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/35 dark:border-white/10 dark:bg-neutral-950 dark:text-white";
 	const lbl = "block text-[11px] font-medium text-neutral-500 dark:text-neutral-400";
-	const btn = "inline-flex h-9 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50";
-	const btnPrimary = btn + " bg-brand-600 text-white hover:bg-brand-700 dark:bg-brand-500";
+	const btn = "inline-flex h-9 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 disabled:opacity-50";
+	const btnPrimary = btn + " bg-brand-700 text-white hover:bg-brand-800 dark:bg-gold-500 dark:text-neutral-950";
 	const btnGhost = btn + " border border-neutral-200 text-neutral-700 hover:bg-neutral-50 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/[0.04]";
 	const statusCls: Record<string, string> = {
 		pending: "bg-amber-500/10 text-amber-700 dark:text-amber-400", siap: "bg-sky-500/10 text-sky-700 dark:text-sky-400",
@@ -97,7 +97,7 @@
 		{#if props.flash?.error}<div role="alert" class="rounded-lg border border-error/20 bg-error/10 px-4 py-3 text-sm font-medium text-red-700 dark:text-red-300">{props.flash.error}</div>{/if}
 		{#if props.invite}
 			<div class={panel + " space-y-2 p-4"} role="status">
-				<p class="text-sm font-medium text-neutral-900 dark:text-white">Link aktivasi untuk {props.invite.email} (berlaku 3 hari){props.invite.emailed ? " — sudah dikirim ke email." : "."}</p>
+				<p class="text-sm font-medium text-neutral-900 dark:text-white">Link aktivasi untuk {props.invite.email} (berlaku 3 hari){props.invite.emailed ? ", sudah dikirim ke email." : "."}</p>
 				<div class="flex flex-wrap gap-2">
 					<code class="min-w-0 flex-1 truncate rounded bg-neutral-100 px-2 py-1.5 text-xs dark:bg-neutral-900">{props.invite.link}</code>
 					<button type="button" class={btnGhost} onclick={() => salinLink(props.invite!.link)}>{#if disalin}<Check size={15} />{:else}<Copy size={15} />{/if} Salin</button>
@@ -259,7 +259,7 @@
 				</label>
 				<label class={lbl}>Masa tahan komisi (hari)<input class={field + " mt-1"} type="number" min="0" max="90" bind:value={settings.masa_tahan_hari} disabled={!props.can_edit} /></label>
 				<label class={lbl}>Tujuan default link affiliate
-					<select class={field + " mt-1"} bind:value={settings.link_tujuan_default_id} disabled={!props.can_edit}><option value={0}>— Pilih link pendaftaran —</option>{#each props.links as l (l.slug)}<option value={Number(l.slug)}>{l.judul}</option>{/each}</select>
+					<select class={field + " mt-1"} bind:value={settings.link_tujuan_default_id} disabled={!props.can_edit}><option value={0}>Pilih link pendaftaran</option>{#each props.links as l (l.slug)}<option value={Number(l.slug)}>{l.judul}</option>{/each}</select>
 				</label>
 				<label class={lbl}>Template pesan "Bagikan ke WhatsApp"
 					<textarea class={field + " mt-1 h-auto py-2"} rows="3" bind:value={settings.template_bagikan} maxlength="500" disabled={!props.can_edit} placeholder={"Assalamu'alaikum, yuk belajar Al-Qur'an bersama Ruang Sanad. Daftar lewat link ini: {link}"}></textarea>

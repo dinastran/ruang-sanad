@@ -63,7 +63,7 @@
   Boolean(props.capi_status?.test_mode)||
   Boolean(props.capi_status && !props.capi_status.enabled)||
   Boolean(props.capi_status && props.capi_status.sources_without_url>0 && !props.capi_status.has_default_url));
- const tab="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500";
+ const tab="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500";
  const activeTab="bg-neutral-900 text-white dark:bg-white dark:text-neutral-950";
  const idleTab="text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-white/[0.06]";
  function applyRange(from:string,to:string){
@@ -85,10 +85,10 @@
 
 <svelte:head><title>Pusat CRM · Ruang Sanad</title></svelte:head>
 <AppLayout user={props.user}>
- <main class="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
+ <div class="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
   <header class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
    <div class="min-w-0">
-    <p class="text-[11px] font-semibold uppercase tracking-[0.13em] text-brand-700 dark:text-brand-400">Ruang Sanad / Akuisisi & CRM</p>
+    <p class="text-[11px] font-semibold uppercase tracking-[0.13em] text-gold-700 dark:text-gold-300">Ruang Sanad / Akuisisi & CRM</p>
     <h1 class="mt-1 text-[29px] font-semibold tracking-[-0.03em] text-neutral-950 dark:text-white">Pusat kendali CRM</h1>
     <p class="mt-1 max-w-2xl text-sm leading-relaxed text-neutral-500 dark:text-neutral-400">Lihat calon santri yang masuk, pekerjaan CS yang tertahan, dan apakah perjalanan event dari CRM sudah tercatat di Meta.</p>
    </div>
@@ -114,18 +114,18 @@
    <section class={panel+" overflow-hidden"} aria-labelledby="connection-heading">
     <div class="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-100 px-5 py-5 sm:px-6 dark:border-white/[0.06]">
      <div>
-      <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-brand-700 dark:text-brand-400">Jejak akuisisi</p>
+      <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-gold-700 dark:text-gold-300">Jejak akuisisi</p>
       <h2 id="connection-heading" class="mt-1 text-lg font-semibold tracking-tight text-neutral-950 dark:text-white">Iklan → percakapan → lead → event Meta</h2>
       <p class="mt-1 max-w-3xl text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">Tiga sumber data yang dibaca bersama. Pemetaan kampanye memakai sumber lead, sedangkan event CAPI berasal dari milestone CRM. Tidak berarti tiap konversi pasti teratribusi ke iklan.</p>
      </div>
-     {#if canAds}<a href="/app/leads/iklan" use:inertia class="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-brand-400">Analisis iklan <ArrowUpRight size={15}/></a>{/if}
+     {#if canAds}<a href="/app/leads/iklan" use:inertia class="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:text-brand-400">Analisis iklan <ArrowUpRight size={15}/></a>{/if}
     </div>
 
     <div class="grid lg:grid-cols-3">
      <div class="min-w-0 border-b border-neutral-100 p-5 sm:p-6 lg:border-b-0 lg:border-r dark:border-white/[0.06]">
       <div class="flex items-center justify-between gap-2">
        <span class="flex items-center gap-2 text-sm font-semibold text-neutral-900 dark:text-white"><Megaphone size={17} class="text-brand-700 dark:text-brand-400"/> Meta Ads</span>
-       <span class="rounded-md bg-neutral-100 px-2 py-1 font-mono text-[10px] text-neutral-500 dark:bg-white/[0.06] dark:text-neutral-400">01 / INPUT</span>
+       <span class="rounded-md bg-neutral-100 px-2 py-1 tabular-nums lining-nums text-[10px] text-neutral-500 dark:bg-white/[0.06] dark:text-neutral-400">01 / INPUT</span>
       </div>
       {#if !canAds}
        <p class="mt-5 text-sm text-neutral-500 dark:text-neutral-400">Data biaya iklan hanya tersedia untuk CS dan Super Admin.</p>
@@ -135,7 +135,7 @@
        <p class="mt-5 text-sm text-neutral-500 dark:text-neutral-400">Integrasi iklan belum aktif. Hubungkan akun dan sumber kampanye melalui halaman Iklan.</p>
       {:else}
        <label class="mt-4 block text-xs font-medium text-neutral-600 dark:text-neutral-300">Kampanye
-        <select bind:value={campaign} class="mt-1 h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-white/10 dark:bg-neutral-900 dark:text-white">
+        <select bind:value={campaign} class="mt-1 h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:border-white/10 dark:bg-neutral-900 dark:text-white">
          <option value="">Seluruh kampanye</option>
          {#each props.ads.campaigns as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
         </select>
@@ -161,7 +161,7 @@
      <div class="min-w-0 border-b border-neutral-100 p-5 sm:p-6 lg:border-b-0 lg:border-r dark:border-white/[0.06]">
       <div class="flex items-center justify-between gap-2">
        <span class="flex items-center gap-2 text-sm font-semibold text-neutral-900 dark:text-white"><MessageCircle size={17} class="text-brand-700 dark:text-brand-400"/> CRM Leads</span>
-       <span class="rounded-md bg-neutral-100 px-2 py-1 font-mono text-[10px] text-neutral-500 dark:bg-white/[0.06] dark:text-neutral-400">02 / PROSES</span>
+       <span class="rounded-md bg-neutral-100 px-2 py-1 tabular-nums lining-nums text-[10px] text-neutral-500 dark:bg-white/[0.06] dark:text-neutral-400">02 / PROSES</span>
       </div>
       <div class="mt-5">
        <p class="text-xs text-neutral-500 dark:text-neutral-400">Lead masuk pada periode ini</p>
@@ -174,13 +174,13 @@
        <div><dt class="text-xs text-neutral-500 dark:text-neutral-400">Butuh review</dt><dd class="mt-1 text-lg font-semibold tabular-nums text-neutral-900 dark:text-white">{fmt(d.review_count)}</dd></div>
       </dl>
       <p class="mt-4 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">Closing periode dihitung dari tanggal konversi. Konversi cohort mengikuti lead yang masuk di periode terpilih.</p>
-      <button type="button" onclick={()=>openLeads()} class="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg border border-neutral-200 px-3 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-white/10 dark:text-neutral-200 dark:hover:bg-white/[0.05]">Buka daftar lead <ArrowUpRight size={14}/></button>
+      <button type="button" onclick={()=>openLeads()} class="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg border border-neutral-200 px-3 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:border-white/10 dark:text-neutral-200 dark:hover:bg-white/[0.05]">Buka daftar lead <ArrowUpRight size={14}/></button>
      </div>
 
      <div class="min-w-0 p-5 sm:p-6">
       <div class="flex items-center justify-between gap-2">
        <span class="flex items-center gap-2 text-sm font-semibold text-neutral-900 dark:text-white"><Activity size={17} class="text-brand-700 dark:text-brand-400"/> Meta CAPI</span>
-       <span class="rounded-md bg-neutral-100 px-2 py-1 font-mono text-[10px] text-neutral-500 dark:bg-white/[0.06] dark:text-neutral-400">03 / OUTPUT</span>
+       <span class="rounded-md bg-neutral-100 px-2 py-1 tabular-nums lining-nums text-[10px] text-neutral-500 dark:bg-white/[0.06] dark:text-neutral-400">03 / OUTPUT</span>
       </div>
       {#if !canCapi}
        <p class="mt-5 text-sm leading-relaxed text-neutral-500 dark:text-neutral-400">Detail event dan status CAPI hanya dapat diperiksa oleh Super Admin.</p>
@@ -207,7 +207,7 @@
         <p class="mt-3 rounded-lg bg-amber-500/[0.06] px-3 py-2 text-xs leading-relaxed text-amber-800 dark:text-amber-300">Ada kondisi integrasi yang perlu diperiksa. Lihat status worker, mode uji, kegagalan event, atau URL sumber pada halaman CAPI.</p>
        {/if}
        <p class="mt-3 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">Angka periode berdasarkan waktu milestone. Status terkirim berarti API menerima request, bukan konversi yang teratribusi.</p>
-       <a href="/app/leads/meta-capi" use:inertia class="mt-4 inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-brand-400">Lihat log dan parameter event <ArrowUpRight size={15}/></a>
+       <a href="/app/leads/meta-capi" use:inertia class="mt-4 inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:text-brand-400">Lihat log dan parameter event <ArrowUpRight size={15}/></a>
       {/if}
      </div>
     </div>
@@ -220,7 +220,7 @@
        <h2 id="capi-trigger-heading" class="text-base font-semibold text-neutral-950 dark:text-white">Event yang dipicu oleh perjalanan lead</h2>
        <p class="mt-1 max-w-3xl text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">Setiap milestone direkonsiliasi worker. Grafik menunjukkan event terkirim ke produksi pada periode, bukan jumlah lead unik atau hasil atribusi iklan.</p>
       </div>
-      <a href="/app/leads/meta-capi" use:inertia class="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-brand-400">Audit event <ArrowUpRight size={14}/></a>
+      <a href="/app/leads/meta-capi" use:inertia class="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:text-brand-400">Audit event <ArrowUpRight size={14}/></a>
      </div>
      <div class="mt-5 grid gap-3 lg:grid-cols-5">
       {#each capiRows as item,i}
@@ -250,5 +250,5 @@
     Ringkasan CRM menggunakan WIB. Data iklan mengikuti tanggal akun Meta, sementara event CAPI dihitung dari waktu milestone CRM. Ketiganya tidak boleh dijumlahkan sebagai satu funnel atribusi individu. Untuk analisis terperinci, gunakan <a href="/app/leads/dashboard" use:inertia class="font-semibold text-brand-700 hover:underline dark:text-brand-400">Dashboard CRM</a>, {#if canAds}<a href="/app/leads/iklan" use:inertia class="font-semibold text-brand-700 hover:underline dark:text-brand-400">Iklan</a>{/if}{#if canCapi} dan <a href="/app/leads/meta-capi" use:inertia class="font-semibold text-brand-700 hover:underline dark:text-brand-400">Meta CAPI</a>{/if}.
    </footer>
   </div>
- </main>
+ </div>
 </AppLayout>

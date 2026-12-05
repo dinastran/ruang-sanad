@@ -8,7 +8,7 @@
 	let mengirim = $state(false);
 	let selesai = $state(false);
 
-	const inputCls = "mt-1.5 w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-base text-neutral-900 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 aria-[invalid=true]:border-red-500 dark:border-white/10 dark:bg-neutral-900 dark:text-white";
+	const inputCls = "mt-1.5 w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-base text-neutral-900 outline-none transition focus:border-gold-500 focus:ring-2 focus:ring-gold-500/35 aria-[invalid=true]:border-red-500 dark:border-white/10 dark:bg-neutral-900 dark:text-white";
 	const labelCls = "text-sm font-medium text-neutral-800 dark:text-neutral-200";
 
 	async function kirim(e: Event) {
@@ -53,7 +53,7 @@
 			<section class="rounded-2xl border border-neutral-200/80 bg-white shadow-sm dark:border-white/[0.06] dark:bg-neutral-925/50">
 				<header class="border-b border-neutral-200/80 p-6 dark:border-white/[0.05]">
 					<p class="text-sm font-medium text-brand-700 dark:text-brand-400">Program Affiliate</p>
-					<h1 class="mt-1 text-xl font-bold tracking-tight text-neutral-900 dark:text-white">Ajak belajar Al-Qur'an, dapatkan komisi</h1>
+					<h1 class="mt-1 text-xl font-semibold tracking-tight text-neutral-900 dark:text-white">Ajak belajar Al-Qur'an, dapatkan komisi</h1>
 					<ul class="mt-4 space-y-2.5 text-sm text-neutral-700 dark:text-neutral-300">
 						<li class="flex gap-2.5"><Share2 class="mt-0.5 h-4 w-4 shrink-0 text-brand-600 dark:text-brand-400" /> Dapat link & kode pribadi untuk dibagikan.</li>
 						<li class="flex gap-2.5"><Users class="mt-0.5 h-4 w-4 shrink-0 text-brand-600 dark:text-brand-400" /> Setiap pendaftar yang membayar lewat link Anda tercatat otomatis.</li>
@@ -82,7 +82,7 @@
 					{#if errors.setuju}<p class="text-sm text-red-600 dark:text-red-400">{errors.setuju}</p>{/if}
 					<div class="absolute -left-[9999px] h-px w-px overflow-hidden" aria-hidden="true"><label>Website <input bind:value={form.website} tabindex="-1" autocomplete="off" /></label></div>
 					{#if pesanError}<p class="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">{pesanError}</p>{/if}
-					<button type="submit" disabled={mengirim} class="w-full min-h-12 rounded-xl bg-brand-600 text-base font-semibold text-white transition hover:bg-brand-700 active:scale-[0.98] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:bg-brand-500">
+					<button type="submit" disabled={mengirim} class="w-full min-h-12 rounded-xl bg-brand-700 text-base font-semibold text-white transition hover:bg-brand-800 active:scale-[0.98] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:bg-gold-500 dark:text-neutral-950">
 						{mengirim ? "Mengirim…" : "Daftar jadi affiliate"}
 					</button>
 				</form>

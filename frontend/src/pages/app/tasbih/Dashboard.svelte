@@ -147,7 +147,7 @@
 				</div>
 				<h2 class="mt-4 text-lg font-semibold text-neutral-900 dark:text-white">Belum ada dzikir tercatat</h2>
 				<p class="mx-auto mt-1 max-w-sm text-sm text-pretty text-neutral-500 dark:text-brand-100/50">Mulai sesi pertama di tasbih. Progres, pola waktu, dan pencapaian akan muncul di sini.</p>
-				<a href="/app/tasbih" use:inertia class="press mt-6 inline-flex h-12 items-center gap-2 rounded-xl bg-brand-600 px-6 text-sm font-semibold text-white dark:bg-brand-300 dark:text-brand-950"><Play size={16} aria-hidden="true" /> Mulai dzikir</a>
+				<a href="/app/tasbih" use:inertia class="press mt-6 inline-flex h-12 items-center gap-2 rounded-xl bg-brand-700 px-6 text-sm font-semibold text-white dark:bg-gold-500 dark:text-neutral-950"><Play size={16} aria-hidden="true" /> Mulai dzikir</a>
 			</section>
 		{:else}
 			<div class="grid gap-3 lg:grid-cols-2 lg:items-start">
@@ -193,7 +193,7 @@
 						{/if}
 
 						{#if !tercapai}
-							<a href="/app/tasbih" use:inertia class="press mt-4 flex h-11 items-center justify-center gap-1.5 rounded-xl bg-brand-600 text-sm font-semibold text-white dark:bg-brand-300 dark:text-brand-950">
+							<a href="/app/tasbih" use:inertia class="press mt-4 flex h-11 items-center justify-center gap-1.5 rounded-xl bg-brand-700 text-sm font-semibold text-white dark:bg-gold-500 dark:text-neutral-950">
 								<Play size={14} aria-hidden="true" /> Lanjut dzikir · {angka(sisa)} lagi
 							</a>
 						{/if}

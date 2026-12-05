@@ -33,7 +33,7 @@
 			{#each items as lead (lead.id)}
 				<tr class="group cursor-pointer transition-colors duration-100 hover:bg-neutral-50 dark:hover:bg-white/[0.025]" onclick={(e) => open(e, lead.id)}>
 					<td class="px-4 py-2.5">
-						<a href="/app/leads/{lead.id}" use:inertia class="block truncate font-medium text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 group-hover:text-brand-700 dark:text-white dark:group-hover:text-brand-400">{leadName(lead)}</a>
+						<a href="/app/leads/{lead.id}" use:inertia class="block truncate font-medium text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 group-hover:text-brand-700 dark:text-white dark:group-hover:text-brand-400">{leadName(lead)}</a>
 						{#if lead.nama && lead.wa_name && lead.nama !== lead.wa_name}
 							<span class="block truncate text-xs text-neutral-500 dark:text-neutral-400">WA: {lead.wa_name}</span>
 						{/if}
@@ -58,7 +58,7 @@
 <ul class={panel + " divide-y divide-neutral-100 lg:hidden dark:divide-white/[0.04]"}>
 	{#each items as lead (lead.id)}
 		<li>
-			<a href="/app/leads/{lead.id}" use:inertia class="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500 dark:hover:bg-white/[0.025]">
+			<a href="/app/leads/{lead.id}" use:inertia class="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold-500 dark:hover:bg-white/[0.025]">
 				<span class="min-w-0 flex-1">
 					<span class="block truncate font-medium text-neutral-900 dark:text-white">{leadName(lead)}</span>
 					<span class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-500 dark:text-neutral-400">

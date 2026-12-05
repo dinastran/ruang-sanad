@@ -290,11 +290,11 @@
 </script>
 
 <AppLayout user={props.user}>
-	<main class="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+	<div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
 		<header class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
 			<div>
-				<p class="text-xs font-bold tracking-[0.16em] uppercase text-brand-600 dark:text-brand-400">Keuangan</p>
-				<h1 class="mt-2 text-3xl font-bold text-neutral-900 dark:text-white">Daftar tagihan</h1>
+				<p class="text-xs font-semibold tracking-[0.16em] uppercase text-gold-700 dark:text-gold-300">Keuangan</p>
+				<h1 class="mt-2 text-3xl font-semibold text-neutral-900 dark:text-white">Daftar tagihan</h1>
 				<p class="mt-2 text-sm text-neutral-600 dark:text-neutral-400">{tagihan.length} tagihan sesuai filter. Filter angkatan menggunakan Angkatan Kelas.</p>
 			</div>
 			{#if canManage}
@@ -334,7 +334,7 @@
 			<input bind:value={kelasID} type="number" min="1" placeholder="ID kelas" class="px-3 py-2.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-sm" />
 			<input bind:value={guruID} type="number" min="1" placeholder="ID guru" class="px-3 py-2.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-sm" />
 			<div class="flex gap-2 sm:col-span-2 lg:col-span-2">
-				<button type="submit" class="flex-1 px-4 py-2.5 rounded-xl bg-brand-600 text-white text-sm font-semibold">Terapkan</button>
+				<button type="submit" class="flex-1 px-4 py-2.5 rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 text-white text-sm font-semibold">Terapkan</button>
 				<button type="button" onclick={resetFilter} class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 text-sm font-semibold hover:bg-neutral-50 dark:hover:bg-neutral-800">
 					<RotateCcw size="16" /> Reset Filter
 				</button>
@@ -361,7 +361,7 @@
 							<td class="p-4 text-neutral-600 dark:text-neutral-300">{t.kelas_nama || "-"}<br /><span class="text-xs text-neutral-500">{t.guru_nama}</span></td>
 							<td class="p-4">Bulan {t.bulan_ke}<br /><span class="text-xs text-neutral-500">P-{t.pertemuan_ke}</span></td>
 							<td class="p-4">
-								<p class="font-mono">{rupiah(t.nominal)}</p>
+								<p class="tabular-nums lining-nums">{rupiah(t.nominal)}</p>
 								{#if t.nominal_override}<span class="mt-1 inline-flex px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[11px] font-semibold">Nominal khusus</span>{/if}
 							</td>
 							<td class="p-4 text-xs">{t.tanggal_tagih}<br /><span class="text-neutral-500">{t.jatuh_tempo || "-"}</span></td>
@@ -386,12 +386,12 @@
 				</tbody>
 			</table>
 		</div>
-	</main>
+	</div>
 
 	{#if selected}
 		<div class="fixed inset-0 z-50 bg-neutral-950/55 flex items-center justify-center p-4">
 			<section class="w-full max-w-md rounded-2xl bg-white dark:bg-neutral-925 p-6 shadow-xl">
-				<div class="flex justify-between gap-4"><div><h2 class="text-xl font-bold text-neutral-900 dark:text-white">Tandai lunas</h2><p class="text-sm text-neutral-500 mt-1">{selected.santri_nama} · {rupiah(selected.nominal)}</p></div><button onclick={() => selected = null} class="text-neutral-500"><X /></button></div>
+				<div class="flex justify-between gap-4"><div><h2 class="text-xl font-semibold text-neutral-900 dark:text-white">Tandai lunas</h2><p class="text-sm text-neutral-500 mt-1">{selected.santri_nama} · {rupiah(selected.nominal)}</p></div><button onclick={() => selected = null} class="text-neutral-500"><X /></button></div>
 				<div class="mt-5 space-y-3">
 					<label class="block text-sm font-medium">Tanggal bayar<input type="date" bind:value={tanggalBayar} class="mt-1 w-full px-3 py-2 rounded-lg bg-neutral-100 dark:bg-neutral-800" /></label>
 					<label class="block text-sm font-medium">Metode<input bind:value={metode} placeholder="Contoh: transfer BCA" class="mt-1 w-full px-3 py-2 rounded-lg bg-neutral-100 dark:bg-neutral-800" /></label>
@@ -405,10 +405,10 @@
 	{#if nominalTarget}
 		<div class="fixed inset-0 z-50 bg-neutral-950/55 flex items-center justify-center p-4">
 			<section class="w-full max-w-md rounded-2xl bg-white dark:bg-neutral-925 p-6 shadow-xl">
-				<div class="flex justify-between gap-4"><div><h2 class="text-xl font-bold text-neutral-900 dark:text-white">Edit nominal tagihan</h2><p class="text-sm text-neutral-500 mt-1">{nominalTarget.santri_nama} · Bulan {nominalTarget.bulan_ke}</p></div><button onclick={() => nominalTarget = null} class="text-neutral-500"><X /></button></div>
+				<div class="flex justify-between gap-4"><div><h2 class="text-xl font-semibold text-neutral-900 dark:text-white">Edit nominal tagihan</h2><p class="text-sm text-neutral-500 mt-1">{nominalTarget.santri_nama} · Bulan {nominalTarget.bulan_ke}</p></div><button onclick={() => nominalTarget = null} class="text-neutral-500"><X /></button></div>
 				<p class="mt-4 text-sm text-neutral-600 dark:text-neutral-400">Nominal ini hanya berlaku untuk tagihan ini. Perubahan berikutnya di Data Santri tidak akan menimpanya sampai nominal direset.</p>
 				<label class="block mt-4 text-sm font-medium">Nominal<input type="number" min="0" step="1000" bind:value={nominalValue} class="mt-1 w-full px-3 py-2.5 rounded-lg bg-neutral-100 dark:bg-neutral-800" /></label>
-				<div class="mt-5 flex justify-end gap-2"><button onclick={() => nominalTarget = null} class="px-4 py-2.5 rounded-xl text-sm font-semibold">Batal</button><button onclick={saveNominal} class="px-4 py-2.5 rounded-xl bg-brand-600 text-white text-sm font-semibold">Simpan nominal khusus</button></div>
+				<div class="mt-5 flex justify-end gap-2"><button onclick={() => nominalTarget = null} class="px-4 py-2.5 rounded-xl text-sm font-semibold">Batal</button><button onclick={saveNominal} class="px-4 py-2.5 rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 text-white text-sm font-semibold">Simpan nominal khusus</button></div>
 			</section>
 		</div>
 	{/if}
@@ -431,7 +431,7 @@
 			<section class="w-full max-w-lg rounded-2xl bg-white dark:bg-neutral-925 p-6 shadow-xl">
 				<div class="flex justify-between gap-4">
 					<div>
-						<h2 class="text-xl font-bold text-neutral-900 dark:text-white">Batalkan tagihan massal</h2>
+						<h2 class="text-xl font-semibold text-neutral-900 dark:text-white">Batalkan tagihan massal</h2>
 						<p class="text-sm text-neutral-500 mt-1">Tanggal tagih {appliedFilter.tanggal_dari} s/d {appliedFilter.tanggal_sampai}, mengikuti semua filter yang sudah diterapkan.</p>
 					</div>
 					<button onclick={() => (showBatalMassal = false)} class="text-neutral-500"><X /></button>
@@ -454,8 +454,8 @@
 							<label class="block text-sm font-medium">Alasan pembatalan
 								<input bind:value={batalAlasan} required class="mt-1 w-full px-3 py-2.5 rounded-xl bg-neutral-100 dark:bg-neutral-800" />
 							</label>
-							<label class="block text-sm font-medium">Ketik <span class="font-mono font-bold">{batalPreview.jumlah}</span> untuk konfirmasi
-								<input bind:value={batalKonfirmasi} inputmode="numeric" autocomplete="off" class="mt-1 w-full px-3 py-2.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 font-mono" />
+							<label class="block text-sm font-medium">Ketik <span class="tabular-nums lining-nums font-bold">{batalPreview.jumlah}</span> untuk konfirmasi
+								<input bind:value={batalKonfirmasi} inputmode="numeric" autocomplete="off" class="mt-1 w-full px-3 py-2.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 tabular-nums lining-nums" />
 							</label>
 							<p class="text-xs text-neutral-500">Aksi ini tercatat di Riwayat batal massal dan bisa dipulihkan sekaligus.</p>
 							{#if batalSubmitError}<p class="rounded-xl bg-error/10 p-3 text-sm text-error">{batalSubmitError}</p>{/if}
@@ -477,7 +477,7 @@
 		<div class="fixed inset-0 z-50 bg-neutral-950/55 flex items-center justify-center p-4">
 			<section class="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-neutral-925 shadow-xl">
 				<header class="sticky top-0 bg-white dark:bg-neutral-925 flex items-center justify-between px-6 py-4 border-b border-neutral-200 dark:border-neutral-800">
-					<div><h2 class="text-xl font-bold text-neutral-900 dark:text-white">Riwayat batal massal</h2><p class="text-sm text-neutral-500">20 aksi terakhir. Pulihkan mengembalikan tagihan ke kondisi sebelum dibatalkan.</p></div>
+					<div><h2 class="text-xl font-semibold text-neutral-900 dark:text-white">Riwayat batal massal</h2><p class="text-sm text-neutral-500">20 aksi terakhir. Pulihkan mengembalikan tagihan ke kondisi sebelum dibatalkan.</p></div>
 					<button onclick={() => (showBatalHistory = false)} class="text-neutral-500"><X /></button>
 				</header>
 				<div class="p-6 space-y-3">
@@ -508,7 +508,7 @@
 		<div class="fixed inset-0 z-50 bg-neutral-950/55 flex items-center justify-center p-4">
 			<section class="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-neutral-925 shadow-xl">
 				<header class="sticky top-0 bg-white dark:bg-neutral-925 flex items-center justify-between px-6 py-4 border-b border-neutral-200 dark:border-neutral-800">
-					<div><h2 class="text-xl font-bold text-neutral-900 dark:text-white">Template Follow-up Tagihan</h2><p class="text-sm text-neutral-500">Template global untuk seluruh tim Keuangan.</p></div>
+					<div><h2 class="text-xl font-semibold text-neutral-900 dark:text-white">Template Follow-up Tagihan</h2><p class="text-sm text-neutral-500">Template global untuk seluruh tim Keuangan.</p></div>
 					<button onclick={() => showTemplateManager = false} class="text-neutral-500"><X /></button>
 				</header>
 				<div class="grid lg:grid-cols-2 gap-6 p-6">
@@ -530,7 +530,7 @@
 						<label class="block text-sm font-medium">Isi pesan<textarea bind:value={templateForm.body} required rows="9" class="mt-1 w-full px-3 py-2.5 rounded-xl bg-neutral-100 dark:bg-neutral-800"></textarea></label>
 						<p class="text-xs text-neutral-500">Variabel: <code>{"{nama}"}</code>, <code>{"{id_mahasantri}"}</code>, <code>{"{nominal}"}</code>, <code>{"{bulan_ke}"}</code>, <code>{"{pertemuan_ke}"}</code>, <code>{"{tanggal_tagih}"}</code>, <code>{"{jatuh_tempo}"}</code>, <code>{"{kelas}"}</code>, <code>{"{guru}"}</code>, <code>{"{angkatan}"}</code>, <code>{"{angkatan_kelas}"}</code>, <code>{"{frekuensi}"}</code>.</p>
 						<label class="flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={templateForm.is_aktif} /> Aktif untuk dipilih saat follow-up</label>
-						<div class="flex justify-end gap-2"><button type="button" onclick={newTemplate} class="px-4 py-2.5 rounded-xl text-sm font-semibold">Reset</button><button type="submit" class="px-4 py-2.5 rounded-xl bg-brand-600 text-white text-sm font-semibold">Simpan template</button></div>
+						<div class="flex justify-end gap-2"><button type="button" onclick={newTemplate} class="px-4 py-2.5 rounded-xl text-sm font-semibold">Reset</button><button type="submit" class="px-4 py-2.5 rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 text-white text-sm font-semibold">Simpan template</button></div>
 					</form>
 				</div>
 			</section>

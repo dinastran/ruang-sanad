@@ -74,9 +74,9 @@
 	const agendaLabel: Record<string, string> = { pembinaan: "Pembinaan", rapat: "Rapat guru", kalam: "Kalam Bersanad" };
 
 	let kartu = $derived([
-		{ label: "Kelas hari ini", detail: "", value: tugasHariIni.length, href: "/app/guru/jadwal-pertemuan?filter=today", icon: CalendarClock, tone: "text-brand-600 dark:text-brand-400 bg-brand-400/10", alert: false },
+		{ label: "Kelas hari ini", detail: "", value: tugasHariIni.length, href: "/app/guru/jadwal-pertemuan?filter=today", icon: CalendarClock, tone: "text-brand-700 dark:text-brand-300 bg-brand-500/10", alert: false },
 		{ label: "Perlu tindakan", detail: "", value: tertunda.length, href: "/app/guru/jadwal-pertemuan?filter=attention", icon: ClipboardCheck, tone: "text-red-600 dark:text-red-400 bg-red-500/10", alert: tertunda.length > 0 },
-		{ label: "Pertemuan 30 hari", detail: `${riwayat_mengajar_30.selesai} selesai`, value: riwayat_mengajar_30.total_dimulai, href: "/app/guru/riwayat-mengajar?range=30", icon: History, tone: "text-violet-600 dark:text-violet-400 bg-violet-500/10", alert: riwayat_mengajar_30.belum_selesai > 0 },
+		{ label: "Pertemuan 30 hari", detail: `${riwayat_mengajar_30.selesai} selesai`, value: riwayat_mengajar_30.total_dimulai, href: "/app/guru/riwayat-mengajar?range=30", icon: History, tone: "text-gold-700 dark:text-gold-300 bg-gold-500/15", alert: riwayat_mengajar_30.belum_selesai > 0 },
 		{ label: "Santri perlu disapa", detail: "", value: riayah?.perlu_perhatian ?? 0, href: "/app/guru/riayah", icon: HeartHandshake, tone: "text-orange-600 dark:text-orange-400 bg-orange-500/10", alert: (riayah?.perlu_perhatian ?? 0) > 0 },
 		{ label: riayah?.rapor_periode ? `Rapor ${labelPeriode(riayah.rapor_periode).split(" ")[0]} belum dikirim` : "Rapor belum dikirim", detail: "", value: raporBelum, href: "/app/guru/riayah", icon: FileText, tone: "text-sky-600 dark:text-sky-400 bg-sky-500/10", alert: false },
 	]);
@@ -85,14 +85,15 @@
 <svelte:head><title>Dashboard Guru</title></svelte:head>
 
 <AppLayout {user} group="guru-dashboard">
-	<div class="pt-8 pb-8 border-b border-neutral-200/80 dark:border-white/[0.04]">
-		<div class="max-w-6xl mx-auto px-4 sm:px-6">
-			<p class="text-sm text-neutral-500 dark:text-neutral-400">{tanggalPanjang}</p>
-			<h1 class="mt-1 text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight">Assalamu'alaikum, {user?.name ?? "Ustadz"}</h1>
+	<div class="border-b border-neutral-200 bg-neutral-100 py-8 sm:py-10 dark:border-white/[0.06] dark:bg-neutral-900">
+		<div class="rise-in mx-auto max-w-6xl px-4 sm:px-6">
+			<p class="text-sm font-medium text-neutral-600 dark:text-neutral-300">{tanggalPanjang}</p>
+			<h1 class="mt-2 text-[clamp(1.75rem,4vw,2.5rem)] leading-[1.12] text-neutral-900 dark:text-neutral-50">Assalamu'alaikum, <em class="font-medium text-gold-600 dark:text-gold-300">{user?.name ?? "Ustadz"}</em></h1>
+			<div class="ornament mt-4 max-w-[160px]" aria-hidden="true"><span class="block h-1.5 w-1.5 rotate-45 bg-gold-500"></span></div>
 		</div>
 	</div>
 
-	<div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+	<div class="stagger max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
 		{#if success || flash?.success}
 			<div class="bg-green-500/10 border border-green-500/20 text-green-700 dark:text-green-400 rounded-2xl p-4 text-sm font-medium" in:fly={{ y: 10, duration: 200 }}>{success || flash?.success}</div>
 		{/if}
@@ -105,13 +106,13 @@
 			{#snippet isiKartu(k: (typeof kartu)[number])}
 				<div class="flex items-center gap-2.5">
 					<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl {k.tone}"><k.icon class="h-4 w-4" /></span>
-					<span class="text-2xl font-bold font-mono text-neutral-900 dark:text-white">{k.value}</span>
+					<span class="font-display text-[28px] font-semibold leading-none lining-nums tabular-nums text-neutral-900 dark:text-neutral-50">{k.value}</span>
 				</div>
-				<p class="mt-2 text-xs font-medium text-neutral-600 dark:text-neutral-400">{k.label}</p>
-				{#if k.detail}<p class="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-500">{k.detail}</p>{/if}
+				<p class="mt-2.5 text-[13px] font-medium text-neutral-700 dark:text-neutral-300">{k.label}</p>
+				{#if k.detail}<p class="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">{k.detail}</p>{/if}
 			{/snippet}
 			{#each kartu as k (k.label)}
-				{@const cls = `rounded-2xl border bg-white dark:bg-neutral-925/50 p-4 transition-colors hover:border-brand-400/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/50 ${k.alert ? "border-red-500/25" : "border-neutral-200/80 dark:border-white/[0.06]"}`}
+				{@const cls = `rounded-2xl border bg-white p-4 shadow-soft transition-[border-color,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-gold-500/60 hover:shadow-raised dark:bg-neutral-900 dark:shadow-none ${k.alert ? "border-red-500/35" : "border-neutral-200 dark:border-white/[0.07]"}`}
 				{#if k.href.startsWith("#")}
 					<a href={k.href} class={cls}>{@render isiKartu(k)}</a>
 				{:else}
@@ -122,26 +123,26 @@
 
 		<div class="grid gap-6 lg:grid-cols-[1fr_20rem]">
 			<div class="space-y-6 min-w-0">
-				<section id="hari-ini" class="rounded-2xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 overflow-hidden scroll-mt-20" aria-labelledby="hari-ini-title">
-					<header class="flex items-center gap-2.5 border-b border-neutral-200/80 dark:border-white/[0.05] px-5 py-4">
-						<CalendarClock class="h-5 w-5 text-brand-600 dark:text-brand-400" />
+				<section id="hari-ini" class="rounded-2xl border border-neutral-200 bg-white shadow-soft dark:border-white/[0.07] dark:bg-neutral-900 dark:shadow-none overflow-hidden scroll-mt-20" aria-labelledby="hari-ini-title">
+					<header class="flex items-center gap-2.5 border-b border-neutral-200 dark:border-white/[0.07] px-5 py-4">
+						<CalendarClock class="h-5 w-5 text-gold-700 dark:text-gold-300" />
 						<h2 id="hari-ini-title" class="font-semibold text-neutral-900 dark:text-white">Mengajar hari ini</h2>
 					</header>
 					{#if hariIni.length === 0}
 						<p class="px-5 py-8 text-center text-sm text-neutral-500">Tidak ada kelas terjadwal hari ini.</p>
 					{:else}
-						<ul class="divide-y divide-neutral-100 dark:divide-neutral-800">
+						<ul class="divide-y divide-neutral-200 dark:divide-white/[0.07]">
 							{#each hariIni as s (`${s.kelas_id}-${s.tanggal}`)}
 								{@const aksi = aksiSlot(s)}
 								<li class="flex flex-wrap items-center gap-3 px-5 py-3.5 {s.status === 'dibadalkan' ? 'opacity-60' : ''}">
-									<span class="w-12 shrink-0 font-mono text-sm font-semibold text-neutral-900 dark:text-white">{s.jam || "–"}</span>
+									<span class="w-12 shrink-0 font-display text-[15px] font-semibold lining-nums tabular-nums text-neutral-900 dark:text-white">{s.jam || "–"}</span>
 									<div class="min-w-0 flex-1">
 										<p class="truncate text-sm font-medium text-neutral-900 dark:text-white">{s.nama_kelas}</p>
 										<p class="text-xs text-neutral-500">{s.level} · {s.jumlah_santri} santri{s.keterangan ? ` · ${s.keterangan}` : ""}</p>
 									</div>
 									<span class="rounded-full px-2 py-0.5 text-[11px] font-semibold {statusLabel[s.status].cls}">{statusLabel[s.status].label}</span>
 									{#if aksi}
-										<a href={aksi.href} use:inertia class="inline-flex min-h-10 items-center whitespace-nowrap rounded-xl border border-brand-400/30 px-3.5 text-sm font-semibold text-brand-700 hover:bg-brand-400/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/60 dark:text-brand-300">{aksi.label}</a>
+										<a href={aksi.href} use:inertia class="inline-flex min-h-10 items-center whitespace-nowrap rounded-full border border-neutral-300 bg-white px-4 text-sm font-semibold text-neutral-800 transition-colors hover:border-gold-500 dark:border-white/[0.12] dark:bg-transparent dark:text-neutral-100">{aksi.label}</a>
 									{/if}
 								</li>
 							{/each}
@@ -175,22 +176,22 @@
 					<div class="rounded-2xl border border-amber-500/25 bg-amber-500/5 px-5 py-4 text-sm text-amber-900 dark:text-amber-200">
 						<p class="font-medium">Jadwal kelas berikut tidak bisa dibaca otomatis, sehingga tidak muncul di "Mengajar hari ini":</p>
 						<ul class="mt-2 space-y-1">
-							{#each takTerbaca as k (k.kelas_id)}<li><a href={`/app/guru/kelas/${k.kelas_id}`} use:inertia class="underline">{k.nama_kelas}</a> — "{k.jadwal}"</li>{/each}
+							{#each takTerbaca as k (k.kelas_id)}<li><a href={`/app/guru/kelas/${k.kelas_id}`} use:inertia class="underline">{k.nama_kelas}</a>: "{k.jadwal}"</li>{/each}
 						</ul>
 						<p class="mt-2 text-xs">Minta admin kelas memilih jadwal dengan nama hari (mis. "Senin, jam 20.30 WIB").</p>
 					</div>
 				{/if}
 
 				{#if riayah}
-					<section class="rounded-2xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 overflow-hidden" aria-labelledby="riayah-title">
-						<header class="flex items-center justify-between gap-3 border-b border-neutral-200/80 dark:border-white/[0.05] px-5 py-4">
-							<h2 id="riayah-title" class="flex items-center gap-2.5 font-semibold text-neutral-900 dark:text-white"><HeartHandshake class="h-5 w-5 text-brand-600 dark:text-brand-400" /> Riayah pekan ini</h2>
-							<a href="/app/guru/riayah" use:inertia class="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">Semua santri <ChevronRight class="h-4 w-4" /></a>
+					<section class="rounded-2xl border border-neutral-200 bg-white shadow-soft dark:border-white/[0.07] dark:bg-neutral-900 dark:shadow-none overflow-hidden" aria-labelledby="riayah-title">
+						<header class="flex items-center justify-between gap-3 border-b border-neutral-200 dark:border-white/[0.07] px-5 py-4">
+							<h2 id="riayah-title" class="flex items-center gap-2.5 font-semibold text-neutral-900 dark:text-white"><HeartHandshake class="h-5 w-5 text-gold-700 dark:text-gold-300" /> Riayah pekan ini</h2>
+							<a href="/app/guru/riayah" use:inertia class="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-neutral-800 underline decoration-gold-500 underline-offset-4 hover:text-gold-700 dark:text-neutral-100 dark:hover:text-gold-300">Semua santri <ChevronRight class="h-4 w-4" /></a>
 						</header>
 						{#if riayah_teratas.length === 0}
 							<p class="px-5 py-8 text-center text-sm text-neutral-500">Tidak ada santri yang ditandai. Tetap sapa santri secara berkala.</p>
 						{:else}
-							<ul class="divide-y divide-neutral-100 dark:divide-neutral-800">
+							<ul class="divide-y divide-neutral-200 dark:divide-white/[0.07]">
 								{#each riayah_teratas as s (s.id)}
 									<li class="flex items-start gap-3 px-5 py-3.5">
 										<a href={`/app/guru/santri/${s.id}`} use:inertia class="min-w-0 flex-1">
@@ -198,7 +199,7 @@
 											<div class="mt-1.5 flex flex-wrap gap-1.5">{#each s.penanda as p, i (`${p.kode}-${i}`)}<PenandaBadge penanda={p} showAlasan />{/each}</div>
 										</a>
 										{#if canEdit && s.no_wa}
-											<button type="button" onclick={() => (waSantri = s)} class="inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-600 px-3 text-xs font-semibold text-white hover:bg-brand-700" aria-label={`Sapa ${s.nama} via WhatsApp`}><MessageCircle class="h-3.5 w-3.5" /><span class="hidden sm:inline">WA</span></button>
+											<button type="button" onclick={() => (waSantri = s)} class="inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-brand-700 px-3.5 text-xs font-semibold text-white hover:bg-brand-800 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400" aria-label={`Sapa ${s.nama} via WhatsApp`}><MessageCircle class="h-3.5 w-3.5" /><span class="hidden sm:inline">WA</span></button>
 										{/if}
 									</li>
 								{/each}
@@ -210,7 +211,7 @@
 
 			<aside class="space-y-6">
 				{#if kinerja || tilawah}
-					<section class="rounded-2xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 p-5" aria-labelledby="kinerja-title">
+					<section class="rounded-2xl border border-neutral-200 bg-white shadow-soft dark:border-white/[0.07] dark:bg-neutral-900 dark:shadow-none p-5" aria-labelledby="kinerja-title">
 						<h2 id="kinerja-title" class="font-semibold text-neutral-900 dark:text-white">Kinerja saya</h2>
 						{#if tilawah}
 							<div class="mt-4 flex items-center justify-between gap-3">
@@ -224,7 +225,7 @@
 									</div>
 								</div>
 								{#if canEdit}
-									<button type="button" onclick={toggleTilawah} disabled={tilawahBusy} class="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-semibold disabled:opacity-50 {tilawah.sudah_hari_ini ? 'bg-green-500/10 text-green-700 dark:text-green-400' : 'bg-secondary-600 text-white hover:bg-secondary-700'}">
+									<button type="button" onclick={toggleTilawah} disabled={tilawahBusy} class="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-semibold disabled:opacity-50 {tilawah.sudah_hari_ini ? 'bg-green-500/10 text-green-700 dark:text-green-400' : 'bg-brand-700 text-white hover:bg-brand-800 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400'}">
 										<CheckCircle class="h-3.5 w-3.5" />{tilawah.sudah_hari_ini ? "Sudah" : "Tandai"}
 									</button>
 								{/if}
@@ -238,27 +239,27 @@
 							<dl class="mt-3 space-y-3 text-sm">
 								<div class="flex items-center justify-between gap-3">
 									<dt class="flex items-center gap-2 text-neutral-600 dark:text-neutral-400"><Users class="h-4 w-4" /> Pembinaan bulan ini</dt>
-									<dd class="font-mono font-semibold text-neutral-900 dark:text-white">{kinerja.pembinaan_hadir}/{kinerja.pembinaan_total}</dd>
+									<dd class="font-display text-base font-semibold lining-nums tabular-nums text-neutral-900 dark:text-white">{kinerja.pembinaan_hadir}/{kinerja.pembinaan_total}</dd>
 								</div>
 								<div class="flex items-center justify-between gap-3">
 									<dt class="flex items-center gap-2 text-neutral-600 dark:text-neutral-400"><Users class="h-4 w-4" /> Hadir rapat bulan ini</dt>
-									<dd class="font-mono font-semibold text-neutral-900 dark:text-white">{kinerja.rapat_hadir}</dd>
+									<dd class="font-display text-base font-semibold lining-nums tabular-nums text-neutral-900 dark:text-white">{kinerja.rapat_hadir}</dd>
 								</div>
 							</dl>
 						{/if}
 					</section>
 				{/if}
 
-				<section class="rounded-2xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 overflow-hidden" aria-labelledby="info-title">
-					<header class="flex items-center justify-between gap-3 border-b border-neutral-200/80 dark:border-white/[0.05] px-5 py-4">
-						<h2 id="info-title" class="flex items-center gap-2 font-semibold text-neutral-900 dark:text-white"><BellRing class="h-4 w-4 text-brand-600 dark:text-brand-400" /> Info koordinator</h2>
-						{#if unread > 0}<span class="rounded-full bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-white">{unread} baru</span>{/if}
+				<section class="rounded-2xl border border-neutral-200 bg-white shadow-soft dark:border-white/[0.07] dark:bg-neutral-900 dark:shadow-none overflow-hidden" aria-labelledby="info-title">
+					<header class="flex items-center justify-between gap-3 border-b border-neutral-200 dark:border-white/[0.07] px-5 py-4">
+						<h2 id="info-title" class="flex items-center gap-2 font-semibold text-neutral-900 dark:text-white"><BellRing class="h-4 w-4 text-gold-700 dark:text-gold-300" /> Info koordinator</h2>
+						{#if unread > 0}<span class="rounded-full bg-gold-100 px-2 py-0.5 text-[11px] font-semibold text-gold-800 dark:bg-gold-500/15 dark:text-gold-200">{unread} baru</span>{/if}
 					</header>
 					{#if notifications.length === 0 && agenda.length === 0}
 						<p class="px-5 py-6 text-center text-sm text-neutral-500">Belum ada pengingat atau agenda.</p>
 					{/if}
 					{#if notifications.length > 0}
-						<ul class="divide-y divide-neutral-100 dark:divide-neutral-800">
+						<ul class="divide-y divide-neutral-200 dark:divide-white/[0.07]">
 							{#each notifications as item (item.id)}
 								<li class="px-5 py-3.5 {item.read ? 'opacity-65' : ''}">
 									<p class="text-sm font-semibold text-neutral-900 dark:text-white">{item.title}</p>
@@ -274,7 +275,7 @@
 					{/if}
 					{#if agenda.length > 0}
 						<div class="border-t border-neutral-100 px-5 py-4 dark:border-neutral-800">
-							<p class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-neutral-500"><CalendarDays class="h-3.5 w-3.5" /> Agenda terdekat</p>
+							<p class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-gold-700 dark:text-gold-300"><CalendarDays class="h-3.5 w-3.5" /> Agenda terdekat</p>
 							<ul class="mt-2 space-y-2">
 								{#each agenda as a, i (i)}
 									<li class="text-sm">
@@ -295,3 +296,14 @@
 		<SapaWADialog santri={waSantri} templates={wa_templates} pengirim={user?.name ?? ""} kembali="/app/guru" onclose={() => (waSantri = null)} />
 	{/if}
 </AppLayout>
+
+<style>
+	/* Satu momen gerak: salam lalu kartu dan panel muncul berurutan. */
+	.rise-in,
+	.stagger > :global(*) {
+		animation: rise 520ms cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
+	}
+	.stagger > :global(*:nth-child(2)) { animation-delay: 70ms; }
+	.stagger > :global(*:nth-child(3)) { animation-delay: 140ms; }
+	.stagger > :global(*:nth-child(n + 4)) { animation-delay: 210ms; }
+</style>

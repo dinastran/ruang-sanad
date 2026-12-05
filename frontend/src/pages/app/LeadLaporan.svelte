@@ -63,14 +63,14 @@
 	<div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-5">
 		<div>
 			<a href="/app/leads" use:inertia class="inline-flex items-center gap-1.5 text-sm text-neutral-500 hover:text-brand-600 dark:hover:text-brand-400"><ArrowLeft class="w-4 h-4" /> Leads</a>
-			<h1 class="mt-2 text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight">Laporan leads</h1>
+			<h1 class="mt-2 text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white tracking-tight">Laporan leads</h1>
 			<p class="mt-1 text-sm text-neutral-600 dark:text-neutral-400">Lead yang masuk {r.from} s.d. {r.to} (WIB).</p>
 		</div>
 
 		<form onsubmit={apply} class="flex flex-wrap items-end gap-3">
 			<label class="text-xs font-medium text-neutral-600 dark:text-neutral-400">Dari<input type="date" class="{field} mt-1 block" bind:value={from} /></label>
 			<label class="text-xs font-medium text-neutral-600 dark:text-neutral-400">Sampai<input type="date" class="{field} mt-1 block" bind:value={to} /></label>
-			<button type="submit" class="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold dark:bg-brand-500">Terapkan</button>
+			<button type="submit" class="px-4 py-2 rounded-lg bg-brand-700 hover:bg-brand-800 text-white text-sm font-semibold dark:bg-gold-500 dark:text-neutral-950">Terapkan</button>
 			<a href={exportUrl} class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 text-sm font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"><Download class="w-4 h-4" /> Ekspor CSV</a>
 		</form>
 
@@ -91,7 +91,7 @@
 						<div class="h-5 rounded bg-neutral-100 dark:bg-neutral-800 overflow-hidden">
 							<div class="h-full rounded {f.stage === 'won' ? 'bg-success' : 'bg-brand-500'}" style="width: {(f.reached / maxReached) * 100}%"></div>
 						</div>
-						<span class="text-right font-mono text-xs text-neutral-700 dark:text-neutral-300">{f.reached}{#if i > 0}<span class="text-neutral-500"> · {pct(f.conversion)}</span>{/if}</span>
+						<span class="text-right tabular-nums lining-nums text-xs text-neutral-700 dark:text-neutral-300">{f.reached}{#if i > 0}<span class="text-neutral-500"> · {pct(f.conversion)}</span>{/if}</span>
 					</li>
 				{/each}
 			</ul>
@@ -102,7 +102,7 @@
 				<h2 class="text-sm font-semibold text-neutral-900 dark:text-white">Alasan hilang</h2>
 				{#if r.lost_reasons.length === 0}<p class="mt-2 text-sm text-neutral-500">Belum ada lead hilang.</p>{/if}
 				<ul class="mt-2 divide-y divide-neutral-200/80 dark:divide-white/[0.05]">
-					{#each r.lost_reasons as x}<li class="flex justify-between py-1.5 text-sm"><span class="text-neutral-700 dark:text-neutral-300">{LOST_REASON_LABELS[x.key] ?? (x.key || "Tanpa alasan")}</span><span class="font-mono">{x.count}</span></li>{/each}
+					{#each r.lost_reasons as x}<li class="flex justify-between py-1.5 text-sm"><span class="text-neutral-700 dark:text-neutral-300">{LOST_REASON_LABELS[x.key] ?? (x.key || "Tanpa alasan")}</span><span class="tabular-nums lining-nums">{x.count}</span></li>{/each}
 				</ul>
 				<p class="mt-3 text-xs text-neutral-500">Jangan hubungi: {r.do_not_contact}</p>
 			</section>
@@ -110,7 +110,7 @@
 				<h2 class="text-sm font-semibold text-neutral-900 dark:text-white">Keberatan utama (dugaan AI)</h2>
 				{#if r.objections.length === 0}<p class="mt-2 text-sm text-neutral-500">Belum ada analisis AI.</p>{/if}
 				<ul class="mt-2 divide-y divide-neutral-200/80 dark:divide-white/[0.05]">
-					{#each r.objections as x}<li class="flex justify-between py-1.5 text-sm"><span class="text-neutral-700 dark:text-neutral-300">{x.key.replaceAll("_", " ")}</span><span class="font-mono">{x.count}</span></li>{/each}
+					{#each r.objections as x}<li class="flex justify-between py-1.5 text-sm"><span class="text-neutral-700 dark:text-neutral-300">{x.key.replaceAll("_", " ")}</span><span class="tabular-nums lining-nums">{x.count}</span></li>{/each}
 				</ul>
 			</section>
 		</div>
@@ -122,7 +122,7 @@
 					<table class="w-full text-sm">
 						<thead><tr class="text-left text-xs text-neutral-500"><th class="py-1.5 font-medium">Minggu</th><th class="py-1.5 font-medium text-right">Lead</th><th class="py-1.5 font-medium text-right">Jadi santri</th><th class="py-1.5 font-medium text-right">Konversi</th></tr></thead>
 						<tbody class="divide-y divide-neutral-200/80 dark:divide-white/[0.05]">
-							{#each r.weekly as w}<tr><td class="py-1.5 font-mono text-xs">{w.week}</td><td class="py-1.5 text-right">{w.leads}</td><td class="py-1.5 text-right">{w.won}</td><td class="py-1.5 text-right">{w.leads ? Math.round((w.won / w.leads) * 100) : 0}%</td></tr>{/each}
+							{#each r.weekly as w}<tr><td class="py-1.5 tabular-nums lining-nums text-xs">{w.week}</td><td class="py-1.5 text-right">{w.leads}</td><td class="py-1.5 text-right">{w.won}</td><td class="py-1.5 text-right">{w.leads ? Math.round((w.won / w.leads) * 100) : 0}%</td></tr>{/each}
 						</tbody>
 					</table>
 				</div>

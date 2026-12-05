@@ -64,7 +64,7 @@
 					id={filterID(f.key)}
 					value={params[f.key] ?? ""}
 					onchange={(e) => onFilterChange(f.key, e.currentTarget.value)}
-					class="px-3 py-1.5 rounded-lg border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-900 text-sm text-neutral-700 dark:text-neutral-300 focus:outline-none focus:ring-2 focus:ring-brand-400/40"
+					class="px-3 py-1.5 rounded-lg border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-900 text-sm text-neutral-700 dark:text-neutral-300 focus:outline-none focus:ring-2 focus:ring-gold-500/35"
 				>
 					<option value={f.allValue ?? ""}>{f.allLabel ?? "Semua"}</option>
 					{#each f.options as opt}
@@ -74,7 +74,7 @@
 			</div>
 		{/each}
 		<div class="flex gap-2">
-			<button onclick={applyFilters} class="px-4 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium transition-colors">
+			<button onclick={applyFilters} class="px-4 py-1.5 rounded-lg bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 hover:bg-brand-800 text-white text-sm font-medium transition-colors">
 				Filter
 			</button>
 			<button onclick={resetFilters} class="px-4 py-1.5 rounded-lg bg-neutral-200/80 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 text-sm font-medium transition-colors">

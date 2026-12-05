@@ -82,7 +82,7 @@
 <AppLayout user={props.user}>
 	<div class="max-w-4xl mx-auto px-4 sm:px-6 py-6 space-y-5">
 		<div>
-			<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight">Integrasi WhatsApp</h1>
+			<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white tracking-tight">Integrasi WhatsApp</h1>
 			<p class="mt-1 text-sm text-neutral-600 dark:text-neutral-400">Koneksi GOWA dan bridge CS AI, serta pengaturan CRM leads. Token dan password tetap di file .env server.</p>
 		</div>
 		{#if props.flash?.success}<div class="rounded-xl border border-success/20 bg-success/10 px-4 py-3 text-sm font-medium text-success">{props.flash.success}</div>{/if}
@@ -106,7 +106,7 @@
 			<ul class="mt-2 divide-y divide-neutral-200/80 dark:divide-white/[0.05]">
 				{#each page.statuses as s}
 					<li class="flex items-start justify-between gap-3 py-2 text-sm">
-						<div class="min-w-0"><p class="font-medium text-neutral-800 dark:text-neutral-200">{s.name}</p>{#if s.target}<p class="text-xs text-neutral-500 font-mono break-all">{s.target}</p>{/if}</div>
+						<div class="min-w-0"><p class="font-medium text-neutral-800 dark:text-neutral-200">{s.name}</p>{#if s.target}<p class="text-xs text-neutral-500 tabular-nums lining-nums break-all">{s.target}</p>{/if}</div>
 						<span class="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium {s.ok ? 'bg-success/10 text-success' : 'bg-error/10 text-error'}">{s.ok ? "Terhubung" : s.message || "Gagal"}</span>
 					</li>
 				{/each}
@@ -159,9 +159,9 @@
 			<label class="block text-xs font-medium text-neutral-600 dark:text-neutral-400">
 				Kata terlarang di catatan persona analisis AI
 				<span class="block font-normal text-neutral-500">Satu kata atau frasa per baris. Analisis yang catatan personanya memuat kata ini ditolak (penilaian keagamaan, ekonomi, kesehatan, etnis, politik).</span>
-				<textarea class="{field} mt-1 font-mono" rows="6" bind:value={blockedKeywords}></textarea>
+				<textarea class="{field} mt-1 tabular-nums lining-nums" rows="6" bind:value={blockedKeywords}></textarea>
 			</label>
-			<div class="flex justify-end"><button type="submit" disabled={saving} class="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold dark:bg-brand-500 disabled:opacity-50">{saving ? "Menyimpan..." : "Simpan pengaturan"}</button></div>
+			<div class="flex justify-end"><button type="submit" disabled={saving} class="px-4 py-2 rounded-lg bg-brand-700 hover:bg-brand-800 text-white text-sm font-semibold dark:bg-gold-500 dark:text-neutral-950 disabled:opacity-50">{saving ? "Menyimpan..." : "Simpan pengaturan"}</button></div>
 		</form>
 	</div>
 </AppLayout>

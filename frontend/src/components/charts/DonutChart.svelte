@@ -41,7 +41,7 @@
 						<span class={`h-2.5 w-2.5 shrink-0 rounded-full bg-current ${colorClass(segment.index)}`}></span>
 						<span class="truncate">{segment.label}</span>
 					</span>
-					<span class="shrink-0 font-mono text-sm text-neutral-500">{segment.total.toLocaleString("id-ID")}</span>
+					<span class="shrink-0 tabular-nums lining-nums text-sm text-neutral-500">{segment.total.toLocaleString("id-ID")}</span>
 				</button>
 			{/each}
 		</div>

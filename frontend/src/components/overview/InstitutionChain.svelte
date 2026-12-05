@@ -53,11 +53,11 @@
 				>
 					<span class="flex items-center justify-between gap-2">
 						<span class="flex items-center gap-2 text-xs font-medium text-neutral-600 dark:text-neutral-300">
-							<span class="font-mono text-[10px] text-neutral-400 dark:text-neutral-500">{String(i + 1).padStart(2, "0")}</span>{link.label}
+							<span class="font-display text-xs italic text-gold-700 dark:text-gold-300">{String(i + 1).padStart(2, "0")}</span>{link.label}
 						</span>
 						<span class={"dot hidden lg:block " + s} aria-hidden="true"></span>
 					</span>
-					<span class="mt-2 block text-[28px] font-semibold leading-8 tracking-[-0.02em] tabular-nums text-neutral-950 dark:text-white">{link.value}</span>
+					<span class="mt-2 block font-display text-[30px] font-semibold leading-8 lining-nums tabular-nums text-neutral-900 dark:text-neutral-50">{link.value}</span>
 					<span class="mt-1 block text-xs leading-snug text-neutral-500 dark:text-neutral-400">{link.caption}</span>
 					<span class={"mt-1.5 block text-xs font-medium lg:mt-3 leading-snug " + (s === "ok" ? "text-emerald-700 dark:text-emerald-400" : s === "attention" ? "text-amber-700 dark:text-amber-400" : "text-neutral-500")}>
 						{s === "ok" ? "Kondisi baik" : s === "attention" ? link.attention : "Data belum tersedia"}
@@ -118,7 +118,7 @@
 		background: rgba(255, 255, 255, 0.02);
 	}
 	:global(.dark) .link:hover {
-		border-color: var(--color-brand-500);
+		border-color: var(--color-gold-500);
 		background: rgba(255, 255, 255, 0.04);
 	}
 	:global(.dark) .link.attention {

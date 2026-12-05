@@ -80,7 +80,7 @@
 
 <div class="fixed inset-0 z-50 bg-neutral-950/55 flex items-center justify-center p-4">
 	<section class="w-full max-w-xl rounded-2xl bg-white dark:bg-neutral-925 p-6 shadow-xl">
-		<div class="flex justify-between gap-4"><div><h2 class="text-xl font-bold text-neutral-900 dark:text-white">Follow-up WhatsApp</h2><p class="text-sm text-neutral-500 mt-1">{target.santri_nama} · {rupiah(target.nominal)}</p></div><button onclick={onclose} class="text-neutral-500"><X /></button></div>
+		<div class="flex justify-between gap-4"><div><h2 class="text-xl font-semibold text-neutral-900 dark:text-white">Follow-up WhatsApp</h2><p class="text-sm text-neutral-500 mt-1">{target.santri_nama} · {rupiah(target.nominal)}</p></div><button onclick={onclose} class="text-neutral-500"><X /></button></div>
 		<div class="mt-5 space-y-4">
 			<label class="block text-sm font-medium">Template
 				<select bind:value={templateID} onchange={chooseTemplate} class="mt-1 w-full px-3 py-2.5 rounded-xl bg-neutral-100 dark:bg-neutral-800">
@@ -91,7 +91,7 @@
 				<textarea bind:value={message} rows="9" class="mt-1 w-full px-3 py-2.5 rounded-xl bg-neutral-100 dark:bg-neutral-800"></textarea>
 			</label>
 			<p class="text-xs text-neutral-500">Pesan boleh diedit untuk pengiriman ini tanpa mengubah template utama.</p>
-			<button onclick={send} disabled={sending || !message.trim()} class="w-full py-2.5 rounded-xl bg-brand-600 text-white font-semibold disabled:opacity-50">{sending ? "Menyiapkan WhatsApp..." : "Buka WhatsApp & Catat FU"}</button>
+			<button onclick={send} disabled={sending || !message.trim()} class="w-full py-2.5 rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 text-white font-semibold disabled:opacity-50">{sending ? "Menyiapkan WhatsApp..." : "Buka WhatsApp & Catat FU"}</button>
 		</div>
 	</section>
 </div>

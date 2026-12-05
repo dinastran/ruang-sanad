@@ -212,7 +212,7 @@
 								</div>
 							{/if}
 							<button type="button" onclick={bayarOnline} disabled={membuka}
-								class="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 text-base font-semibold text-white transition hover:bg-brand-700 active:scale-[0.98] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:bg-brand-500">
+								class="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-700 text-base font-semibold text-white transition hover:bg-brand-800 active:scale-[0.98] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:bg-gold-500 dark:text-neutral-950">
 								<QrCode size="18" /> {membuka ? "Membuka…" : sesiAktif ? "Lanjutkan pembayaran" : "Bayar sekarang"}
 							</button>
 							<p class="mt-2 text-center text-xs text-neutral-500">QRIS, GoPay, DANA, OVO, ShopeePay, atau virtual account bank. Lunas langsung terverifikasi.</p>
@@ -245,7 +245,7 @@
 											<Landmark size={16} class="text-brand-700 dark:text-brand-400" aria-hidden="true" />{r.bank}
 										</div>
 										<div class="mt-2 flex items-center justify-between gap-3">
-											<p class="font-mono text-xl font-bold tracking-wide text-neutral-900 tabular-nums dark:text-white" aria-label="Nomor rekening {angka(r.no_rekening)}">{kelompok(r.no_rekening)}</p>
+											<p class="tabular-nums lining-nums text-xl font-bold tracking-wide text-neutral-900 dark:text-white" aria-label="Nomor rekening {angka(r.no_rekening)}">{kelompok(r.no_rekening)}</p>
 											<button type="button" onclick={() => salin(`rek-${i}`, angka(r.no_rekening))} aria-label="Salin nomor rekening {r.bank}"
 												class="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition {tersalin === `rek-${i}` ? 'bg-green-500/10 text-green-700 dark:text-green-400' : 'bg-brand-700 text-white hover:bg-brand-800 dark:bg-brand-600'}">
 												{#if tersalin === `rek-${i}`}<Check size={16} aria-hidden="true" /> Tersalin{:else}<Copy size={16} aria-hidden="true" /> Salin{/if}

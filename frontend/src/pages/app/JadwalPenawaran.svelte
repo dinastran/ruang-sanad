@@ -189,7 +189,7 @@
 	const card = "rounded-xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 p-4";
 	const labelCls = "block text-xs font-medium text-neutral-600 dark:text-neutral-400";
 	const btnGhost = "px-3 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 text-xs font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-50";
-	const btnPrimary = "px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold dark:bg-brand-500 disabled:opacity-50";
+	const btnPrimary = "px-4 py-2 rounded-lg bg-brand-700 hover:bg-brand-800 text-white text-sm font-semibold dark:bg-gold-500 dark:text-neutral-950 disabled:opacity-50";
 
 	function seatCls(sisa: number) {
 		return sisa === 0 ? "text-error" : sisa <= 2 ? "text-warning" : "text-neutral-900 dark:text-white";
@@ -213,7 +213,7 @@
 			<legend class={labelCls}>Untuk</legend>
 			<div class="mt-1 inline-flex rounded-lg border border-neutral-300 p-0.5 dark:border-neutral-700" role="radiogroup" aria-label="Jadwal untuk">
 				{#each UNTUK as u (u.value)}
-					<button type="button" role="radio" aria-checked={form.gender === u.value} class="rounded-md px-3 py-1.5 text-xs font-medium {form.gender === u.value ? 'bg-brand-600 text-white dark:bg-brand-500' : 'text-neutral-700 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800'}" onclick={() => (form.gender = u.value)}>{u.label}</button>
+					<button type="button" role="radio" aria-checked={form.gender === u.value} class="rounded-md px-3 py-1.5 text-xs font-medium {form.gender === u.value ? 'bg-brand-700 text-white dark:bg-gold-500 dark:text-neutral-950' : 'text-neutral-700 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800'}" onclick={() => (form.gender = u.value)}>{u.label}</button>
 				{/each}
 			</div>
 			<p class="mt-1 text-xs text-neutral-500">{form.gender ? `Hanya ditawarkan ke calon santri ${form.gender === "L" ? "ikhwan" : "akhwat"}.` : "Jam sama untuk ikhwan dan akhwat; kuota dihitung terpisah per gender."}</p>
@@ -222,7 +222,7 @@
 			<legend class={labelCls}>Hari ({form.hari.length}x sepekan)</legend>
 			<div class="mt-1 flex flex-wrap gap-2">
 				{#each HARI as [d, nama]}
-					<button type="button" class="px-3 py-1.5 rounded-full border text-xs font-medium {form.hari.includes(d) ? 'bg-brand-600 border-brand-600 text-white dark:bg-brand-500' : 'border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300'}" aria-pressed={form.hari.includes(d)} onclick={() => toggleHari(d)}>{nama}</button>
+					<button type="button" class="px-3 py-1.5 rounded-full border text-xs font-medium {form.hari.includes(d) ? 'bg-brand-700 border-brand-600 text-white dark:bg-gold-500 dark:text-neutral-950' : 'border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300'}" aria-pressed={form.hari.includes(d)} onclick={() => toggleHari(d)}>{nama}</button>
 				{/each}
 			</div>
 		</fieldset>
@@ -330,7 +330,7 @@
 <AppLayout user={props.user}>
 	<div class="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-5">
 		<div>
-			<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight">Jadwal Penawaran</h1>
+			<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white tracking-tight">Jadwal Penawaran</h1>
 			<p class="mt-1 max-w-3xl text-sm text-neutral-600 dark:text-neutral-400">Jadwal yang ditawarkan CS AI ke calon santri, terpisah untuk ikhwan dan akhwat. Kursi terhitung terisi saat pembayaran diverifikasi. Jadwal penuh atau ditutup tidak ditawarkan.</p>
 		</div>
 		{#if props.flash?.success}<div class="rounded-xl border border-success/20 bg-success/10 px-4 py-3 text-sm font-medium text-success">{props.flash.success}</div>{/if}

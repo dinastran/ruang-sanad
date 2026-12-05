@@ -84,7 +84,7 @@
 		</div>
 		<label class="relative sm:w-64">
 			<Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-			<input bind:value={search} placeholder="Cari nama guru" aria-label="Cari nama guru" class="w-full rounded-xl border border-neutral-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-400 dark:border-neutral-800 dark:bg-neutral-925" />
+			<input bind:value={search} placeholder="Cari nama guru" aria-label="Cari nama guru" class="w-full rounded-xl border border-neutral-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-gold-500 dark:border-neutral-800 dark:bg-neutral-925" />
 		</label>
 	</div>
 
@@ -118,7 +118,7 @@
 					<div class="flex items-center gap-1.5" aria-label="Riwayat kehadiran {sesiUrut.length} sesi terakhir">
 						{#each sesiUrut as sesi, i (sesi.id)}
 							{@const status = g.riwayat[sesiUrut.length - 1 - i] ?? ""}
-							<span class="h-3.5 w-3.5 rounded-full {DOT[status].kelas}" title="{tanggalPendek(sesi.tanggal)} · {sesi.judul || '(tanpa judul)'} — {DOT[status].label}"></span>
+							<span class="h-3.5 w-3.5 rounded-full {DOT[status].kelas}" title="{tanggalPendek(sesi.tanggal)} · {sesi.judul || '(tanpa judul)'}: {DOT[status].label}"></span>
 						{/each}
 					</div>
 				</div>

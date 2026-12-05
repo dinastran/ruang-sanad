@@ -73,8 +73,8 @@
 	<div class="pt-8 pb-8 border-b border-neutral-200/80 dark:border-white/[0.04]">
 		<div class="max-w-4xl mx-auto px-4 sm:px-6">
 			<a href="/app/koordinator-guru/pembinaan" use:inertia class="inline-flex items-center gap-1.5 text-sm text-neutral-500 hover:text-brand-600 mb-4"><ArrowLeft class="w-4 h-4" /> Pembinaan</a>
-			<h1 class="text-2xl font-bold text-neutral-900 dark:text-white">Absensi Pembinaan</h1>
-			<p class="mt-1.5 text-neutral-600 dark:text-neutral-400">{pembinaan.tanggal} — {pembinaan.topik || "(tanpa topik)"}</p>
+			<h1 class="text-2xl font-semibold text-neutral-900 dark:text-white">Absensi Pembinaan</h1>
+			<p class="mt-1.5 text-neutral-600 dark:text-neutral-400">{pembinaan.tanggal} · {pembinaan.topik || "(tanpa topik)"}</p>
 		</div>
 	</div>
 
@@ -113,19 +113,19 @@
 				<div class="grid sm:grid-cols-[minmax(0,1fr)_auto_9rem] gap-3 p-4 {r.kehadiran ? '' : 'bg-amber-500/[0.04]'}">
 					<div class="min-w-0"><p class="text-sm font-medium text-neutral-900 dark:text-white truncate">{r.nama}</p><p class="text-xs text-neutral-500">{r.status === "tetap" ? "Guru Tetap" : "Part Time"}</p></div>
 					<div class="inline-flex self-start rounded-lg bg-neutral-100 dark:bg-neutral-800 p-1 text-xs font-semibold" role="radiogroup" aria-label={`Kehadiran ${r.nama}`}>{#each PILIHAN as opsi (opsi.value)}<button type="button" role="radio" aria-checked={r.kehadiran === opsi.value} onclick={() => setAttendance(r.guru_id, opsi.value)} class="px-3 py-1.5 rounded-md {r.kehadiran === opsi.value ? opsi.aktif : 'text-neutral-600 dark:text-neutral-300'}">{opsi.label}</button>{/each}</div>
-					{#if r.kehadiran === "hadir"}<label class="text-xs text-neutral-500">Jam masuk Zoom<input type="time" bind:value={r.jam_masuk} class="mt-1 w-full px-2 py-1.5 rounded-lg bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700 text-sm outline-none focus:border-brand-400" /></label>{/if}
-					<div class="sm:col-span-3 grid sm:grid-cols-2 gap-3"><input bind:value={r.keterangan} placeholder="Keterangan (opsional)" class="px-3 py-2 rounded-lg bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700 text-sm outline-none focus:border-brand-400" />{#if r.kehadiran && r.kehadiran !== "hadir"}<input bind:value={r.alasan} placeholder={r.kehadiran === "alfa" ? "Catatan alfa (opsional)" : `Alasan ${LABEL[r.kehadiran].toLowerCase()} (wajib)`} class="px-3 py-2 rounded-lg bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700 text-sm outline-none focus:border-brand-400" />{/if}</div>
+					{#if r.kehadiran === "hadir"}<label class="text-xs text-neutral-500">Jam masuk Zoom<input type="time" bind:value={r.jam_masuk} class="mt-1 w-full px-2 py-1.5 rounded-lg bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700 text-sm outline-none focus:border-gold-500" /></label>{/if}
+					<div class="sm:col-span-3 grid sm:grid-cols-2 gap-3"><input bind:value={r.keterangan} placeholder="Keterangan (opsional)" class="px-3 py-2 rounded-lg bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700 text-sm outline-none focus:border-gold-500" />{#if r.kehadiran && r.kehadiran !== "hadir"}<input bind:value={r.alasan} placeholder={r.kehadiran === "alfa" ? "Catatan alfa (opsional)" : `Alasan ${LABEL[r.kehadiran].toLowerCase()} (wajib)`} class="px-3 py-2 rounded-lg bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700 text-sm outline-none focus:border-gold-500" />{/if}</div>
 				</div>
 			{/each}
 		</div>
 
-		<div class="flex justify-end"><button onclick={save} disabled={saving || !!terkunci} class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"><Save class="w-4 h-4" /> {saving ? "Menyimpan..." : akanDitandai ? "Simpan & tandai terlaksana" : "Simpan absensi"}</button></div>
+		<div class="flex justify-end"><button onclick={save} disabled={saving || !!terkunci} class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 hover:bg-brand-800 text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"><Save class="w-4 h-4" /> {saving ? "Menyimpan..." : akanDitandai ? "Simpan & tandai terlaksana" : "Simpan absensi"}</button></div>
 	</div>
 
 	{#if showExport && laporan}
 		<div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-neutral-950/50" role="presentation">
 			<div class="w-full max-w-xl rounded-2xl bg-white dark:bg-neutral-900 shadow-xl p-5" role="dialog" aria-modal="true" aria-label="Preview laporan WhatsApp">
-				<div class="flex items-center justify-between gap-4"><h2 class="text-lg font-bold text-neutral-900 dark:text-white">Preview WhatsApp</h2><button onclick={() => (showExport = false)} class="p-1 text-neutral-500 hover:text-neutral-900 dark:hover:text-white"><X class="w-5 h-5" /></button></div>
+				<div class="flex items-center justify-between gap-4"><h2 class="text-lg font-semibold text-neutral-900 dark:text-white">Preview WhatsApp</h2><button onclick={() => (showExport = false)} class="p-1 text-neutral-500 hover:text-neutral-900 dark:hover:text-white"><X class="w-5 h-5" /></button></div>
 				<pre class="mt-4 max-h-80 overflow-auto whitespace-pre-wrap rounded-xl bg-neutral-100 dark:bg-neutral-800 p-4 text-sm text-neutral-700 dark:text-neutral-200 font-sans">{waText}</pre>
 				<div class="mt-4 flex justify-end gap-2"><button onclick={copyReport} class="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 text-sm font-semibold text-neutral-700 dark:text-neutral-200"><Copy class="w-4 h-4" /> {copied ? "Tersalin" : "Salin teks"}</button><button onclick={openWhatsApp} class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white text-sm font-semibold"><MessageCircle class="w-4 h-4" /> Buka WhatsApp</button></div>
 			</div>

@@ -195,7 +195,7 @@
 				<span aria-hidden="true">/</span>
 				<span class="text-neutral-700 dark:text-neutral-300">Akses AI</span>
 			</div>
-			<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white mb-2">Akses AI</h1>
+			<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white mb-2">Akses AI</h1>
 			<p class="text-neutral-600 dark:text-neutral-400 max-w-2xl">
 				Hubungkan Claude.ai, ChatGPT, Hermes, atau AI agent lain ke data dashboard. Aksesnya membaca sesuai role Anda, bisa diberi izin
 				menulis (membuat & mengubah data yang memang boleh Anda edit di dashboard), dan tidak pernah mengirim nomor HP, email, domisili, atau voice note.
@@ -234,12 +234,12 @@
 					<div>
 						<label for="nama-token" class="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">Nama token</label>
 						<input id="nama-token" bind:value={nama} maxlength="60" placeholder="contoh: Claude Desktop laptop kantor"
-							class="w-full rounded-xl border border-neutral-300 dark:border-white/[0.1] bg-white dark:bg-neutral-900 px-4 py-2.5 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-400" />
+							class="w-full rounded-xl border border-neutral-300 dark:border-white/[0.1] bg-white dark:bg-neutral-900 px-4 py-2.5 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-gold-500" />
 					</div>
 					<div>
 						<label for="masa-berlaku" class="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">Berlaku</label>
 						<select id="masa-berlaku" bind:value={masaBerlaku}
-							class="w-full rounded-xl border border-neutral-300 dark:border-white/[0.1] bg-white dark:bg-neutral-900 px-3 py-2.5 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-400">
+							class="w-full rounded-xl border border-neutral-300 dark:border-white/[0.1] bg-white dark:bg-neutral-900 px-3 py-2.5 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-gold-500">
 							<option value={30}>30 hari</option>
 							<option value={90}>90 hari</option>
 							<option value={180}>180 hari</option>
@@ -247,7 +247,7 @@
 						</select>
 					</div>
 					<button type="submit" disabled={membuat}
-						class="rounded-xl bg-brand-600 hover:bg-brand-700 dark:bg-brand-500 dark:hover:bg-brand-400 text-white px-5 py-2.5 text-sm font-semibold disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400 active:scale-[0.97] transition">
+						class="rounded-xl bg-brand-700 hover:bg-brand-800 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 text-white px-5 py-2.5 text-sm font-semibold disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400 active:scale-[0.97] transition">
 						{membuat ? "Membuat…" : "Buat token"}
 					</button>
 					{#if boleh_tulis}
@@ -276,7 +276,7 @@
 						<div class="mt-3 flex items-stretch gap-2">
 							<code class="flex-1 min-w-0 break-all rounded-lg bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-white/[0.08] px-3 py-2 text-xs text-neutral-800 dark:text-neutral-200">{tokenBaru}</code>
 							<button type="button" onclick={() => salin(tokenBaru ?? "", "token")}
-								class="inline-flex items-center gap-2 rounded-lg bg-brand-600 dark:bg-brand-500 text-white px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-brand-400 active:scale-[0.97] transition">
+								class="inline-flex items-center gap-2 rounded-lg bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 text-white px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-brand-400 active:scale-[0.97] transition">
 								{#if copied === "token"}<Check class="w-4 h-4" />Tersalin{:else}<Copy class="w-4 h-4" />Salin{/if}
 							</button>
 						</div>
@@ -306,14 +306,14 @@
 					<ol class="space-y-3 rounded-xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 p-5 text-sm text-neutral-700 dark:text-neutral-300 list-decimal list-inside marker:font-semibold marker:text-brand-600">
 						{#if klien === "claude-web"}
 							<li>Buka <span class="font-medium text-neutral-900 dark:text-white">claude.ai → Settings → Connectors</span>, pilih <span class="font-medium text-neutral-900 dark:text-white">Add custom connector</span>.</li>
-							<li>Isi nama <span class="font-mono">Ruang Sanad</span> dan URL server di atas. Kosongkan Advanced settings (Client ID/Secret).</li>
+							<li>Isi nama <span class="tabular-nums lining-nums">Ruang Sanad</span> dan URL server di atas. Kosongkan Advanced settings (Client ID/Secret).</li>
 							<li>Klik <span class="font-medium text-neutral-900 dark:text-white">Connect</span>. Anda dibawa ke dashboard ini: login bila diminta, lalu pilih <span class="font-medium text-neutral-900 dark:text-white">Izinkan</span>.</li>
 							<li>Di percakapan baru, aktifkan connector Ruang Sanad dari menu alat. Connector juga otomatis tersedia di Claude Desktop dan aplikasi HP.</li>
 						{:else}
 							<li>Di <span class="font-medium text-neutral-900 dark:text-white">chatgpt.com → Settings → Apps &amp; Connectors → Advanced</span>, nyalakan <span class="font-medium text-neutral-900 dark:text-white">Developer mode</span>.</li>
-							<li>Kembali ke Apps &amp; Connectors, pilih <span class="font-medium text-neutral-900 dark:text-white">Create</span>. Isi nama <span class="font-mono">Ruang Sanad</span>, URL server di atas, dan Authentication <span class="font-mono">OAuth</span>.</li>
+							<li>Kembali ke Apps &amp; Connectors, pilih <span class="font-medium text-neutral-900 dark:text-white">Create</span>. Isi nama <span class="tabular-nums lining-nums">Ruang Sanad</span>, URL server di atas, dan Authentication <span class="tabular-nums lining-nums">OAuth</span>.</li>
 							<li>Klik <span class="font-medium text-neutral-900 dark:text-white">Create</span> lalu Connect. Login di dashboard ini bila diminta, lalu pilih <span class="font-medium text-neutral-900 dark:text-white">Izinkan</span>.</li>
-							<li>Di percakapan, pilih connector Ruang Sanad dari menu <span class="font-mono">+</span> → Developer mode.</li>
+							<li>Di percakapan, pilih connector Ruang Sanad dari menu <span class="tabular-nums lining-nums">+</span> → Developer mode.</li>
 						{/if}
 					</ol>
 					<p class="text-xs text-neutral-500 dark:text-neutral-400 mt-2">
@@ -406,7 +406,7 @@
 				<ul class="divide-y divide-neutral-200/80 dark:divide-white/[0.06] border-y border-neutral-200/80 dark:border-white/[0.06]">
 					{#each tools as tool (tool.name)}
 						<li class="py-3">
-							<p class="text-sm font-medium text-neutral-900 dark:text-white">{tool.title} <span class="ml-1 font-mono text-xs text-neutral-500">{tool.name}</span>{#if tool.write}<span class="ml-2 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">tulis</span>{/if}</p>
+							<p class="text-sm font-medium text-neutral-900 dark:text-white">{tool.title} <span class="ml-1 tabular-nums lining-nums text-xs text-neutral-500">{tool.name}</span>{#if tool.write}<span class="ml-2 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">tulis</span>{/if}</p>
 							<p class="text-sm text-neutral-600 dark:text-neutral-400 mt-0.5">{tool.description}</p>
 						</li>
 					{/each}
@@ -439,7 +439,7 @@
 								<tr>
 									<td class="px-4 py-2.5 text-neutral-600 dark:text-neutral-400 whitespace-nowrap">{tanggal(a.created_at, true)}</td>
 									{#if audit_semua}<td class="px-4 py-2.5 text-neutral-800 dark:text-neutral-200">{a.user_name || "—"}</td>{/if}
-									<td class="px-4 py-2.5 font-mono text-xs text-neutral-800 dark:text-neutral-200">{a.tool}</td>
+									<td class="px-4 py-2.5 tabular-nums lining-nums text-xs text-neutral-800 dark:text-neutral-200">{a.tool}</td>
 									<td class="px-4 py-2.5">
 										{#if a.status === "ok"}
 											<span class="text-brand-700 dark:text-brand-400">Berhasil</span> <span class="text-xs text-neutral-500">· {a.durasi_ms} ms</span>

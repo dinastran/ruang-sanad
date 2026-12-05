@@ -30,7 +30,7 @@
 	let isBroadcastCopied = $state(false);
 	const attendanceLabels: Record<string, string> = { hadir: "Hadir", izin: "Izin", sakit: "Sakit", alpa: "Alpa", telat: "Telat" };
 	let batasMateriBySantri = $derived(Object.fromEntries(santri.map((item) => [item.id, item.batas_materi_terakhir])));
-	let broadcastMessage = $derived(`Assalamu'alaikum warahmatullahi wabarakatuh.\n\n*Laporan Kelas ${kelas.nama_kelas}* 📚\n\n*Pertemuan terakhir:* ${last_pertemuan ? `Ke-${nomorPertemuan(last_pertemuan)}${last_pertemuan.level_nama ? ` level ${last_pertemuan.level_nama}` : ""} (${last_pertemuan.tanggal})` : "Belum ada pertemuan tercatat"}\n*Materi:* ${last_pertemuan?.materi || "Belum diisi"}\n\n*Absensi Pertemuan Terakhir* 📝\n${last_absensi.length > 0 ? last_absensi.map((item, index) => `${index + 1}. *${item.santri_nama}* — ${attendanceLabels[item.status] || item.status}${kelas.materi_individual ? `\n   Batas materi: ${item.batas_materi || batasMateriBySantri[item.santri_id] || "Belum tercatat"}` : ""}${item.catatan.trim() ? `\n   Catatan: ${item.catatan.trim()}` : ""}`).join("\n\n") : "Belum ada absensi pertemuan tercatat."}\n\nJazakumullahu khairan.`);
+	let broadcastMessage = $derived(`Assalamu'alaikum warahmatullahi wabarakatuh.\n\n*Laporan Kelas ${kelas.nama_kelas}* 📚\n\n*Pertemuan terakhir:* ${last_pertemuan ? `Ke-${nomorPertemuan(last_pertemuan)}${last_pertemuan.level_nama ? ` level ${last_pertemuan.level_nama}` : ""} (${last_pertemuan.tanggal})` : "Belum ada pertemuan tercatat"}\n*Materi:* ${last_pertemuan?.materi || "Belum diisi"}\n\n*Absensi Pertemuan Terakhir* 📝\n${last_absensi.length > 0 ? last_absensi.map((item, index) => `${index + 1}. *${item.santri_nama}*: ${attendanceLabels[item.status] || item.status}${kelas.materi_individual ? `\n   Batas materi: ${item.batas_materi || batasMateriBySantri[item.santri_id] || "Belum tercatat"}` : ""}${item.catatan.trim() ? `\n   Catatan: ${item.catatan.trim()}` : ""}`).join("\n\n") : "Belum ada absensi pertemuan tercatat."}\n\nJazakumullahu khairan.`);
 
 	function openBroadcast() {
 		isBroadcastCopied = false;
@@ -129,7 +129,7 @@
 					</div>
 					<div class="min-w-0">
 						<div class="flex items-center gap-2.5 flex-wrap mb-1">
-							<h1 class="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight break-words">{kelas.nama_kelas}</h1>
+							<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white tracking-tight break-words">{kelas.nama_kelas}</h1>
 							<GenderBadge gender={kelas.jenis_kelamin} />
 						</div>
 						<p class="text-neutral-600 dark:text-neutral-400">
@@ -224,20 +224,20 @@
 						<tbody class="divide-y divide-neutral-200/80 dark:divide-white/[0.04]">
 							{#each santri as s, i}
 								<tr class="hover:bg-neutral-50/50 dark:hover:bg-white/[0.015] transition-colors">
-									<td class="px-4 py-3 text-sm text-neutral-500 dark:text-neutral-400 font-mono">{i + 1}</td>
+									<td class="px-4 py-3 text-sm text-neutral-500 dark:text-neutral-400 tabular-nums lining-nums">{i + 1}</td>
 									<td class="px-4 py-3">
 										<span class="text-sm font-medium text-neutral-900 dark:text-white">{s.nama}</span>
 									</td>
 									<td class="px-4 py-3 text-xs font-mono text-neutral-500">{s.id_mahasantri}</td>
 									<td class="px-4 py-3 text-sm text-neutral-600 dark:text-neutral-400">{s.domisili}</td>
-									<td class="px-4 py-3 text-center text-sm font-mono text-green-600 dark:text-green-400">{s.total_hadir}</td>
-									<td class="px-4 py-3 text-center text-xs font-mono text-neutral-500">
+									<td class="px-4 py-3 text-center text-sm tabular-nums lining-nums text-green-600 dark:text-green-400">{s.total_hadir}</td>
+									<td class="px-4 py-3 text-center text-xs tabular-nums lining-nums text-neutral-500">
 										{s.total_izin}/{s.total_sakit}/{s.total_alpa}/{s.total_telat}
 									</td>
-									<td class="px-4 py-3 text-center text-sm font-mono {attendanceColor(s.persen_hadir)}">
+									<td class="px-4 py-3 text-center text-sm tabular-nums lining-nums {attendanceColor(s.persen_hadir)}">
 										{s.persen_hadir}%
 									</td>
-									<td class="px-4 py-3 text-xs text-neutral-500 font-mono">{s.tanggal_hadir_terakhir || "-"}</td>
+									<td class="px-4 py-3 text-xs text-neutral-500 tabular-nums lining-nums">{s.tanggal_hadir_terakhir || "-"}</td>
 									{#if kelas.materi_individual}<td class="px-4 py-3 text-xs text-neutral-600 dark:text-neutral-300">{s.batas_materi_terakhir || "-"}</td>{/if}
 									<td class="px-4 py-3 text-right">
 										<div class="flex items-center justify-end gap-1">
@@ -289,7 +289,7 @@
 						<div class="p-4 space-y-2">
 							<div class="flex items-center justify-between">
 								<div class="flex items-center gap-2 min-w-0">
-									<div class="w-8 h-8 rounded-full bg-brand-600 dark:bg-brand-500 flex items-center justify-center text-white font-bold text-xs shrink-0">
+									<div class="w-8 h-8 rounded-full bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 flex items-center justify-center text-white font-bold text-xs shrink-0">
 										{s.nama.charAt(0).toUpperCase()}
 									</div>
 									<div class="min-w-0">
@@ -297,7 +297,7 @@
 										<p class="text-xs text-neutral-500 font-mono">{s.id_mahasantri}</p>
 									</div>
 								</div>
-								<span class="text-sm font-mono font-bold {attendanceColor(s.persen_hadir)}">{s.persen_hadir}%</span>
+								<span class="text-sm tabular-nums lining-nums font-bold {attendanceColor(s.persen_hadir)}">{s.persen_hadir}%</span>
 							</div>
 							<div class="flex items-center gap-3 text-xs text-neutral-500">
 								<span>{s.domisili}</span>
@@ -357,7 +357,7 @@
 						<div><h2 id="broadcast-title" class="font-semibold text-neutral-900 dark:text-white">Broadcast WhatsApp</h2><p class="text-sm text-neutral-500 dark:text-neutral-400">Salin pesan atau buka WhatsApp, lalu pilih grup kelas sebagai penerima.</p></div>
 						<button onclick={() => (isBroadcastOpen = false)} class="rounded-lg px-2 py-1 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800">Tutup</button>
 					</div>
-					<textarea readonly value={broadcastMessage} aria-label="Pesan broadcast WhatsApp" class="mt-4 h-80 w-full resize-none rounded-xl border border-neutral-200 bg-neutral-50 p-3 font-mono text-xs leading-relaxed text-neutral-700 outline-none dark:border-white/[0.06] dark:bg-neutral-900/50 dark:text-neutral-300"></textarea>
+					<textarea readonly value={broadcastMessage} aria-label="Pesan broadcast WhatsApp" class="mt-4 h-80 w-full resize-none rounded-xl border border-neutral-200 bg-neutral-50 p-3 tabular-nums lining-nums text-xs leading-relaxed text-neutral-700 outline-none dark:border-white/[0.06] dark:bg-neutral-900/50 dark:text-neutral-300"></textarea>
 					<div class="mt-4 flex flex-wrap justify-end gap-2">
 						<button onclick={copyBroadcastMessage} class="inline-flex items-center gap-2 rounded-xl bg-neutral-100 px-4 py-2.5 text-sm font-semibold text-neutral-700 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700">
 							{#if isBroadcastCopied}<Check class="h-4 w-4 text-green-600" /> Tersalin{:else}<Copy class="h-4 w-4" /> Salin Pesan{/if}
@@ -399,7 +399,7 @@
 			{#if canEdit}<textarea
 				bind:value={riayahModal.catatan}
 				placeholder="Tulis catatan baru..."
-				class="w-full px-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-brand-400/20 focus:border-brand-400 text-neutral-900 dark:text-white outline-none text-sm resize-none"
+				class="w-full px-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm resize-none"
 				rows="3"
 			></textarea>{/if}
 
@@ -413,7 +413,7 @@
 				<button
 					onclick={submitRiayah}
 					disabled={!riayahModal.catatan.trim() || riayahModal.loading}
-					class="flex-1 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold transition-all dark:bg-brand-500 dark:hover:bg-brand-400 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
+					class="flex-1 px-4 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-semibold transition-all dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
 				>
 					{riayahModal.loading ? "Menyimpan..." : "Simpan"}
 				</button>

@@ -46,7 +46,7 @@
 				<li>
 					<button type="button" onclick={() => onstage(f.stage)}
 						aria-label={`${STAGE_LABELS[f.stage] || f.stage}: ${fmt(f.reached)} lead`}
-						class="group grid w-full grid-cols-[1.5rem_1fr_auto] items-center gap-x-3 gap-y-1 rounded-md py-1 text-left sm:grid-cols-[1.5rem_minmax(7rem,11rem)_1fr_3.5rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+						class="group grid w-full grid-cols-[1.5rem_1fr_auto] items-center gap-x-3 gap-y-1 rounded-md py-1 text-left sm:grid-cols-[1.5rem_minmax(7rem,11rem)_1fr_3.5rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500">
 						<span class="flex justify-center">
 							<span class={"flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-semibold tabular-nums ring-1 transition-colors duration-150 " +
 								(won ? "bg-success text-white ring-success" : i === worst && drops[i] > 0 ? "bg-white text-amber-700 ring-warning dark:bg-neutral-925 dark:text-amber-400" : "bg-white text-neutral-600 ring-neutral-300 group-hover:ring-brand-500 dark:bg-neutral-925 dark:text-neutral-300 dark:ring-white/15")}>{won ? "✓" : i + 1}</span>
