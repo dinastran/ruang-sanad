@@ -2,7 +2,7 @@
 
 | Metadata | Keterangan |
 |---|---|
-| Status | **DRAFT — menunggu persetujuan pemilik produk**. Belum ada kode. |
+| Status | **DISETUJUI** pemilik produk (5 Des 2026); implementasi bertahap per fase. |
 | Tanggal | 5 Desember 2026 |
 | Repo utama | `dinastran/ruang-sanad` (Dashboard) |
 | Repo pendamping | `ruangsanadindonesia-art/go-whatsapp-web-multidevice` (GOWA). MVP cukup konfigurasi API key; satu perubahan kecil GOWA disarankan (§7.9). |
@@ -65,7 +65,6 @@ Fitur baru yang ikut diminta: **pengingat kelas otomatis ke setiap mahasantri se
 
 ### Bukan tujuan (MVP)
 - Pesan ke **grup** kelas. Grup tetap dikelola Admin Kelas secara manual (KEPUTUSAN PEMILIK).
-- Link Zoom di pengingat. Link ada di grup kelas (KEPUTUSAN PEMILIK). Tidak menambah kolom link Zoom.
 - Penilaian kualitatif bacaan/tajwid di rapor.
 - Media (gambar/PDF) di rapor. Private API GOWA hanya teks.
 - Perubahan device `cs-ai`, CS Bridge, atau channel `bridge_cs`.
@@ -85,7 +84,7 @@ Fitur baru yang ikut diminta: **pengingat kelas otomatis ke setiap mahasantri se
 | K1 | Guru tidak mengisi apa pun untuk riayah. | PEMILIK |
 | K2 | Pengingat untuk **setiap pertemuan**, japri lewat GOWA. | PEMILIK |
 | K3 | Pengingat dikirim **beberapa jam sebelum** mulai; kelas subuh dikirim malam sebelumnya. | PEMILIK (rekomendasi diterima) |
-| K4 | Tanpa link Zoom; arahkan ke grup kelas. | PEMILIK |
+| K4 | Pengingat **menyertakan link Zoom kelas**. Link disimpan **per kelas** (kolom baru), diisi Admin Kelas. Link kosong → pengingat tetap dikirim dengan arahan "link ada di grup kelas", dan kelas masuk Todo "Data kurang: link Zoom kosong". | PEMILIK |
 | K5 | Rapor bulanan **otomatis dari data**, tanpa komentar guru. | PEMILIK |
 | K6 | Semua pesan otomatis lewat **satu nomor `admin_kelas`**. | PEMILIK (risiko blokir diterima; lihat §10) |
 | K7 | Balasan izin → **usulan** izin, dikonfirmasi Admin Kelas 1 klik, lalu absensi terisi otomatis untuk guru. | PEMILIK |
@@ -163,7 +162,9 @@ Prinsip:
 | P-04 | Waktu kirim: `not_before = mulai − 4 jam`, `kirim_paling_lambat = mulai − 1 jam`. Untuk pertemuan yang mulai sebelum 07.00 WIB: `not_before` = 20.00 WIB malam sebelumnya, `kirim_paling_lambat` = 21.30 WIB malam sebelumnya. Item dalam satu jendela disebar dengan jeda acak (F-09). | P0 |
 | P-05 | Validator sebelum kirim: jadwal masih `dijadwalkan`, tanggal & jam sama dengan saat antre, santri masih aktif & di kelas yang sama & tidak cuti, tidak opt-out, belum ada izin terkonfirmasi untuk pertemuan ini. | P0 |
 | P-06 | Saat jadwal dibatalkan / di-reschedule / santri pindah kelas atau berubah status: item `queued` terkait dibatalkan segera (hook di `JadwalPertemuanService.cancel`/`reschedule` dan perubahan status santri), selain dicek ulang di P-05. | P0 |
-| P-07 | Isi pesan dari template bertema `pengingat` (memakai mekanisme `sapa_template` + variabel). Variabel minimal: `{panggilan}`, `{nama}`, `{kelas}`, `{guru}` (dengan sapaan Ustadz/Ustadzah, mengikuti #144), `{hari}`, `{tanggal}`, `{jam}`, `{pengirim}`. Penanda badal: bila `guru_pengganti_id` terisi, `{guru}` = guru pengganti. Kalimat penutup mengarahkan ke grup kelas untuk link dan meminta balasan bila berhalangan. Beberapa variasi template dipilih bergiliran. | P0 |
+| P-07 | Isi pesan dari template bertema `pengingat` (memakai mekanisme `sapa_template` + variabel). Variabel minimal: `{panggilan}`, `{nama}`, `{kelas}`, `{guru}` (dengan sapaan Ustadz/Ustadzah, mengikuti #144), `{hari}`, `{tanggal}`, `{jam}`, `{link_zoom}`, `{pengirim}`. `{link_zoom}` = link Zoom kelas; bila kosong diganti "(link ada di grup kelas)". Penanda badal: bila `guru_pengganti_id` terisi, `{guru}` = guru pengganti (link tetap link kelas). Kalimat penutup meminta balasan bila berhalangan. Beberapa variasi template dipilih bergiliran. | P0 |
+| P-07a | Kolom baru `kelas.link_zoom` (migrasi aditif), divalidasi sebagai URL `https://` (host berakhiran `zoom.us` atau domain lain yang diizinkan, mis. `meet.google.com`). Diisi/diubah Admin Kelas dan super_admin di halaman detail kelas. Link dibaca **saat kirim** (bukan saat antre), sehingga perubahan link langsung berlaku. | P0 |
+| P-07b | Kelas aktif dengan santri aktif tetapi `link_zoom` kosong → Todo "Data kurang: link Zoom kosong" (dikelompokkan, T-04). | P0 |
 | P-08 | Pengingat **tidak** dicatat sebagai `riayah_kontak` dan tidak menutup penanda "lama tidak dikontak" (KEPUTUSAN PERANCANG: pengingat bukan pendampingan). | P1 |
 | P-09 | Kelas aktif yang punya santri aktif tetapi tidak punya `kelas_jadwal_rutin` aktif → masuk Todo "Data kurang: kelas tanpa jadwal rutin", maksimal satu item per kelas. | P0 |
 
@@ -335,4 +336,5 @@ Setiap fase satu PR terfokus di `ruang-sanad`. Ikuti aturan repo: Handler → Se
 | ID | Pertanyaan | Default bila belum diputuskan |
 |---|---|---|
 | OD-1 | Apakah perlu nomor cadangan disiapkan sejak awal? | Tidak di MVP; rencana darurat tertulis |
-| OD-2 | Siapa yang menyetujui template pengingat & rapor? | Admin Kelas senior / super_admin |
+
+**Diputuskan:** OD-2 — template pengingat & rapor disetujui **Admin Kelas** (PEMILIK, 5 Des 2026). W-01 (GOWA) ikut dikerjakan. Pengerjaan bertahap, satu PR per fase.
