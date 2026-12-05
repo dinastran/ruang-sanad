@@ -20,10 +20,14 @@ import (
 // reports spread over the first days of the month and nothing is dropped.
 
 const (
-	RaporPurpose      = "rapor"
-	RaporRefType      = "santri"
-	raporPrioritas    = 50
-	raporBatasDaftar  = 20 // santri registered after this day of the period are skipped
+	RaporPurpose     = "rapor"
+	RaporRefType     = "santri"
+	raporPrioritas   = 50
+	raporBatasDaftar = 20 // santri registered after this day of the period are skipped
+	// R-01: reports are spread over the 1st to this day of the month, at
+	// least raporMinHarian a day so a small class is not drip-fed.
+	raporSebarSampai  = 10
+	raporMinHarian    = 10
 	raporUjiPerHari   = 5
 	RaporModeMati     = "mati"
 	RaporModeAktif    = "aktif"
@@ -174,6 +178,33 @@ func (s *RaporService) Rencanakan(ctx context.Context) (RaporRencanaResult, erro
 	akhiran := ""
 	if uji {
 		akhiran = ":uji"
+	}
+	// R-01: until the 10th, plan only today's share of what is left so the
+	// reports spread over the 1st-10th; afterwards the daily quota alone.
+	if hari := now.Day(); hari <= raporSebarSampai {
+		belum, err := s.q.CountSantriRaporBelum(ctx, queries.CountSantriRaporBelumParams{
+			BatasDaftar: awal.AddDate(0, 0, raporBatasDaftar).Format("2006-01-02"),
+			Mulai:       awal.Format("2006-01-02"), Selesai: awal.AddDate(0, 1, 0).Format("2006-01-02"),
+			Periode: periode, Akhiran: akhiran,
+		})
+		if err != nil {
+			return res, err
+		}
+		hariIni, err := s.q.CountRaporDirencanakanSejak(ctx, queries.CountRaporDirencanakanSejakParams{
+			Sejak: awalHariWIB(now).UTC(), Periode: periode, Akhiran: akhiran,
+		})
+		if err != nil {
+			return res, err
+		}
+		sisaHari := int64(raporSebarSampai - hari + 1)
+		jatah := max((belum+hariIni+sisaHari-1)/sisaHari, raporMinHarian)
+		if jatah-hariIni < sisa {
+			sisa = jatah - hariIni
+		}
+		if sisa <= 0 {
+			res.Note = "bagian rapor hari ini sudah direncanakan"
+			return res, nil
+		}
 	}
 	var setelah int64
 	for int64(res.Dibuat) < sisa {

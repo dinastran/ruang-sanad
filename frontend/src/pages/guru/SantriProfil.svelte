@@ -52,10 +52,10 @@
 	}
 
 	let optOutSaving = $state(false);
-	function ubahRaporOtomatis(e: Event) {
+	function ubahOptOut(jenis: "rapor" | "pengingat", e: Event) {
 		const aktif = (e.currentTarget as HTMLInputElement).checked;
 		optOutSaving = true;
-		router.put(`/app/riayah/santri/${s.id}/rapor-opt-out`, { opt_out: !aktif }, { preserveScroll: true, onFinish: () => (optOutSaving = false) });
+		router.put(`/app/riayah/santri/${s.id}/${jenis}-opt-out`, { opt_out: !aktif }, { preserveScroll: true, onFinish: () => (optOutSaving = false) });
 	}
 
 	function labelMedia(value?: string): string {
@@ -163,8 +163,12 @@
 					</a>
 					{#if can_write}
 						<label class="mt-1 flex cursor-pointer items-start gap-2.5 rounded-xl px-1 py-2 text-sm text-neutral-700 dark:text-neutral-300">
-							<input type="checkbox" checked={!profil.rapor_opt_out} disabled={optOutSaving} onchange={ubahRaporOtomatis} class="mt-0.5 h-4 w-4 rounded border-neutral-300 text-brand-600 focus:ring-brand-400/50 disabled:opacity-50" />
+							<input type="checkbox" checked={!profil.rapor_opt_out} disabled={optOutSaving} onchange={(e) => ubahOptOut("rapor", e)} class="mt-0.5 h-4 w-4 rounded border-neutral-300 text-brand-600 focus:ring-brand-400/50 disabled:opacity-50" />
 							<span>Kirim rapor bulanan otomatis<span class="block text-xs text-neutral-500">Matikan bila santri atau wali meminta tidak dikirimi rapor via WhatsApp.</span></span>
+						</label>
+						<label class="flex cursor-pointer items-start gap-2.5 rounded-xl px-1 py-2 text-sm text-neutral-700 dark:text-neutral-300">
+							<input type="checkbox" checked={!profil.pengingat_opt_out} disabled={optOutSaving} onchange={(e) => ubahOptOut("pengingat", e)} class="mt-0.5 h-4 w-4 rounded border-neutral-300 text-brand-600 focus:ring-brand-400/50 disabled:opacity-50" />
+							<span>Kirim pengingat pertemuan<span class="block text-xs text-neutral-500">Matikan bila santri meminta tidak diingatkan sebelum kelas.</span></span>
 						</label>
 					{/if}
 				</div>

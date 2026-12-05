@@ -874,6 +874,7 @@ export interface RiayahSantriProfil {
 	rekap: RiayahRekapKehadiran;
 	timeline: RiayahTimelineItem[];
 	rapor_opt_out: boolean;
+	pengingat_opt_out: boolean;
 }
 
 export interface RiayahWATemplate {

@@ -11,6 +11,27 @@ import (
 	"time"
 )
 
+const countRaporDirencanakanSejak = `-- name: CountRaporDirencanakanSejak :one
+SELECT CAST(COUNT(*) AS INTEGER) FROM wa_outbox
+WHERE channel = 'gowa_admin_kelas' AND purpose = 'rapor' AND not_before >= ?1
+  AND idempotency_key GLOB 'rapor:*:' || CAST(?2 AS TEXT) || CAST(?3 AS TEXT)
+  AND status <> 'cancelled'
+`
+
+type CountRaporDirencanakanSejakParams struct {
+	Sejak   time.Time
+	Periode string
+	Akhiran string
+}
+
+// Reports of the period planned (queued or revived) since the start of today.
+func (q *Queries) CountRaporDirencanakanSejak(ctx context.Context, arg CountRaporDirencanakanSejakParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countRaporDirencanakanSejak, arg.Sejak, arg.Periode, arg.Akhiran)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countRaporJatahTerpakai = `-- name: CountRaporJatahTerpakai :one
 SELECT CAST(COUNT(*) AS INTEGER) FROM wa_outbox
 WHERE channel = 'gowa_admin_kelas' AND purpose = 'rapor'
@@ -57,6 +78,45 @@ func (q *Queries) CountRaporStatusPeriode(ctx context.Context, pola string) ([]C
 		return nil, err
 	}
 	return items, nil
+}
+
+const countSantriRaporBelum = `-- name: CountSantriRaporBelum :one
+SELECT CAST(COUNT(*) AS INTEGER)
+FROM santri s
+WHERE s.status = 'aktif' AND s.rapor_opt_out = 0 AND TRIM(s.no_wa) <> ''
+  AND (s.tanggal_daftar IS NULL OR s.tanggal_daftar < CAST(?1 AS TEXT))
+  AND EXISTS (
+      SELECT 1 FROM absensi a JOIN pertemuan p ON p.id = a.pertemuan_id
+      WHERE a.santri_id = s.id AND p.status = 'selesai'
+        AND p.tanggal >= CAST(?2 AS TEXT) AND p.tanggal < CAST(?3 AS TEXT))
+  AND NOT EXISTS (
+      SELECT 1 FROM riayah_kontak rk WHERE rk.santri_id = s.id AND rk.jenis = 'rapor' AND rk.periode = CAST(?4 AS TEXT))
+  AND NOT EXISTS (
+      SELECT 1 FROM wa_outbox o
+      WHERE o.idempotency_key = 'rapor:' || s.id || ':' || CAST(?4 AS TEXT) || CAST(?5 AS TEXT)
+        AND NOT (o.status = 'cancelled' AND (o.attempts = 0 OR o.request_id = '')))
+`
+
+type CountSantriRaporBelumParams struct {
+	BatasDaftar string
+	Mulai       string
+	Selesai     string
+	Periode     string
+	Akhiran     string
+}
+
+// Same filter as ListSantriRaporBelum, for spreading reports over 1-10 (R-01).
+func (q *Queries) CountSantriRaporBelum(ctx context.Context, arg CountSantriRaporBelumParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countSantriRaporBelum,
+		arg.BatasDaftar,
+		arg.Mulai,
+		arg.Selesai,
+		arg.Periode,
+		arg.Akhiran,
+	)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const createRaporTemplate = `-- name: CreateRaporTemplate :execresult
@@ -266,6 +326,23 @@ func (q *Queries) ListSantriRaporBelum(ctx context.Context, arg ListSantriRaporB
 		return nil, err
 	}
 	return items, nil
+}
+
+const setSantriPengingatOptOut = `-- name: SetSantriPengingatOptOut :execrows
+UPDATE santri SET pengingat_opt_out = ? WHERE id = ?
+`
+
+type SetSantriPengingatOptOutParams struct {
+	PengingatOptOut int64
+	ID              int64
+}
+
+func (q *Queries) SetSantriPengingatOptOut(ctx context.Context, arg SetSantriPengingatOptOutParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setSantriPengingatOptOut, arg.PengingatOptOut, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const setSantriRaporOptOut = `-- name: SetSantriRaporOptOut :execrows

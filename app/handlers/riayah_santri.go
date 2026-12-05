@@ -245,6 +245,17 @@ func (h *RiayahSantriHandler) KontakDelete(c *fiber.Ctx) error {
 
 // RaporOptOut turns the automatic monthly report off or on for one santri.
 func (h *RiayahSantriHandler) RaporOptOut(c *fiber.Ctx) error {
+	return h.ubahOptOut(c, h.riayahSantriService.SetRaporOptOut,
+		"Rapor bulanan otomatis tidak dikirim ke santri ini", "Rapor bulanan otomatis dikirim lagi ke santri ini")
+}
+
+// PengingatOptOut turns meeting reminders off or on for one santri (P-02).
+func (h *RiayahSantriHandler) PengingatOptOut(c *fiber.Ctx) error {
+	return h.ubahOptOut(c, h.riayahSantriService.SetPengingatOptOut,
+		"Pengingat pertemuan tidak dikirim ke santri ini", "Pengingat pertemuan dikirim lagi ke santri ini")
+}
+
+func (h *RiayahSantriHandler) ubahOptOut(c *fiber.Ctx, set func(models.RiayahViewer, int64, bool) error, pesanMati, pesanHidup string) error {
 	viewer, _, err := h.viewer(c)
 	santriID, _ := strconv.ParseInt(c.Params("sid"), 10, 64)
 	back := "/app/riayah/santri/" + c.Params("sid")
@@ -259,14 +270,14 @@ func (h *RiayahSantriHandler) RaporOptOut(c *fiber.Ctx) error {
 		h.store.Flash(c, "error", "Data tidak valid")
 		return h.inertiaService.Redirect(c, back)
 	}
-	if err := h.riayahSantriService.SetRaporOptOut(viewer, santriID, *req.OptOut); err != nil {
+	if err := set(viewer, santriID, *req.OptOut); err != nil {
 		h.store.Flash(c, "error", err.Error())
 		return h.inertiaService.Redirect(c, back)
 	}
 	if *req.OptOut {
-		h.store.Flash(c, "success", "Rapor bulanan otomatis tidak dikirim ke santri ini")
+		h.store.Flash(c, "success", pesanMati)
 	} else {
-		h.store.Flash(c, "success", "Rapor bulanan otomatis dikirim lagi ke santri ini")
+		h.store.Flash(c, "success", pesanHidup)
 	}
 	return h.inertiaService.Redirect(c, back)
 }

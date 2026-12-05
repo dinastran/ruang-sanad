@@ -610,9 +610,10 @@ func (s *RiayahSantriService) GetProfil(viewer models.RiayahViewer, santriID int
 		return nil, err
 	}
 	profil := &models.RiayahSantriProfil{
-		Domisili:    santri.Domisili,
-		RaporOptOut: santri.RaporOptOut == 1,
-		Timeline:    make([]models.RiayahTimelineItem, 0, len(absensi)),
+		Domisili:        santri.Domisili,
+		RaporOptOut:     santri.RaporOptOut == 1,
+		PengingatOptOut: santri.PengingatOptOut == 1,
+		Timeline:        make([]models.RiayahTimelineItem, 0, len(absensi)),
 	}
 	if santri.Usia.Valid {
 		profil.Usia = &santri.Usia.Int64
@@ -1037,6 +1038,18 @@ func (s *RiayahSantriService) susunRapor(santri models.RiayahSantriItem, periode
 		}
 	}
 	return rapor, nil
+}
+
+// SetPengingatOptOut stops (or resumes) meeting reminders for one santri (P-02).
+func (s *RiayahSantriService) SetPengingatOptOut(viewer models.RiayahViewer, santriID int64, optOut bool) error {
+	if !viewer.CanWrite {
+		return ErrRiayahAksesDitolak
+	}
+	if _, err := s.EnsureCanAccessSantri(viewer, santriID); err != nil {
+		return err
+	}
+	_, err := s.querier.SetSantriPengingatOptOut(context.Background(), queries.SetSantriPengingatOptOutParams{PengingatOptOut: boolInt(optOut), ID: santriID})
+	return err
 }
 
 // SetRaporOptOut stops (or resumes) the automatic monthly report for one

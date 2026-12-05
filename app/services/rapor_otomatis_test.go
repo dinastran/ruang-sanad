@@ -342,3 +342,36 @@ func TestRaporRingkasSamaDenganRaporHalaman(t *testing.T) {
 	require.NotEmpty(t, ringkas.Santri.NamaKelas)
 	require.NotEmpty(t, ringkas.Santri.GuruNama)
 }
+
+// R-01: reports are spread over the 1st-10th rather than sent all on day 1;
+// a santri still waiting after the 10th is planned, nothing is dropped.
+func TestRaporDisebarTanggalSatuSampaiSepuluh(t *testing.T) {
+	f, r := setupRapor(t)
+	ctx := context.Background()
+	for i := 10; i < 208; i++ { // 2 fixture santri + 198 = 200 due
+		_, err := f.db.Exec(`INSERT INTO santri (id,nama,no_wa,status,kelas_id,tanggal_daftar) VALUES (?, 'Santri', '0812' || printf('%08d', ?), 'aktif', 1, '2026-01-01')`, i, i)
+		require.NoError(t, err)
+		_, err = f.db.Exec(`INSERT INTO absensi (pertemuan_id, santri_id, status) VALUES (101, ?, 'hadir')`, i)
+		require.NoError(t, err)
+	}
+	res, err := r.Rencanakan(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 20, res.Dibuat, "200 reports over 10 days")
+	res, err = r.Rencanakan(ctx)
+	require.NoError(t, err)
+	require.Zero(t, res.Dibuat, "same day: today's share is planned")
+
+	_, err = f.db.Exec(`UPDATE wa_outbox SET status = 'sent', sent_at = ? WHERE purpose = 'rapor'`, time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+	f.clock = time.Date(2026, 12, 9, 9, 30, 0, 0, wib) // days 2-8 skipped: catch up
+	res, err = r.Rencanakan(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 90, res.Dibuat, "180 left over the 9th and 10th")
+
+	f.clock = time.Date(2026, 12, 11, 9, 30, 0, 0, wib)
+	_, err = f.db.Exec(`UPDATE wa_outbox SET status = 'sent', sent_at = ? WHERE purpose = 'rapor'`, time.Date(2026, 12, 9, 3, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+	res, err = r.Rencanakan(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 90, res.Dibuat, "after the 10th the rest goes out within the daily quota")
+}

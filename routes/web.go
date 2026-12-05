@@ -540,6 +540,7 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 	protected.Post("/riayah/santri/:sid/kontak", riayahWriteRole, h.RiayahSantri.KontakCreate)
 	protected.Delete("/riayah/santri/:sid/kontak/:kid", riayahWriteRole, h.RiayahSantri.KontakDelete)
 	protected.Put("/riayah/santri/:sid/rapor-opt-out", riayahWriteRole, h.RiayahSantri.RaporOptOut)
+	protected.Put("/riayah/santri/:sid/pengingat-opt-out", riayahWriteRole, h.RiayahSantri.PengingatOptOut)
 	protected.Get("/guru/riayah", h.RiayahSantri.LamaIndex)
 	protected.Get("/guru/santri/:sid", h.RiayahSantri.LamaProfil)
 	protected.Get("/guru/santri/:sid/rapor", h.RiayahSantri.LamaRapor)

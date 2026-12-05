@@ -82,6 +82,7 @@ func setupRiayahHandler(t *testing.T) *riayahHandlerFixture {
 	protected.Post("/riayah/santri/:sid/catatan", writeRole, h.CatatanCreate)
 	protected.Post("/riayah/santri/:sid/kontak", writeRole, h.KontakCreate)
 	protected.Put("/riayah/santri/:sid/rapor-opt-out", writeRole, h.RaporOptOut)
+	protected.Put("/riayah/santri/:sid/pengingat-opt-out", writeRole, h.PengingatOptOut)
 	protected.Get("/guru/riayah", h.LamaIndex)
 	protected.Get("/guru/santri/:sid", h.LamaProfil)
 	protected.Get("/guru/santri/:sid/rapor", h.LamaRapor)
@@ -225,4 +226,26 @@ func TestRiayahSantriAdminKelasDanLinkLama(t *testing.T) {
 		require.Equal(t, http.StatusMovedPermanently, resp.StatusCode, lama)
 		require.Equal(t, baru, resp.Header.Get("Location"), lama)
 	}
+}
+
+// P-02: Admin Kelas turns reminders off for one santri from the profile.
+func TestRiayahPengingatOptOut(t *testing.T) {
+	f := setupRiayahHandler(t)
+	profil := fmt.Sprintf("/app/riayah/santri/%d", f.santriA)
+	ak := f.login(t, "admin-kelas@example.com")
+	resp := f.do(t, ak, http.MethodPut, profil+"/pengingat-opt-out", `{}`)
+	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+	var opt int
+	require.NoError(t, f.db.QueryRow(`SELECT pengingat_opt_out FROM santri WHERE id = ?`, f.santriA).Scan(&opt))
+	require.Zero(t, opt, "an empty body changes nothing")
+	resp = f.do(t, ak, http.MethodPut, profil+"/pengingat-opt-out", `{"opt_out":true}`)
+	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+	require.NoError(t, f.db.QueryRow(`SELECT pengingat_opt_out FROM santri WHERE id = ?`, f.santriA).Scan(&opt))
+	require.Equal(t, 1, opt)
+	_, props := inertiaPage(t, f.do(t, ak, http.MethodGet, profil, ""))
+	require.Equal(t, true, props["profil"].(map[string]any)["pengingat_opt_out"])
+
+	guruA := f.login(t, "guru-a@example.com")
+	resp = f.do(t, guruA, http.MethodPut, profil+"/pengingat-opt-out", `{"opt_out":false}`)
+	require.Equal(t, http.StatusForbidden, resp.StatusCode)
 }

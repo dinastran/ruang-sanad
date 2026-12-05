@@ -13,7 +13,7 @@ ORDER BY tanggal, jp.jam_mulai, jp.id;
 
 -- name: ListSantriPengingatKelas :many
 SELECT id, nama, no_wa FROM santri
-WHERE kelas_id = sqlc.arg(kelas_id) AND status = 'aktif'
+WHERE kelas_id = sqlc.arg(kelas_id) AND status = 'aktif' AND pengingat_opt_out = 0
   AND NOT (cuti_mulai <> '' AND cuti_mulai <= CAST(sqlc.arg(tanggal) AS TEXT)
            AND (cuti_selesai = '' OR cuti_selesai >= CAST(sqlc.arg(tanggal) AS TEXT)))
 ORDER BY id;
@@ -25,7 +25,8 @@ SELECT jp.id AS jadwal_id, jp.status AS jadwal_status,
        CAST(COALESCE(gp.nama, g.nama, '') AS TEXT) AS guru_nama,
        CAST(COALESCE(gp.jenis_kelamin, g.jenis_kelamin, '') AS TEXT) AS guru_jenis_kelamin,
        s.id AS santri_id, s.nama AS santri_nama, s.no_wa, s.status AS santri_status,
-       CAST(COALESCE(s.kelas_id, 0) AS INTEGER) AS santri_kelas_id, s.cuti_mulai, s.cuti_selesai
+       CAST(COALESCE(s.kelas_id, 0) AS INTEGER) AS santri_kelas_id, s.cuti_mulai, s.cuti_selesai,
+       s.pengingat_opt_out
 FROM jadwal_pertemuan jp
 JOIN kelas k ON k.id = jp.kelas_id
 LEFT JOIN guru g ON g.id = k.guru_id

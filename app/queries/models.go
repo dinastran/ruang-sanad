@@ -1196,6 +1196,7 @@ type Santri struct {
 	CutiSelesai           string
 	StatusAlasanKategori  string
 	RaporOptOut           int64
+	PengingatOptOut       int64
 }
 
 type SantriAdminNote struct {

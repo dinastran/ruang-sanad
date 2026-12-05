@@ -68,3 +68,30 @@ UPDATE santri SET rapor_opt_out = ? WHERE id = ?;
 UPDATE wa_outbox SET attempts = 0
 WHERE idempotency_key = sqlc.arg(idempotency_key) AND channel = 'gowa_admin_kelas'
   AND status = 'cancelled' AND request_id = '';
+
+-- name: SetSantriPengingatOptOut :execrows
+UPDATE santri SET pengingat_opt_out = ? WHERE id = ?;
+
+-- name: CountSantriRaporBelum :one
+-- Same filter as ListSantriRaporBelum, for spreading reports over 1-10 (R-01).
+SELECT CAST(COUNT(*) AS INTEGER)
+FROM santri s
+WHERE s.status = 'aktif' AND s.rapor_opt_out = 0 AND TRIM(s.no_wa) <> ''
+  AND (s.tanggal_daftar IS NULL OR s.tanggal_daftar < CAST(sqlc.arg(batas_daftar) AS TEXT))
+  AND EXISTS (
+      SELECT 1 FROM absensi a JOIN pertemuan p ON p.id = a.pertemuan_id
+      WHERE a.santri_id = s.id AND p.status = 'selesai'
+        AND p.tanggal >= CAST(sqlc.arg(mulai) AS TEXT) AND p.tanggal < CAST(sqlc.arg(selesai) AS TEXT))
+  AND NOT EXISTS (
+      SELECT 1 FROM riayah_kontak rk WHERE rk.santri_id = s.id AND rk.jenis = 'rapor' AND rk.periode = CAST(sqlc.arg(periode) AS TEXT))
+  AND NOT EXISTS (
+      SELECT 1 FROM wa_outbox o
+      WHERE o.idempotency_key = 'rapor:' || s.id || ':' || CAST(sqlc.arg(periode) AS TEXT) || CAST(sqlc.arg(akhiran) AS TEXT)
+        AND NOT (o.status = 'cancelled' AND (o.attempts = 0 OR o.request_id = '')));
+
+-- name: CountRaporDirencanakanSejak :one
+-- Reports of the period planned (queued or revived) since the start of today.
+SELECT CAST(COUNT(*) AS INTEGER) FROM wa_outbox
+WHERE channel = 'gowa_admin_kelas' AND purpose = 'rapor' AND not_before >= sqlc.arg(sejak)
+  AND idempotency_key GLOB 'rapor:*:' || CAST(sqlc.arg(periode) AS TEXT) || CAST(sqlc.arg(akhiran) AS TEXT)
+  AND status <> 'cancelled';

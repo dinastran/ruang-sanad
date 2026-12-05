@@ -133,6 +133,8 @@ type RiayahSantriProfil struct {
 	Timeline []RiayahTimelineItem `json:"timeline"`
 	// RaporOptOut: rapor bulanan otomatis tidak dikirim ke santri ini.
 	RaporOptOut bool `json:"rapor_opt_out"`
+	// PengingatOptOut: pengingat pertemuan tidak dikirim ke santri ini.
+	PengingatOptOut bool `json:"pengingat_opt_out"`
 }
 
 type RiayahRekapKehadiran struct {

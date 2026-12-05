@@ -487,8 +487,9 @@ Tab **Rapor bulanan** di Sapa Mahasantri. Bawaan: **mati** (migrasi 0172).
 
 1. Isi nomor uji di tab Pengaturan, lalu di tab Rapor centang *Mode uji* dan pilih *Aktif*. Rapor bulan
    lalu dikirim ke nomor uji, maksimal 5 per hari, tanpa mencatat kontak riayah. Cek isinya.
-2. Matikan mode uji. Mulai tanggal 1 tiap bulan, rapor bulan lalu diantrekan di jam kirim sapaan sampai
-   jatah harian (bawaan 100); sisanya bergeser ke hari berikut, tidak ada yang dibuang.
+2. Matikan mode uji. Mulai tanggal 1 tiap bulan, rapor bulan lalu diantrekan di jam kirim sapaan dan
+   disebar ke tanggal 1–10: tiap hari sisa ÷ hari tersisa sampai tgl 10 (minimal 10/hari), dibatasi
+   jatah harian (bawaan 100). Yang belum terkirim sampai tgl 10 tetap dikirim sesudahnya; tidak ada yang dibuang.
 3. Dilewati: santri tanpa pertemuan selesai di bulan itu, terdaftar setelah tanggal 20, `santri.rapor_opt_out = 1`
    (centang *Kirim rapor bulanan otomatis* di profil santri `/app/riayah/santri/:id`), tanpa nomor WA, atau rapornya sudah dicatat guru.
 4. Rapor terkirim dicatat di `riayah_kontak` jenis `rapor` dan muncul di percakapan Sapa santri.
@@ -496,6 +497,12 @@ Tab **Rapor bulanan** di Sapa Mahasantri. Bawaan: **mati** (migrasi 0172).
 Kontak riayah sekarang: sapaan otomatis, rapor, dan balasan Admin (jenis `percakapan`, sekali per santri
 per hari). Penanda "lama tidak dikontak" memakai batas **45 hari**. *Cakupan kontak* (santri aktif yang
 dikontak dalam 45 hari) tampil di Todo, Sapa Mahasantri, dan `ringkasan_kondisi` MCP.
+
+### Opt-out pengingat (migrasi 0173)
+
+Profil santri (`/app/riayah/santri/:id`) punya centang *Kirim pengingat pertemuan*. Bila dimatikan
+(`santri.pengingat_opt_out = 1`), santri tidak diantrekan pengingat, dan pengingat yang sudah antre
+dibatalkan saat akan dikirim.
 
 ### Riayah pindah ke Admin Kelas (guru baca saja)
 
