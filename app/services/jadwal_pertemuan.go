@@ -269,7 +269,7 @@ func (s *JadwalPertemuanService) reschedule(ctx context.Context, querier *querie
 	if rows == 0 {
 		return fmt.Errorf("jadwal tidak lagi dapat diubah")
 	}
-	return nil
+	return batalkanPengingatJadwal(ctx, querier, id, "jadwal dipindah")
 }
 
 func (s *JadwalPertemuanService) Badal(id, kelasID int64, req models.BadalRequest) error {
@@ -356,7 +356,16 @@ func (s *JadwalPertemuanService) cancel(ctx context.Context, querier *queries.Qu
 	if rows == 0 {
 		return fmt.Errorf("jadwal tidak ditemukan atau tidak lagi dapat dibatalkan")
 	}
-	return nil
+	return batalkanPengingatJadwal(ctx, querier, id, "jadwal dibatalkan")
+}
+
+// batalkanPengingatJadwal cancels queued class reminders of a schedule in the
+// caller's transaction. The send-time check would also stop them; this keeps
+// the queue honest right away.
+func batalkanPengingatJadwal(ctx context.Context, q *queries.Querier, jadwalID int64, alasan string) error {
+	return q.CancelOutboxByReference(ctx, queries.CancelOutboxByReferenceParams{
+		Alasan: alasan, Now: time.Now().UTC(), ReferenceType: PengingatRefType, ReferenceID: sql.NullInt64{Int64: jadwalID, Valid: true},
+	})
 }
 
 func (s *JadwalPertemuanService) Start(id, kelasID, userID int64, privileged bool) (*models.PertemuanResponse, error) {

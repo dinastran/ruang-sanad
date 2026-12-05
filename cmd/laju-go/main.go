@@ -157,6 +157,10 @@ func main() {
 	}
 	sapaService.SetWebhookAktif(cfg.SapaGowaWebhookSecret != "")
 	startSapaWorker(sapaService)
+	// Class reminders: one WhatsApp per santri before every meeting.
+	pengingatService := services.NewPengingatService(querier, jadwalPertemuanService, adminKelasOutbox)
+	pengingatService.SetPencatat(sapaService)
+	startPengingatWorker(pengingatService)
 	startAdminKelasOutboxWorker(adminKelasOutbox)
 	metaCAPIService := services.NewMetaCAPIService(querier, services.MetaCAPIConfig{
 		DatasetID: cfg.MetaCAPIDatasetID, Token: cfg.MetaCAPIToken, APIVersion: cfg.MetaAPIVersion,
@@ -568,6 +572,29 @@ func startWAOutboxWorker(outbox *services.WAOutboxService) {
 			if res.Queued > 0 || res.Sent > 0 || res.Failed > 0 {
 				slog.Info("worker kirim WA", "masuk_antrean", res.Queued, "terkirim", res.Sent, "gagal", res.Failed)
 			}
+		}
+	}()
+}
+
+// startPengingatWorker plans class reminders every 15 minutes (and once at
+// start) for meetings in the next 36 hours.
+func startPengingatWorker(p *services.PengingatService) {
+	go func() {
+		run := func() {
+			res, err := p.Rencanakan(context.Background())
+			if err != nil {
+				slog.Error("worker pengingat kelas gagal", "error", err)
+				return
+			}
+			if res.Dibuat > 0 || res.DataKurang > 0 {
+				slog.Info("worker pengingat kelas", "dibuat", res.Dibuat, "data_kurang", res.DataKurang, "catatan", res.Note)
+			}
+		}
+		run()
+		ticker := time.NewTicker(15 * time.Minute)
+		defer ticker.Stop()
+		for range ticker.C {
+			run()
 		}
 	}()
 }

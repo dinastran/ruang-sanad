@@ -301,3 +301,12 @@ type AdminKelasKirimStatus struct {
 	Antre              int64  `json:"antre"`
 	KeyKedaluwarsaHari *int64 `json:"key_kedaluwarsa_hari"`
 }
+
+// PengingatDataKurang is a class whose reminders lack data (no Zoom link or
+// no active routine schedule).
+type PengingatDataKurang struct {
+	KelasID     int64  `json:"kelas_id"`
+	NamaKelas   string `json:"nama_kelas"`
+	Alasan      string `json:"alasan"`
+	SantriAktif int64  `json:"santri_aktif"`
+}

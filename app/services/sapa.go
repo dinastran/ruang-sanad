@@ -218,6 +218,12 @@ func sapaTanggalTime(t time.Time) time.Time {
 // sapaRender fills the template. Empty data falls back to neutral words so a
 // message never shows a raw {variable}.
 func sapaRender(isi string, d sapaSantriData, pengirim string, hari time.Time) string {
+	return sapaRenderTambah(isi, d, pengirim, hari, nil)
+}
+
+// sapaRenderTambah renders a template with extra variables (e.g. the
+// meeting-reminder ones) on top of the Sapa set.
+func sapaRenderTambah(isi string, d sapaSantriData, pengirim string, hari time.Time, tambahan map[string]string) string {
 	or := func(v, def string) string {
 		if strings.TrimSpace(v) == "" {
 			return def
@@ -229,7 +235,11 @@ func sapaRender(isi string, d sapaSantriData, pengirim string, hari time.Time) s
 		lama = sapaLamaBelajar(d.Mulai, hari)
 	}
 	isi = sapaGuruTitelRe.ReplaceAllString(isi, "{guru}")
-	r := strings.NewReplacer(
+	pairs := make([]string, 0, 2*len(tambahan)+14)
+	for k, v := range tambahan {
+		pairs = append(pairs, k, v)
+	}
+	r := strings.NewReplacer(append(pairs,
 		"{panggilan}", sapaPanggilan(d.Nama),
 		"{nama}", or(d.Nama, "Kakak"),
 		"{kelas}", or(d.Kelas, "kelas Kakak"),
@@ -237,7 +247,7 @@ func sapaRender(isi string, d sapaSantriData, pengirim string, hari time.Time) s
 		"{jadwal}", or(d.Jadwal, "yang sudah dipilih"),
 		"{lama_belajar}", lama,
 		"{pengirim}", or(pengirim, "Admin Kelas Ruang Sanad"),
-	)
+	)...)
 	return strings.TrimSpace(r.Replace(isi))
 }
 
@@ -690,6 +700,16 @@ func (s *SapaService) cekSapa(ctx context.Context, row queries.WaOutbox) (AKCek,
 		return AKCek{Alasan: alasan}, err
 	}
 	return AKCek{Kirim: true, Body: a.Pesan}, nil
+}
+
+// CatatPesanOtomatis stores an automatic message (e.g. a class reminder) in
+// the santri's Sapa thread, so a reply arrives with its context.
+func (s *SapaService) CatatPesanOtomatis(ctx context.Context, q *queries.Querier, santriID int64, phone, isi, msgID string) error {
+	_, err := s.simpanPesan(ctx, q, sapaPesanBaru{
+		SantriID: santriID, Phone: phone, Arah: SapaPesanKeluar, Sumber: SapaSumberOtomatis,
+		Isi: isi, WaID: msgID, Waktu: s.nowUTC(),
+	})
+	return err
 }
 
 // sapaTerkirim records a delivered greeting inside the engine's transaction.
