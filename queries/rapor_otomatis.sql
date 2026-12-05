@@ -2,9 +2,12 @@
 
 -- name: ListSantriRaporBelum :many
 -- Active santri due a report for the period that have no report row yet.
+-- Paged by id (setelah) so santri with unusable numbers cannot fill a page.
+-- A row cancelled before it ever reached GOWA (request_id empty) may be
+-- planned again: pausing reports must not drop them (R-01).
 SELECT s.id, s.nama, s.no_wa
 FROM santri s
-WHERE s.status = 'aktif' AND s.rapor_opt_out = 0 AND TRIM(s.no_wa) <> ''
+WHERE s.id > sqlc.arg(setelah) AND s.status = 'aktif' AND s.rapor_opt_out = 0 AND TRIM(s.no_wa) <> ''
   AND (s.tanggal_daftar IS NULL OR s.tanggal_daftar < CAST(sqlc.arg(batas_daftar) AS TEXT))
   AND EXISTS (
       SELECT 1 FROM absensi a JOIN pertemuan p ON p.id = a.pertemuan_id
@@ -15,7 +18,7 @@ WHERE s.status = 'aktif' AND s.rapor_opt_out = 0 AND TRIM(s.no_wa) <> ''
   AND NOT EXISTS (
       SELECT 1 FROM wa_outbox o
       WHERE o.idempotency_key = 'rapor:' || s.id || ':' || CAST(sqlc.arg(periode) AS TEXT) || CAST(sqlc.arg(akhiran) AS TEXT)
-        AND NOT (o.status = 'cancelled' AND o.attempts = 0))
+        AND NOT (o.status = 'cancelled' AND (o.attempts = 0 OR o.request_id = '')))
 ORDER BY s.id
 LIMIT sqlc.arg(lim);
 
@@ -56,3 +59,9 @@ WHERE id = 1;
 SELECT status, CAST(COUNT(*) AS INTEGER) AS jumlah FROM wa_outbox
 WHERE channel = 'gowa_admin_kelas' AND purpose = 'rapor' AND idempotency_key LIKE CAST(sqlc.arg(pola) AS TEXT)
 GROUP BY status;
+
+-- name: SiapkanRaporBatalDirencanakanUlang :exec
+-- Lets the engine revive a report cancelled before it reached GOWA.
+UPDATE wa_outbox SET attempts = 0
+WHERE idempotency_key = sqlc.arg(idempotency_key) AND channel = 'gowa_admin_kelas'
+  AND status = 'cancelled' AND request_id = '';
