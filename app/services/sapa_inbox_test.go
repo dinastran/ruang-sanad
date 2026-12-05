@@ -107,7 +107,7 @@ func TestSapaAutoGreetingJoinsThreadAndEchoIsNotDuplicated(t *testing.T) {
 	f := setupSapa(t)
 	f.setAktif(t)
 	ctx := context.Background()
-	_, err := f.svc.Tick(ctx)
+	_, err := f.tick(ctx)
 	require.NoError(t, err)
 	sent := f.sender.sent[0]
 	var santriID int64
@@ -156,8 +156,41 @@ func TestSapaBalasFromDashboard(t *testing.T) {
 	require.Equal(t, SapaStatusSelesai, st)
 	require.ErrorIs(t, f.svc.UbahStatusPercakapan(ctx, 2, "aneh"), ErrSapaInput)
 
-	f.sender.err = errors.New("GOWA HTTP 500: device not connected")
+	// GOWA refused before sending: the reply is dropped, never sent later.
+	f.sender.err = &GowaAPIError{Status: 503, Code: "DEVICE_NOT_CONNECTED", Msg: "device not connected", Retryable: true}
 	require.ErrorContains(t, f.svc.Balas(ctx, 1, 2, "Tes"), "device not connected")
+	var st2 string
+	require.NoError(t, f.db.QueryRow(`SELECT status FROM wa_outbox WHERE purpose = 'balasan_admin' AND body = 'Tes'`).Scan(&st2))
+	require.Equal(t, "cancelled", st2)
+
+	// No answer from GOWA (timeout): the reply may be out, so it stays queued
+	// and is retried with the same key; it is recorded once when confirmed.
+	f.sender.err = errors.New("context deadline exceeded")
+	require.ErrorContains(t, f.svc.Balas(ctx, 1, 2, "Tes kedua"), "belum pasti terkirim")
+	f.sender.err = nil
+	f.clock = f.clock.Add(3 * time.Minute)
+	_, err = f.outbox.Tick(ctx)
+	require.NoError(t, err)
+	var keluar int
+	require.NoError(t, f.db.QueryRow(`SELECT COUNT(*) FROM sapa_pesan WHERE isi = 'Tes kedua'`).Scan(&keluar))
+	require.Equal(t, 1, keluar)
+}
+
+func TestBalasLewatOutbox(t *testing.T) {
+	f := setupSapa(t)
+	ctx := context.Background()
+	require.NoError(t, f.svc.Balas(ctx, 1, 2, "Wa'alaikumussalam Kak"))
+	var purpose, status string
+	var prioritas int64
+	require.NoError(t, f.db.QueryRow(`SELECT purpose, status, prioritas FROM wa_outbox WHERE body = ?`, "Wa'alaikumussalam Kak").Scan(&purpose, &status, &prioritas))
+	require.Equal(t, "balasan_admin", purpose)
+	require.Equal(t, "sent", status)
+	require.Equal(t, int64(10), prioritas)
+	var pesan, kontak int
+	require.NoError(t, f.db.QueryRow(`SELECT COUNT(*) FROM sapa_pesan WHERE santri_id = 2 AND isi = ?`, "Wa'alaikumussalam Kak").Scan(&pesan))
+	require.NoError(t, f.db.QueryRow(`SELECT COUNT(*) FROM riayah_kontak WHERE santri_id = 2 AND tanggal = '2026-12-01'`).Scan(&kontak))
+	require.Equal(t, 1, pesan)
+	require.Equal(t, 1, kontak)
 }
 
 func TestSapaTickDraf(t *testing.T) {

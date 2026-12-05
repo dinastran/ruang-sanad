@@ -431,3 +431,25 @@ Ringkasnya: edit → ./scripts/deploy.sh → selesai. 🚀
    Gateway hanya aktif bila dua variabel Xendit terisi dan `APP_URL` memakai https. Tanpa itu halaman bayar memakai transfer manual saja.
 4. Uji dulu dengan key **test mode** (`xnd_development_...`): bayar memakai simulator di halaman checkout Xendit, pastikan lead berubah ke *Terverifikasi* dan muncul notifikasi keuangan.
 5. Bukti transfer manual disimpan di `data/payment_proofs/` — sertakan folder ini dalam backup.
+
+## Nomor Admin Kelas lewat API key GOWA (Sapa, pengingat kelas, balasan)
+
+Semua pesan otomatis dari nomor Admin Kelas sekarang dikirim lewat **satu mesin kirim** di dashboard
+yang memakai API key privat GOWA. Tanpa key ini, sapaan, pengingat, dan balasan dari dashboard tidak terkirim.
+
+1. Di server GOWA (versi yang sudah memuat perubahan W-01), buat API key untuk device `admin-kelas`
+   sesuai `docs/private-api-keys.md` di repo GOWA. Key berlaku 90 hari.
+2. Isi di `.env` dashboard, lalu restart aplikasi:
+   ```
+   GOWA_URL=http://127.0.0.1:3000
+   GOWA_ADMIN_KELAS_API_KEY=<key dari langkah 1>
+   ```
+3. Di halaman **Sapa Mahasantri → Pengaturan**, isi tanggal kedaluwarsa key. Dashboard akan memberi
+   peringatan 14 hari sebelum key habis. Buat key baru sebelum tanggal itu, ganti di `.env`, lalu restart.
+4. Cek kartu status di halaman yang sama: harus tertulis "Nomor terhubung".
+
+Catatan:
+- **Saklar darurat** di halaman Sapa Mahasantri menghentikan semua kiriman nomor Admin Kelas seketika.
+- Bila GOWA tidak menjawab (timeout), pesan dicoba ulang dengan kunci yang sama, sehingga GOWA tidak
+  mengirimnya dua kali. Setelah 5 kali tanpa kepastian, pesan ditandai "tidak pasti" dan tidak dikirim ulang.
+- Worker CS (`bridge_cs`) tidak berubah.

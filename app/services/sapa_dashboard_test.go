@@ -50,7 +50,7 @@ func TestSapaDashboardNumbers(t *testing.T) {
 	ctx := context.Background()
 	// Send today's 3 greetings (quota 3, 1-minute gap in fixture).
 	for i := 0; i < 6; i++ {
-		_, err := f.svc.Tick(ctx)
+		_, err := f.tick(ctx)
 		require.NoError(t, err)
 		f.clock = f.clock.Add(2 * time.Minute)
 	}
@@ -110,7 +110,7 @@ func TestAIToolsSapa(t *testing.T) {
 	f := setupSapa(t)
 	f.setAktif(t)
 	ctx := context.Background()
-	_, err := f.svc.Tick(ctx)
+	_, err := f.tick(ctx)
 	require.NoError(t, err)
 	agent := NewAIAgentService(f.q, nil, nil, nil, nil, nil, nil, nil, nil)
 	agent.now = func() time.Time { return f.clock }

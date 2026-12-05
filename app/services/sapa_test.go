@@ -3,13 +3,9 @@ package services
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"math/rand"
-	"net/http"
-	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -22,26 +18,61 @@ import (
 	_ "modernc.org/sqlite"
 )
 
+// fakeSapaSender is a GOWA gateway double: it records real deliveries and
+// replays a key it already delivered, as GOWA does.
 type fakeSapaSender struct {
-	sent []struct{ device, phone, text, id string }
-	err  error
+	sent  []struct{ device, phone, text, id string }
+	keys  []string // every Send call's idempotency key
+	err   error
+	byKey map[string]GowaSendResult
 }
 
-func (f *fakeSapaSender) SendText(_ context.Context, device, phone, text string) (string, error) {
+func (f *fakeSapaSender) Send(_ context.Context, r GowaSendRequest) (GowaSendResult, error) {
+	f.keys = append(f.keys, r.IdempotencyKey)
 	if f.err != nil {
-		return "", f.err
+		return GowaSendResult{}, f.err
 	}
-	id := fmt.Sprintf("MSG%s-%d", phone, len(f.sent)+1)
-	f.sent = append(f.sent, struct{ device, phone, text, id string }{device, phone, text, id})
-	return id, nil
+	if res, ok := f.byKey[r.IdempotencyKey]; ok {
+		return res, nil
+	}
+	id := fmt.Sprintf("MSG%s-%d", r.Phone, len(f.sent)+1)
+	f.sent = append(f.sent, struct{ device, phone, text, id string }{r.DeviceID, r.Phone, r.Text, id})
+	res := GowaSendResult{State: "SENT", RequestID: "req-" + r.IdempotencyKey, MessageID: id}
+	if f.byKey == nil {
+		f.byKey = map[string]GowaSendResult{}
+	}
+	f.byKey[r.IdempotencyKey] = res
+	return res, nil
 }
+
+func (f *fakeSapaSender) RequestState(context.Context, string) (GowaSendResult, error) {
+	return GowaSendResult{}, errors.New("not used")
+}
+
+func (f *fakeSapaSender) DeviceReady(context.Context, string) (bool, error) { return true, nil }
 
 type sapaFixture struct {
 	svc    *SapaService
 	db     *sql.DB
 	q      *queries.Querier
 	sender *fakeSapaSender
+	outbox *AdminKelasOutboxService
 	clock  time.Time
+}
+
+// tick runs the Sapa planner, then the shared send engine, as the two
+// workers do in production. Sent and the engine's note are merged in.
+func (f *sapaFixture) tick(ctx context.Context) (SapaTickResult, error) {
+	res, err := f.svc.Tick(ctx)
+	if err != nil {
+		return res, err
+	}
+	out, err := f.outbox.Tick(ctx)
+	res.Sent += out.Sent
+	if out.Note != "" && res.Note == "" {
+		res.Note = out.Note
+	}
+	return res, err
 }
 
 func setupSapa(t *testing.T) *sapaFixture {
@@ -55,7 +86,9 @@ func setupSapa(t *testing.T) *sapaFixture {
 	q := queries.NewQuerier(db)
 	f := &sapaFixture{db: db, q: q, sender: &fakeSapaSender{},
 		clock: time.Date(2026, 12, 1, 10, 0, 0, 0, wib)} // Tuesday 10:00 WIB
-	f.svc = NewSapaService(q, NewRiayahSantriService(q), f.sender)
+	f.outbox = NewAdminKelasOutboxService(q, f.sender)
+	f.outbox.now = func() time.Time { return f.clock }
+	f.svc = NewSapaService(q, NewRiayahSantriService(q), f.outbox)
 	f.svc.now = func() time.Time { return f.clock }
 	f.svc.rnd = rand.New(rand.NewSource(1))
 	for _, st := range []string{
@@ -152,7 +185,7 @@ func TestSapaGuruSapaan(t *testing.T) {
 
 func TestSapaTickOffBuildsTomorrowOnly(t *testing.T) {
 	f := setupSapa(t)
-	res, err := f.svc.Tick(context.Background())
+	res, err := f.tick(context.Background())
 	require.NoError(t, err)
 	require.Equal(t, "Sapa Mahasantri dimatikan", res.Note)
 	require.Empty(t, f.antrean(t, "2026-12-01"))
@@ -165,7 +198,7 @@ func TestSapaTickSendsWithGapQuotaAndLogsRiayah(t *testing.T) {
 	f.setAktif(t)
 	ctx := context.Background()
 
-	res, err := f.svc.Tick(ctx)
+	res, err := f.tick(ctx)
 	require.NoError(t, err)
 	require.Equal(t, 1, res.Sent)
 	require.Len(t, f.sender.sent, 1)
@@ -177,17 +210,17 @@ func TestSapaTickSendsWithGapQuotaAndLogsRiayah(t *testing.T) {
 	require.Equal(t, SapaJenisKontak, jenis)
 
 	// Gap not yet passed.
-	res, err = f.svc.Tick(ctx)
+	res, err = f.tick(ctx)
 	require.NoError(t, err)
 	require.Equal(t, "menunggu jeda antar pesan", res.Note)
 
 	for i := 0; i < 5; i++ {
 		f.clock = f.clock.Add(2 * time.Minute)
-		_, err = f.svc.Tick(ctx)
+		_, err = f.tick(ctx)
 		require.NoError(t, err)
 	}
 	require.Len(t, f.sender.sent, 3, "daily quota is 3")
-	res, err = f.svc.Tick(ctx)
+	res, err = f.tick(ctx)
 	require.NoError(t, err)
 	require.Equal(t, "kuota harian tercapai", res.Note)
 
@@ -205,7 +238,7 @@ func TestSapaTickSendsWithGapQuotaAndLogsRiayah(t *testing.T) {
 func TestSapaAutoGreetingDoesNotCloseAlpaFollowup(t *testing.T) {
 	f := setupSapa(t)
 	f.setAktif(t)
-	_, err := f.svc.Tick(context.Background())
+	_, err := f.tick(context.Background())
 	require.NoError(t, err)
 	rows, err := f.q.ListKontakTindakLanjutTerakhir(context.Background(), sql.NullInt64{})
 	require.NoError(t, err)
@@ -218,10 +251,10 @@ func TestSapaUjiModeSkipAndRetry(t *testing.T) {
 	f := setupSapa(t)
 	f.setAktif(t)
 	ctx := context.Background()
-	_, err := f.db.Exec(`UPDATE sapa_pengaturan SET no_uji = '0899-0000-000'`)
+	_, err := f.db.Exec(`UPDATE sapa_pengaturan SET no_uji = '0899-0000-000', uji_sapa = 1`)
 	require.NoError(t, err)
 
-	_, err = f.svc.Tick(ctx)
+	_, err = f.tick(ctx)
 	require.NoError(t, err)
 	require.Equal(t, "628990000000", f.sender.sent[0].phone)
 	var n int
@@ -240,26 +273,49 @@ func TestSapaUjiModeSkipAndRetry(t *testing.T) {
 	_, err = f.db.Exec(`INSERT INTO riayah_kontak (santri_id,tanggal,media,jenis) VALUES (?, '2026-12-01','telepon','sapa')`, next)
 	require.NoError(t, err)
 	f.clock = f.clock.Add(2 * time.Minute)
-	res, err := f.svc.Tick(ctx)
+	res, err := f.tick(ctx)
 	require.NoError(t, err)
 	require.Equal(t, 1, res.Skipped)
+}
 
-	// GOWA errors retry, then fail for good after 3 attempts.
-	f.sender.err = errors.New("GOWA HTTP 500: device not connected")
-	for i := 0; i < 4; i++ {
-		f.clock = f.clock.Add(6 * time.Minute)
-		_, err = f.svc.Tick(ctx)
+// A send GOWA cannot confirm is never repeated with a new key: it ends
+// "tidak pasti" and the next greeting moves on.
+func TestSapaTidakDobelSaatTimeout(t *testing.T) {
+	f := setupSapa(t)
+	f.setAktif(t)
+	ctx := context.Background()
+	f.sender.err = errors.New("context deadline exceeded")
+	for i := 0; i < akMaksPercobaan; i++ {
+		_, err := f.tick(ctx)
 		require.NoError(t, err)
+		f.clock = f.clock.Add(3 * time.Minute)
 	}
-	var gagal int
-	require.NoError(t, f.db.QueryRow(`SELECT COUNT(*) FROM sapa_antrean WHERE status = 'gagal' AND percobaan = 3`).Scan(&gagal))
-	require.Equal(t, 1, gagal)
+	require.Empty(t, f.sender.sent)
+	require.Len(t, f.sender.keys, akMaksPercobaan)
+	for _, k := range f.sender.keys {
+		require.Equal(t, f.sender.keys[0], k, "every retry reuses the same key")
+	}
+	var status, lastErr string
+	require.NoError(t, f.db.QueryRow(`SELECT status, last_error FROM sapa_antrean WHERE ? = 'sapa:' || id`, f.sender.keys[0]).Scan(&status, &lastErr))
+	require.Equal(t, "gagal", status)
+	require.Contains(t, lastErr, "tidak pasti")
+
+	f.sender.err = nil
+	for i := 0; i < 3; i++ {
+		_, err := f.tick(ctx)
+		require.NoError(t, err)
+		f.clock = f.clock.Add(2 * time.Minute)
+	}
+	require.NotEmpty(t, f.sender.sent)
+	for _, k := range f.sender.keys[akMaksPercobaan:] {
+		require.NotEqual(t, f.sender.keys[0], k, "the uncertain greeting is not sent again")
+	}
 }
 
 func TestSapaAdminActions(t *testing.T) {
 	f := setupSapa(t)
 	ctx := context.Background()
-	_, err := f.svc.Tick(ctx) // builds tomorrow
+	_, err := f.tick(ctx) // builds tomorrow
 	require.NoError(t, err)
 	besok := f.antrean(t, "2026-12-02")
 	require.Len(t, besok, 3)
@@ -299,36 +355,4 @@ func TestSapaAdminActions(t *testing.T) {
 	page, err = f.svc.Halaman(ctx)
 	require.NoError(t, err)
 	require.Empty(t, page.GuruTanpaJenisKelamin)
-}
-
-func TestGowaSenderRequest(t *testing.T) {
-	var got struct {
-		device, auth string
-		body         map[string]any
-	}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "/send/message", r.URL.Path)
-		got.device = r.Header.Get("X-Device-Id")
-		u, p, _ := r.BasicAuth()
-		got.auth = u + ":" + p
-		raw, _ := io.ReadAll(r.Body)
-		_ = json.Unmarshal(raw, &got.body)
-		_, _ = io.WriteString(w, `{"code":"SUCCESS","results":{"message_id":"3EB0ABC"}}`)
-	}))
-	defer srv.Close()
-	id, err := NewGowaSender(srv.URL+"/", "u", "p").SendText(context.Background(), "admin-kelas", "6281211112222", "halo")
-	require.NoError(t, err)
-	require.Equal(t, "3EB0ABC", id)
-	require.Equal(t, "admin-kelas", got.device)
-	require.Equal(t, "u:p", got.auth)
-	require.Equal(t, "6281211112222@s.whatsapp.net", got.body["phone"])
-
-	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusInternalServerError)
-		_, _ = io.WriteString(w, `{"code":"ERROR","message":"device not logged in"}`)
-	}))
-	defer bad.Close()
-	_, err = NewGowaSender(bad.URL, "u", "p").SendText(context.Background(), "x", "62", "x")
-	require.ErrorContains(t, err, "device not logged in")
-	require.Nil(t, NewGowaSender("", "u", "p"))
 }

@@ -286,7 +286,7 @@ func (s *AdminKelasOutboxService) Tick(ctx context.Context) (AKTickResult, error
 	if err != nil {
 		return res, err
 	}
-	row, ok, err := s.kirim(ctx, row, dev, set)
+	row, ok, err := s.kirim(ctx, row, dev, set, false)
 	if err != nil {
 		return res, err
 	}
@@ -294,6 +294,15 @@ func (s *AdminKelasOutboxService) Tick(ctx context.Context) (AKTickResult, error
 		res.Sent++
 	}
 	return res, nil
+}
+
+// BatalkanAntre cancels a row that is still queued (no hook runs).
+func (s *AdminKelasOutboxService) BatalkanAntre(ctx context.Context, id int64, alasan string) error {
+	row, err := s.q.GetWaOutbox(ctx, id)
+	if err != nil || row.Status != "queued" {
+		return err
+	}
+	return s.q.SetWaOutboxStatus(ctx, queries.SetWaOutboxStatusParams{Status: "cancelled", LastError: alasan, Now: s.t(), ID: id})
 }
 
 // KirimSekarang sends one row right away, skipping the gap and the hourly
@@ -317,7 +326,7 @@ func (s *AdminKelasOutboxService) KirimSekarang(ctx context.Context, id int64) (
 	if note != "" {
 		return row, errors.New(note)
 	}
-	row, _, err = s.kirim(ctx, row, dev, set)
+	row, _, err = s.kirim(ctx, row, dev, set, true)
 	return row, err
 }
 
@@ -335,7 +344,9 @@ func akUji(purpose string, set queries.SapaPengaturan) bool {
 }
 
 // kirim claims and sends one row. ok is false when another worker claimed it.
-func (s *AdminKelasOutboxService) kirim(ctx context.Context, row queries.WaOutbox, dev string, set queries.SapaPengaturan) (queries.WaOutbox, bool, error) {
+// langsung (KirimSekarang): a definite "not sent" from GOWA is returned as the
+// error instead of being retried later, so the caller can tell its user.
+func (s *AdminKelasOutboxService) kirim(ctx context.Context, row queries.WaOutbox, dev string, set queries.SapaPengaturan, langsung bool) (queries.WaOutbox, bool, error) {
 	now := s.t()
 	n, err := s.q.ClaimWaOutboxRow(ctx, queries.ClaimWaOutboxRowParams{UpdatedAt: now, ID: row.ID})
 	if err != nil || n == 0 {
@@ -392,6 +403,12 @@ func (s *AdminKelasOutboxService) kirim(ctx context.Context, row queries.WaOutbo
 		return s.final(ctx, row, "uncertain", "GOWA tidak bisa memastikan pesan terkirim; tidak dikirim ulang otomatis", hasil.RequestID, uji)
 	case errors.As(sendErr, &apiErr) && apiErr.Permanent:
 		return s.final(ctx, row, "failed", apiErr.Error(), "", uji)
+	case errors.As(sendErr, &apiErr) && apiErr.Retryable && langsung:
+		row2, _, err := s.final(ctx, row, "cancelled", "tidak terkirim: "+apiErr.Error(), "", uji)
+		if err != nil {
+			return row2, true, err
+		}
+		return row2, true, apiErr
 	case errors.As(sendErr, &apiErr) && apiErr.Retryable:
 		err := s.q.RequeueWaOutbox(ctx, queries.RequeueWaOutboxParams{NotBefore: now.Add(akJedaUlang), LastError: apiErr.Error(), Now: now, ID: row.ID})
 		row.Status = "queued"
