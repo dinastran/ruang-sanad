@@ -910,10 +910,20 @@ func (s *SapaService) SimpanPengaturan(ctx context.Context, actorID int64, in mo
 	if in.Aktif {
 		aktif = 1
 	}
+	cur, err := s.querier.GetSapaPengaturan(ctx)
+	if err != nil {
+		return err
+	}
+	ujiSapa := int64(0)
+	if uji != "" {
+		ujiSapa = 1
+	}
 	return s.querier.UpdateSapaPengaturan(ctx, queries.UpdateSapaPengaturanParams{
 		Aktif: aktif, KuotaHarian: in.KuotaHarian, JamMulai: in.JamMulai, JamSelesai: in.JamSelesai,
 		JedaMinDetik: in.JedaMinDetik, JedaMaxDetik: in.JedaMaxDetik, LewatiHari: in.LewatiHari,
 		NamaPengirim: nama, NoUji: uji, UpdatedBy: sql.NullInt64{Int64: actorID, Valid: actorID > 0}, UpdatedAt: s.nowUTC(),
+		KuotaPerJam: cur.KuotaPerJam, KuotaHarianTotal: cur.KuotaHarianTotal, KuotaHarianKeras: cur.KuotaHarianKeras,
+		UjiSapa: ujiSapa, UjiPengingat: cur.UjiPengingat, ApiKeyKedaluwarsa: cur.ApiKeyKedaluwarsa,
 	})
 }
 

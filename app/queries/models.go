@@ -1277,18 +1277,25 @@ type SapaOptout struct {
 }
 
 type SapaPengaturan struct {
-	ID           int64
-	Aktif        int64
-	KuotaHarian  int64
-	JamMulai     string
-	JamSelesai   string
-	JedaMinDetik int64
-	JedaMaxDetik int64
-	LewatiHari   int64
-	NamaPengirim string
-	NoUji        string
-	UpdatedBy    sql.NullInt64
-	UpdatedAt    time.Time
+	ID                int64
+	Aktif             int64
+	KuotaHarian       int64
+	JamMulai          string
+	JamSelesai        string
+	JedaMinDetik      int64
+	JedaMaxDetik      int64
+	LewatiHari        int64
+	NamaPengirim      string
+	NoUji             string
+	UpdatedBy         sql.NullInt64
+	UpdatedAt         time.Time
+	KirimAktif        int64
+	KuotaPerJam       int64
+	KuotaHarianTotal  int64
+	KuotaHarianKeras  int64
+	UjiSapa           int64
+	UjiPengingat      int64
+	ApiKeyKedaluwarsa string
 }
 
 type SapaPercakapan struct {
@@ -1697,21 +1704,28 @@ type User struct {
 }
 
 type WaOutbox struct {
-	ID            int64
-	Purpose       string
-	Channel       string
-	ToChatID      string
-	Body          string
-	ReferenceType string
-	ReferenceID   sql.NullInt64
-	NotBefore     time.Time
-	Status        string
-	Attempts      int64
-	LastError     string
-	SentAt        sql.NullTime
-	WaMessageID   string
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	ID                int64
+	Purpose           string
+	Channel           string
+	ToChatID          string
+	Body              string
+	ReferenceType     string
+	ReferenceID       sql.NullInt64
+	NotBefore         time.Time
+	Status            string
+	Attempts          int64
+	LastError         string
+	SentAt            sql.NullTime
+	WaMessageID       string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	Prioritas         int64
+	KirimPalingLambat sql.NullTime
+	IdempotencyKey    string
+	RequestID         string
+	SantriID          sql.NullInt64
+	Uji               int64
+	DibuatOleh        sql.NullInt64
 }
 
 type WaTemplate struct {
