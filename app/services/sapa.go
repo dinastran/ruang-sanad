@@ -79,6 +79,7 @@ type SapaService struct {
 	nomor   sapaPetaNomor
 	// webhookAktif: SAPA_GOWA_WEBHOOK_SECRET is set, so replies arrive.
 	webhookAktif bool
+	izin         *IzinService // nil = balasan tidak dibaca sebagai izin/ucapan
 }
 
 func NewSapaService(q *queries.Querier, riayah *RiayahSantriService, outbox *AdminKelasOutboxService) *SapaService {

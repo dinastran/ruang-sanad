@@ -23,6 +23,8 @@ type pengingatFixture struct {
 	outbox   *AdminKelasOutboxService
 	jadwal   *JadwalPertemuanService
 	svc      *PengingatService
+	sapa     *SapaService
+	izin     *IzinService
 	clock    time.Time
 	besok    string // tomorrow, YYYY-MM-DD (WIB)
 	jadwalID int64
@@ -73,6 +75,10 @@ func setupPengingat(t *testing.T, jam string) *pengingatFixture {
 	f.svc = NewPengingatService(f.q, f.jadwal, f.outbox)
 	f.svc.now = func() time.Time { return f.clock }
 	f.svc.SetPencatat(sapa)
+	f.sapa = sapa
+	f.izin = NewIzinService(f.q)
+	f.izin.now = func() time.Time { return f.clock }
+	sapa.SetIzin(f.izin)
 	return f
 }
 

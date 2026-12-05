@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"strconv"
 
 	"github.com/gofiber/fiber/v2"
@@ -17,6 +18,24 @@ type PertemuanHandler struct {
 	jadwalService    *services.JadwalPertemuanService
 	store            *session.Store
 	inertiaService   *services.InertiaService
+	izinService      *services.IzinService // nil = tanpa pengisian awal izin
+}
+
+// SetIzin attaches confirmed izin from Admin Kelas to the close-meeting form.
+func (h *PertemuanHandler) SetIzin(z *services.IzinService) { h.izinService = z }
+
+// izinAdmin returns confirmed izin for the meeting; errors leave the form
+// with its normal defaults.
+func (h *PertemuanHandler) izinAdmin(c *fiber.Ctx, pertemuanID int64) map[int64]models.IzinAdmin {
+	if h.izinService == nil {
+		return map[int64]models.IzinAdmin{}
+	}
+	m, err := h.izinService.UntukPertemuan(c.Context(), pertemuanID)
+	if err != nil {
+		slog.Warn("izin admin untuk form pertemuan gagal", "pertemuan_id", pertemuanID, "err", err)
+		return map[int64]models.IzinAdmin{}
+	}
+	return m
 }
 
 func NewPertemuanHandler(guruService *services.GuruService, pertemuanService *services.PertemuanService, jadwalService *services.JadwalPertemuanService, store *session.Store, inertiaService *services.InertiaService) *PertemuanHandler {
@@ -279,6 +298,7 @@ func (h *PertemuanHandler) FormSelesai(c *fiber.Ctx) error {
 		"pertemuan":             pertemuan,
 		"can_manage_class":      h.canManageClass(c, kelasID),
 		"batas_materi_terakhir": batasMateriTerakhir,
+		"izin_admin":            h.izinAdmin(c, pertemuanID),
 	})
 }
 
@@ -322,6 +342,7 @@ func (h *PertemuanHandler) Detail(c *fiber.Ctx) error {
 		"pertemuan":             pertemuan,
 		"can_manage_class":      h.canManageClass(c, kelasID),
 		"batas_materi_terakhir": batasMateriTerakhir,
+		"izin_admin":            h.izinAdmin(c, pertemuanID),
 	})
 }
 
