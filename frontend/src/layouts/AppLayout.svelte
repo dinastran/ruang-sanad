@@ -48,7 +48,8 @@
 		Link2,
 		BadgeDollarSign,
 		Activity,
-	} from "lucide-svelte";
+		ListTodo,
+} from "lucide-svelte";
 	import DarkModeToggle from "@components/DarkModeToggle.svelte";
 	import Logo from "@components/Logo.svelte";
 	import TasbihShell from "@components/pwa/TasbihShell.svelte";
@@ -89,6 +90,21 @@
 			batal = true;
 		};
 	});
+	// Badge menu Todo Admin Kelas: semua tugas terbuka.
+	let jumlahTodo = $state(0);
+	$effect(() => {
+		if (!isAdminKelas) return;
+		let batal = false;
+		fetch("/app/kelas/todo/jumlah", { headers: { Accept: "application/json" } })
+			.then((r) => (r.ok ? r.json() : null))
+			.then((d: { total?: number } | null) => {
+				if (!batal && d) jumlahTodo = d.total ?? 0;
+			})
+			.catch(() => {});
+		return () => {
+			batal = true;
+		};
+	});
 	let canViewKeuangan = $derived(isKeuangan || role === "admin");
 	let isGuru = $derived(role === "guru" || isSuperAdmin);
 	let isGuruWorkflow = $derived(isGuru || role === "admin_kelas");
@@ -114,6 +130,7 @@
 		{ href: "/app/santri", label: "Data Santri", group: "santri", category: "Akademik", show: isCS || isAdminKelas, icon: Users },
 		{ href: "/app/perlu-dilengkapi", label: "Perlu Dilengkapi", group: "perlu-dilengkapi", category: "Akademik", show: isAdminKelas, icon: AlertCircle },
 		{ href: isAdminKelas ? "/app/onboarding" : "/app/onboarding/classes", label: "Onboarding", group: "onboarding", category: "Akademik", show: isCS || isAdminKelas, icon: Kanban },
+		{ href: "/app/kelas/todo", label: "Todo Admin Kelas", group: "todo-admin-kelas", category: "Akademik", show: isAdminKelas, icon: ListTodo, badge: jumlahTodo },
 		{ href: "/app/kelas", label: "Kelas", group: "kelas", category: "Akademik", show: isAdminKelas, icon: BookOpen },
 		{ href: "/app/kelas/tindak-lanjut-alpa", label: "Tindak Lanjut Alpa", group: "tindak-lanjut-alpa", category: "Akademik", show: isAdminKelas, icon: PhoneCall, badge: jumlahAlpa },
 		{ href: "/app/jadwal-penawaran", label: "Jadwal Penawaran", group: "jadwal-penawaran", category: "Akademik", show: isCS || isAdminKelas, icon: CalendarClock },
@@ -209,6 +226,7 @@
 		if (path.startsWith("/app/perlu-dilengkapi")) return "perlu-dilengkapi";
 		if (path === "/app/onboarding" || path.startsWith("/app/onboarding/")) return "onboarding";
 		if (path.startsWith("/app/kelas/tindak-lanjut-alpa")) return "tindak-lanjut-alpa";
+		if (path.startsWith("/app/kelas/todo")) return "todo-admin-kelas";
 		if (path.startsWith("/app/kelas")) return "kelas";
 		if (path.startsWith("/app/jadwal-penawaran")) return "jadwal-penawaran";
 		if (path.startsWith("/app/sapa-mahasantri")) return "sapa-mahasantri";

@@ -27,10 +27,12 @@ func TestAKStuckPastDeadlineBecomesUncertain(t *testing.T) {
 	require.Equal(t, 0, f.gw.calls)
 }
 
+// A reminder in the same state expires instead (F-07a): see
+// TestAKUncertainPengingatLewatBatasJadiExpired.
 func TestAKNetworkErrorPastDeadlineBecomesUncertain(t *testing.T) {
 	f := setupAK(t)
 	batas := f.clock.Add(time.Minute)
-	id := f.enqueue(t, "pengingat_kelas", "pengingat:1", 20, &batas)
+	id := f.enqueue(t, "sapa", "sapa:1:1", 60, &batas)
 	f.gw.nextErr = errors.New("timeout")
 	f.tick(t)
 	f.advance(3 * time.Minute)

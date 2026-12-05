@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -90,7 +91,11 @@ func pengingatKey(jadwalID, santriID int64, tanggal, jam string) string {
 }
 
 // pengingatDariKey reads jadwal, santri, date and time back from a key.
+var pengingatKirimUlang = regexp.MustCompile(`:r\d+$`)
+
 func pengingatDariKey(key string) (jadwalID, santriID int64, tanggal, jam string, ok bool) {
+	// A manual resend adds ":r<n>"; it names the same meeting.
+	key = pengingatKirimUlang.ReplaceAllString(key, "")
 	p := strings.SplitN(key, ":", 4)
 	if len(p) != 4 || p[0] != "pengingat" {
 		return 0, 0, "", "", false

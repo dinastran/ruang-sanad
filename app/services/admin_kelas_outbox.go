@@ -254,6 +254,14 @@ func (s *AdminKelasOutboxService) Tick(ctx context.Context) (AKTickResult, error
 		res.Expired++
 	}
 
+	// F-07(a): an uncertain reminder past its deadline is no longer useful
+	// and needs no decision from Admin.
+	kedaluwarsa, err := s.q.ExpireUncertainPengingatLewat(ctx, now)
+	if err != nil {
+		return res, err
+	}
+	res.Expired += len(kedaluwarsa)
+
 	set, err := s.q.GetSapaPengaturan(ctx)
 	if err != nil {
 		return res, err

@@ -30,7 +30,7 @@ func (h *SapaHandler) Index(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return h.inertiaService.Render(c, "app/SapaMahasantri", fiber.Map{"user": sessionUser(sess), "page": page, "tab": c.Query("tab", "")})
+	return h.inertiaService.Render(c, "app/SapaMahasantri", fiber.Map{"user": sessionUser(sess), "page": page, "tab": c.Query("tab", ""), "santri": c.QueryInt("santri", 0)})
 }
 
 // done flashes the result and redirects back. Only input errors are shown
