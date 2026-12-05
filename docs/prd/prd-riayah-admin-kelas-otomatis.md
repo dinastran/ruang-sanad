@@ -2,7 +2,7 @@
 
 | Metadata | Keterangan |
 |---|---|
-| Status | **DISETUJUI** pemilik produk (5 Des 2026); implementasi bertahap per fase. Fase 1 (mesin kirim bersama + API key + W-01 GOWA) dan Fase 2 (pengingat pertemuan + link Zoom) **terimplementasi** di branch `claude/blissful-fermat-158zg7`, belum diuji runtime dengan GOWA sungguhan. Fase 3 (usulan izin dari balasan santri, Todo Admin Kelas `/app/kelas/todo`, tindakan kirim gagal/tidak pasti F-07) **terimplementasi** di branch `claude/riayah-fase-3-izin-todo`. Fase 4 (rapor bulanan otomatis, kontak `percakapan`, batas 45 hari, cakupan kontak Admin Kelas) **terimplementasi** di branch `claude/riayah-fase-4-rapor-kontak`; rapor mati secara bawaan. Fase 5 (guru baca saja, riayah di `/app/riayah`, koordinator & MCP tanpa kriteria cakupan riayah guru, tombol opt-out rapor) **terimplementasi** di branch `claude/riayah-fase-5-guru`. Penutup (opt-out pengingat, rapor disebar tgl 1–10) di `claude/riayah-penutup-prd`. Ceklis per butir: §15. |
+| Status | **DISETUJUI** pemilik produk (5 Des 2026); implementasi bertahap per fase. Fase 1 (mesin kirim bersama + API key + W-01 GOWA) dan Fase 2 (pengingat pertemuan + link Zoom) **terimplementasi** di branch `claude/blissful-fermat-158zg7`, belum diuji runtime dengan GOWA sungguhan. Fase 3 (usulan izin dari balasan santri, Todo Admin Kelas `/app/kelas/todo`, tindakan kirim gagal/tidak pasti F-07) **terimplementasi** di branch `claude/riayah-fase-3-izin-todo`. Fase 4 (rapor bulanan otomatis, kontak `percakapan`, batas 45 hari, cakupan kontak Admin Kelas) **terimplementasi** di branch `claude/riayah-fase-4-rapor-kontak`; rapor mati secara bawaan. Fase 5 (guru baca saja, riayah di `/app/riayah`, koordinator & MCP tanpa kriteria cakupan riayah guru, tombol opt-out rapor) **terimplementasi** di branch `claude/riayah-fase-5-guru`. Penutup (opt-out pengingat, rapor disebar tgl 1–10) juga di `claude/riayah-fase-5-guru`. Ceklis per butir: §15. |
 | Tanggal | 5 Desember 2026 |
 | Repo utama | `dinastran/ruang-sanad` (Dashboard) |
 | Repo pendamping | `ruangsanadindonesia-art/go-whatsapp-web-multidevice` (GOWA). MVP cukup konfigurasi API key; satu perubahan kecil GOWA disarankan (§7.9). |
@@ -343,7 +343,7 @@ Setiap fase satu PR terfokus di `ruang-sanad`. Ikuti aturan repo: Handler → Se
 
 Diperiksa terhadap kode, 5 Des 2026. Tanda: ✅ terimplementasi dan ada uji otomatis · 🟡 sebagian / berbeda dari teks (lihat catatan) · ⬜ belum. Semua butir **belum diuji runtime** dengan GOWA dan nomor WhatsApp sungguhan.
 
-Branch: fase 1–2 `claude/blissful-fermat-158zg7` (dan GOWA `ruangsanadindonesia-art/go-whatsapp-web-multidevice`), fase 3 `claude/riayah-fase-3-izin-todo`, fase 4 `claude/riayah-fase-4-rapor-kontak`, fase 5 `claude/riayah-fase-5-guru`, penutup `claude/riayah-penutup-prd`.
+Branch: fase 1–2 `claude/blissful-fermat-158zg7` (dan GOWA `ruangsanadindonesia-art/go-whatsapp-web-multidevice`), fase 3 `claude/riayah-fase-3-izin-todo`, fase 4 `claude/riayah-fase-4-rapor-kontak`, fase 5 dan penutup `claude/riayah-fase-5-guru`.
 
 ### Mesin kirim bersama (fase 1)
 - ✅ F-01 kolom `wa_outbox` baru, channel `gowa_admin_kelas`, status `uncertain`/`expired`
