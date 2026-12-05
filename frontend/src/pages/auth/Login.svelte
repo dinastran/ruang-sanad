@@ -1,6 +1,6 @@
 <script lang="ts">
     import { router, inertia } from "@inertiajs/svelte";
-    import { Lock, Mail, ArrowRight, Eye, EyeOff } from "lucide-svelte";
+    import { Lock, Mail, Eye, EyeOff } from "lucide-svelte";
     import AuthLayout from "@layouts/AuthLayout.svelte";
     import type { Flash } from "@lib/types";
 
@@ -37,19 +37,14 @@
 
 <AuthLayout
     title="Masuk"
-    subtitle="Masukkan email dan kata sandi Anda untuk melanjutkan"
+    subtitle="Gunakan akun yang terdaftar di Ruang Sanad."
     headline="Selamat datang kembali"
     subheadline="Masuk untuk mengelola pendaftaran, pembagian kelas, jadwal, dan laporan mahasantri Ruang Sanad."
-    stats={[
-        { value: "4", label: "Peran Akses" },
-        { value: "Auto", label: "Bagi Kelas" },
-        { value: "24/7", label: "Akses" },
-    ]}
     {flash}
 >
     <a
         href="/auth/google"
-        class="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl border border-neutral-300 dark:border-white/[0.08] bg-white dark:bg-neutral-800/50 text-neutral-700 dark:text-white font-medium hover:bg-neutral-50 dark:hover:bg-neutral-800 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-brand-400/50 focus:ring-offset-2 focus:ring-offset-neutral-100 dark:focus:ring-offset-neutral-900"
+        class="flex min-h-12 w-full items-center justify-center gap-3 rounded-full border border-neutral-300 bg-white px-4 font-medium text-neutral-800 transition-colors duration-200 hover:border-gold-500 dark:border-white/[0.12] dark:bg-neutral-850 dark:text-neutral-100 dark:hover:border-gold-500"
     >
         <svg class="h-5 w-5" viewBox="0 0 24 24">
             <path
@@ -72,24 +67,21 @@
         Lanjutkan dengan Google
     </a>
 
-    <div class="relative my-8">
-        <div class="absolute inset-0 flex items-center">
-            <div class="w-full border-t border-neutral-200/80 dark:border-white/[0.04]"></div>
-        </div>
-        <div class="relative flex justify-center">
-            <span class="px-4 text-sm text-neutral-500 bg-white dark:bg-neutral-925">atau lanjutkan dengan email</span>
-        </div>
+    <div class="my-7 flex items-center gap-4 text-sm text-neutral-500 dark:text-neutral-400">
+        <span class="h-px flex-1 bg-neutral-200 dark:bg-white/[0.08]"></span>
+        atau dengan email
+        <span class="h-px flex-1 bg-neutral-200 dark:bg-white/[0.08]"></span>
     </div>
 
     <form class="space-y-5" onsubmit={submitForm}>
         <div class="space-y-2">
             <label
                 for="email"
-                class="block text-sm font-medium text-neutral-700 dark:text-neutral-300"
+                class="block text-sm font-medium text-neutral-800 dark:text-neutral-200"
             >Email</label>
             <div class="relative">
                 <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                    <Mail class="w-5 h-5 text-neutral-500" />
+                    <Mail class="w-5 h-5 text-neutral-500 dark:text-neutral-400" />
                 </div>
                 <input
                     bind:value={form.email}
@@ -97,7 +89,7 @@
                     type="email"
                     name="email"
                     id="email"
-                    class="w-full pl-12 pr-4 py-3 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700/80 text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/20 transition-colors duration-200"
+                    class="min-h-12 w-full rounded-lg border border-neutral-400/70 bg-white pl-12 pr-4 text-neutral-900 placeholder-neutral-500 transition-[border-color,box-shadow] duration-200 focus:border-gold-500 focus:outline-none focus:ring-[3px] focus:ring-gold-500/30 dark:border-white/[0.16] dark:bg-neutral-950 dark:text-neutral-50 dark:placeholder-neutral-400"
                     placeholder="nama@email.com"
                 />
             </div>
@@ -106,11 +98,11 @@
         <div class="space-y-2">
             <label
                 for="password"
-                class="block text-sm font-medium text-neutral-700 dark:text-neutral-300"
+                class="block text-sm font-medium text-neutral-800 dark:text-neutral-200"
             >Kata Sandi</label>
             <div class="relative">
                 <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                    <Lock class="w-5 h-5 text-neutral-500" />
+                    <Lock class="w-5 h-5 text-neutral-500 dark:text-neutral-400" />
                 </div>
                 <input
                     bind:value={form.password}
@@ -119,12 +111,13 @@
                     name="password"
                     id="password"
                     placeholder="••••••••"
-                    class="w-full pl-12 pr-12 py-3 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700/80 text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/20 transition-colors duration-200"
+                    class="min-h-12 w-full rounded-lg border border-neutral-400/70 bg-white pl-12 pr-12 text-neutral-900 placeholder-neutral-500 transition-[border-color,box-shadow] duration-200 focus:border-gold-500 focus:outline-none focus:ring-[3px] focus:ring-gold-500/30 dark:border-white/[0.16] dark:bg-neutral-950 dark:text-neutral-50 dark:placeholder-neutral-400"
                 />
                 <button
                     type="button"
                     onclick={() => (showPassword = !showPassword)}
-                    class="absolute inset-y-0 right-0 pr-4 flex items-center text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-300 transition-colors"
+                    aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                    class="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-neutral-500 transition-colors hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100"
                 >
                     {#if showPassword}
                         <EyeOff class="w-5 h-5" />
@@ -139,7 +132,7 @@
             <a
                 href="/forgot-password"
                 use:inertia
-                class="text-sm text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300 transition-colors"
+                class="text-sm font-medium text-neutral-800 underline decoration-gold-500 underline-offset-4 hover:text-gold-700 dark:text-neutral-100 dark:hover:text-gold-300 transition-colors"
             >
                 Lupa kata sandi?
             </a>
@@ -148,7 +141,7 @@
         <button
             type="submit"
             disabled={isLoading}
-            class="w-full py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold dark:bg-brand-500 dark:hover:bg-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-400/50 focus:ring-offset-2 focus:ring-offset-neutral-100 dark:focus:ring-offset-neutral-900 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            class="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-brand-700 px-4 font-semibold text-white shadow-button transition-[background-color,transform] duration-200 hover:bg-brand-800 active:translate-y-px active:scale-[.985] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-gold-500 dark:text-neutral-950 dark:shadow-none dark:hover:bg-gold-400"
         >
             {#if isLoading}
                 <svg class="animate-spin h-5 w-5" viewBox="0 0 24 24">
@@ -158,17 +151,16 @@
                 Memproses...
             {:else}
                 Masuk
-                <ArrowRight class="w-5 h-5" />
             {/if}
         </button>
     </form>
 
-    <p class="mt-8 text-center text-sm text-neutral-600 dark:text-neutral-400">
+    <p class="mt-7 text-center text-sm text-neutral-600 dark:text-neutral-300">
         Belum punya akun?
         <a
             href="/register"
             use:inertia
-            class="text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300 font-medium transition-colors"
+            class="font-semibold text-neutral-900 underline decoration-gold-500 underline-offset-4 hover:text-gold-700 dark:text-neutral-50 dark:hover:text-gold-300 transition-colors"
         >
             Daftar di sini
         </a>

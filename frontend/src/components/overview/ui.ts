@@ -1,12 +1,12 @@
 import type { AttendanceMonth } from "@lib/overview";
 
 /** Shared card surface for every overview panel (same as the leads dashboard). */
-export const panel = "rounded-xl border border-neutral-200/80 bg-white dark:border-white/[0.07] dark:bg-neutral-925/60";
+export const panel = "rounded-2xl border border-neutral-200 bg-white shadow-soft dark:border-white/[0.07] dark:bg-neutral-900 dark:shadow-none";
 
-/** Small uppercase heading used once per panel. */
-export const kicker = "text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500 dark:text-neutral-400";
+/** Small uppercase heading used once per panel, in the design system's gold eyebrow voice. */
+export const kicker = "text-[11px] font-semibold uppercase tracking-[0.16em] text-gold-700 dark:text-gold-300";
 
-export const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500";
+export const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500";
 
 const nf = new Intl.NumberFormat("id-ID");
 

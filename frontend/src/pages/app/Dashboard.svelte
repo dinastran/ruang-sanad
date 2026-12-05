@@ -168,12 +168,12 @@
 <svelte:head><title>Ringkasan · Ruang Sanad</title></svelte:head>
 <AppLayout {user}>
 	<div class="mx-auto max-w-7xl space-y-4 px-4 py-6 sm:px-6 lg:py-8">
-		<header class="flex flex-col gap-4 pb-2 sm:flex-row sm:items-end sm:justify-between">
+		<header class="rise-in flex flex-col gap-4 pb-3 sm:flex-row sm:items-end sm:justify-between">
 			<div class="min-w-0">
-				<p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-700 dark:text-brand-400">Ruang Sanad · Ringkasan</p>
-				<h1 class="mt-1 text-[28px] font-semibold leading-tight tracking-[-0.02em] text-neutral-950 [text-wrap:balance] dark:text-white">{management ? "Kondisi lembaga" : "Ringkasan keuangan"}</h1>
-				<p class="mt-1 max-w-2xl text-sm text-neutral-500 [text-wrap:pretty] dark:text-neutral-400">
-					Status, kelas, riayah, stok, dan piutang adalah kondisi terkini. Aktivitas dan tren mengikuti <span class="font-medium text-neutral-700 dark:text-neutral-200">{monthLabel}</span>{data?.current_month ? " (bulan berjalan)" : ""}.
+				<h1 class="text-[clamp(1.9rem,3vw,2.5rem)] leading-[1.12] text-neutral-900 dark:text-neutral-50">{management ? "Kondisi" : "Ringkasan"} <em class="font-medium text-gold-600 dark:text-gold-300">{management ? "lembaga" : "keuangan"}</em></h1>
+				<div class="ornament my-3 max-w-[160px]" aria-hidden="true"><span class="block h-1.5 w-1.5 rotate-45 bg-gold-500"></span></div>
+				<p class="max-w-2xl text-sm text-neutral-600 [text-wrap:pretty] dark:text-neutral-300">
+					Status, kelas, riayah, stok, dan piutang adalah kondisi terkini. Aktivitas dan tren mengikuti <span class="font-semibold text-neutral-900 dark:text-neutral-50">{monthLabel}</span>{data?.current_month ? " (bulan berjalan)" : ""}.
 				</p>
 			</div>
 			{#if data}
@@ -192,11 +192,11 @@
 		{#if !data}
 			<div role="alert" class="rounded-xl border border-dashed border-neutral-300 px-6 py-14 text-center dark:border-neutral-700">
 				<p class="text-sm font-medium text-neutral-800 dark:text-neutral-200">Ringkasan belum tersedia.</p>
-				<button type="button" class="mt-3 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700" onclick={() => visit("")}>Muat dashboard</button>
+				<button type="button" class="mt-3 min-h-11 rounded-full bg-brand-700 px-5 text-sm font-semibold text-white shadow-button hover:bg-brand-800" onclick={() => visit("")}>Muat dashboard</button>
 			</div>
 		{:else}
 			{#if loading}<p role="status" aria-live="polite" class="sr-only">Memuat data dashboard…</p>{/if}
-			<div class={"space-y-4 transition-opacity duration-150 " + (loading ? "pointer-events-none opacity-60" : "")} aria-busy={loading}>
+			<div class={"stagger space-y-4 transition-opacity duration-150 " + (loading ? "pointer-events-none opacity-60" : "")} aria-busy={loading}>
 				{#if management}
 					<InstitutionChain links={chain} />
 
@@ -225,7 +225,7 @@
 					</div>
 				{/if}
 
-				<details class="rounded-xl border border-neutral-200/80 px-5 py-3 text-sm text-neutral-600 sm:px-6 dark:border-white/[0.07] dark:text-neutral-300">
+				<details class="rounded-2xl border border-neutral-200 px-5 py-3 text-sm text-neutral-600 sm:px-6 dark:border-white/[0.07] dark:text-neutral-300">
 					<summary class="w-fit py-1 text-xs font-medium text-neutral-500 dark:text-neutral-400">Cakupan data dan cara membaca dashboard</summary>
 					<div class="mt-2 max-w-3xl space-y-2 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
 						<p>Dashboard membaca data tersimpan saat halaman dimuat. Gunakan tombol perbarui untuk mengambil kondisi terbaru. Pergantian bulan hanya mengubah aktivitas dan tren, bukan kondisi saat ini.</p>
@@ -240,3 +240,15 @@
 		{/if}
 	</div>
 </AppLayout>
+
+<style>
+	/* Satu momen gerak: blok ringkasan muncul berurutan saat halaman dibuka. */
+	.rise-in,
+	.stagger > :global(*) {
+		animation: rise 520ms cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
+	}
+	.stagger > :global(*:nth-child(2)) { animation-delay: 70ms; }
+	.stagger > :global(*:nth-child(3)) { animation-delay: 140ms; }
+	.stagger > :global(*:nth-child(4)) { animation-delay: 210ms; }
+	.stagger > :global(*:nth-child(n + 5)) { animation-delay: 280ms; }
+</style>
