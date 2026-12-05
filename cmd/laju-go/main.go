@@ -306,6 +306,7 @@ func main() {
 		MetaAds:                     handlers.NewMetaAdsHandler(metaAdsService, sessionStore, inertiaService),
 		LeadFollowups:               handlers.NewLeadFollowupHandler(leadService, waOutboxService, sessionStore, inertiaService),
 		Sapa:                        handlers.NewSapaHandler(sapaService, sessionStore, inertiaService),
+		Pengingat:                   handlers.NewPengingatHandler(pengingatService),
 		SapaWebhook:                 handlers.NewSapaWebhookHandler(sapaService, cfg.SapaGowaWebhookSecret),
 		IntegrasiWhatsApp: handlers.NewIntegrasiWhatsAppHandler(services.NewCRMIntegrationService(querier, services.CRMIntegrationConfig{
 			IngestEnabled: cfg.CSBridgeIngestToken != "",

@@ -343,3 +343,132 @@ func (s *PengingatService) DataKurang(ctx context.Context) ([]models.PengingatDa
 	}
 	return out, nil
 }
+
+// --- settings, templates and page ---------------------------------------------
+
+// SimpanPengaturan stores the reminder mode and timing.
+func (s *PengingatService) SimpanPengaturan(ctx context.Context, actorID int64, in models.PengingatPengaturan) error {
+	switch {
+	case in.Mode != PengingatModeMati && in.Mode != PengingatModePilot && in.Mode != PengingatModeSemua:
+		return sapaInputErr("mode pengingat harus mati, pilot, atau semua")
+	case in.JamSebelum < 2 || in.JamSebelum > 8:
+		return sapaInputErr("pengingat dikirim 2–8 jam sebelum kelas")
+	case in.BatasJam < 0 || in.BatasJam > 3:
+		return sapaInputErr("batas kirim 0–3 jam sebelum kelas")
+	case in.BatasJam >= in.JamSebelum:
+		return sapaInputErr("batas kirim harus lebih dekat ke jam kelas daripada waktu mulai kirim")
+	}
+	return s.q.UpdatePengingatPengaturan(ctx, queries.UpdatePengingatPengaturanParams{
+		PengingatMode: in.Mode, PengingatJamSebelum: in.JamSebelum, PengingatBatasJam: in.BatasJam,
+		UpdatedBy: sql.NullInt64{Int64: actorID, Valid: actorID > 0}, UpdatedAt: s.now().UTC().Truncate(time.Second),
+	})
+}
+
+func pengingatValidTemplate(in *models.PengingatTemplateInput) error {
+	in.Nama, in.Isi = strings.TrimSpace(in.Nama), strings.TrimSpace(in.Isi)
+	if in.Nama == "" || utf8RuneLen(in.Nama) > 60 {
+		return sapaInputErr("nama template wajib, maksimal 60 karakter")
+	}
+	if in.Isi == "" || utf8RuneLen(in.Isi) > sapaPanjangPesanMax {
+		return sapaInputErr("isi template 1–%d karakter", sapaPanjangPesanMax)
+	}
+	known := map[string]bool{}
+	for _, v := range PengingatVariabel {
+		known[v] = true
+	}
+	for _, v := range sapaVariabelRe.FindAllString(in.Isi, -1) {
+		if !known[v] {
+			return sapaInputErr("variabel %s tidak dikenal", v)
+		}
+	}
+	if !strings.Contains(in.Isi, "{jam}") {
+		return sapaInputErr("template pengingat wajib memuat {jam}")
+	}
+	return nil
+}
+
+func utf8RuneLen(s string) int { return len([]rune(s)) }
+
+// BuatTemplate adds a reminder template; saving it is Admin Kelas' approval.
+func (s *PengingatService) BuatTemplate(ctx context.Context, in models.PengingatTemplateInput) error {
+	if err := pengingatValidTemplate(&in); err != nil {
+		return err
+	}
+	_, err := s.q.CreatePengingatTemplate(ctx, queries.CreatePengingatTemplateParams{Nama: in.Nama, Isi: in.Isi, IsAktif: boolInt(in.IsAktif), Now: s.now().UTC()})
+	return err
+}
+
+// UbahTemplate edits a template. At least one template stays active.
+func (s *PengingatService) UbahTemplate(ctx context.Context, id int64, in models.PengingatTemplateInput) error {
+	if err := pengingatValidTemplate(&in); err != nil {
+		return err
+	}
+	cur, err := s.q.GetPengingatTemplate(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrSapaTidakAda
+	}
+	if err != nil {
+		return err
+	}
+	if cur.IsAktif == 1 && !in.IsAktif {
+		aktif, err := s.q.ListPengingatTemplateAktif(ctx)
+		if err != nil {
+			return err
+		}
+		if len(aktif) <= 1 {
+			return sapaInputErr("minimal satu template pengingat harus aktif")
+		}
+	}
+	return s.q.UpdatePengingatTemplate(ctx, queries.UpdatePengingatTemplateParams{Nama: in.Nama, Isi: in.Isi, IsAktif: boolInt(in.IsAktif), Now: s.now().UTC(), ID: id})
+}
+
+// pengingatContoh renders a template with sample data for the preview.
+func (s *PengingatService) pengingatContoh(isi, pengirim string) string {
+	n := s.now().In(wib).AddDate(0, 0, 1)
+	mulai := time.Date(n.Year(), n.Month(), n.Day(), 19, 30, 0, 0, wib)
+	return pengingatRender(isi, pengingatData{Santri: "Ahmad Fauzi", Kelas: "Tahsin Dasar 1", Guru: "Ali Rahman", GuruJK: "L",
+		LinkZoom: "https://us02web.zoom.us/j/1234567890", Kapan: "hari ini", Pengirim: pengirim, Mulai: mulai})
+}
+
+// Halaman loads the reminder tab.
+func (s *PengingatService) Halaman(ctx context.Context) (models.PengingatHalaman, error) {
+	var h models.PengingatHalaman
+	set, err := s.q.GetSapaPengaturan(ctx)
+	if err != nil {
+		return h, err
+	}
+	h.Pengaturan = models.PengingatPengaturan{Mode: set.PengingatMode, JamSebelum: set.PengingatJamSebelum, BatasJam: set.PengingatBatasJam}
+	h.Variabel = PengingatVariabel
+	tpl, err := s.q.ListPengingatTemplate(ctx)
+	if err != nil {
+		return h, err
+	}
+	h.Template = make([]models.PengingatTemplate, 0, len(tpl))
+	for _, t := range tpl {
+		h.Template = append(h.Template, models.PengingatTemplate{ID: t.ID, Nama: t.Nama, Isi: t.Isi, IsAktif: t.IsAktif == 1, Pratinjau: s.pengingatContoh(t.Isi, set.NamaPengirim)})
+	}
+	awal := awalHariWIB(s.now())
+	h.Ringkasan.Tanggal = awal.Format("2006-01-02")
+	counts, err := s.q.CountPengingatStatusRentang(ctx, queries.CountPengingatStatusRentangParams{Dari: awal.UTC(), Sampai: awal.AddDate(0, 0, 1).UTC()})
+	if err != nil {
+		return h, err
+	}
+	for _, c := range counts {
+		switch c.Status {
+		case "queued", "sending":
+			h.Ringkasan.Dijadwalkan += c.Jumlah
+		case "sent":
+			h.Ringkasan.Terkirim += c.Jumlah
+		case "cancelled":
+			h.Ringkasan.Batal += c.Jumlah
+		case "expired":
+			h.Ringkasan.Kedaluwarsa += c.Jumlah
+		default:
+			h.Ringkasan.Gagal += c.Jumlah
+		}
+	}
+	if h.DataKurang, err = s.DataKurang(ctx); err != nil {
+		return h, err
+	}
+	return h, nil
+}

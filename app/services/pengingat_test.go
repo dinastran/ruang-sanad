@@ -348,3 +348,65 @@ func TestPengingatDataKurang(t *testing.T) {
 	require.Equal(t, "link_zoom_dan_jadwal_kosong", got[2])
 	require.Equal(t, "jadwal_rutin_kosong", got[1])
 }
+
+func TestSimpanPengaturanPengingatValidasi(t *testing.T) {
+	f := setupPengingat(t, "19:30")
+	ctx := context.Background()
+	bad := []models.PengingatPengaturan{
+		{Mode: "kadang", JamSebelum: 4, BatasJam: 1},
+		{Mode: "semua", JamSebelum: 1, BatasJam: 0},
+		{Mode: "semua", JamSebelum: 9, BatasJam: 1},
+		{Mode: "semua", JamSebelum: 4, BatasJam: 4},
+		{Mode: "semua", JamSebelum: 3, BatasJam: 3},
+		{Mode: "semua", JamSebelum: 4, BatasJam: -1},
+	}
+	for _, in := range bad {
+		require.ErrorIs(t, f.svc.SimpanPengaturan(ctx, 1, in), ErrSapaInput, "%+v", in)
+	}
+	require.NoError(t, f.svc.SimpanPengaturan(ctx, 1, models.PengingatPengaturan{Mode: "semua", JamSebelum: 3, BatasJam: 0}))
+	set, err := f.q.GetSapaPengaturan(ctx)
+	require.NoError(t, err)
+	require.Equal(t, "semua", set.PengingatMode)
+	require.EqualValues(t, 3, set.PengingatJamSebelum)
+	require.EqualValues(t, 0, set.PengingatBatasJam)
+}
+
+func TestTemplatePengingatWajibJam(t *testing.T) {
+	f := setupPengingat(t, "19:30")
+	ctx := context.Background()
+	require.ErrorIs(t, f.svc.BuatTemplate(ctx, models.PengingatTemplateInput{Nama: "Tanpa jam", Isi: "Halo {panggilan}, kelas {kelas} {kapan}.", IsAktif: true}), ErrSapaInput)
+	require.ErrorIs(t, f.svc.BuatTemplate(ctx, models.PengingatTemplateInput{Nama: "Variabel asing", Isi: "Halo {panggilan}, pukul {jam} {hobi}", IsAktif: true}), ErrSapaInput)
+	require.ErrorIs(t, f.svc.BuatTemplate(ctx, models.PengingatTemplateInput{Nama: "", Isi: "pukul {jam}", IsAktif: true}), ErrSapaInput)
+	require.NoError(t, f.svc.BuatTemplate(ctx, models.PengingatTemplateInput{Nama: "Baru", Isi: "{panggilan}, kelas {kelas} pukul {jam} WIB. {link_zoom}", IsAktif: true}))
+
+	h, err := f.svc.Halaman(ctx)
+	require.NoError(t, err)
+	require.Len(t, h.Template, 4)
+	require.Contains(t, h.Template[3].Pratinjau, "pukul 19.30 WIB")
+	require.Equal(t, PengingatVariabel, h.Variabel)
+
+	// The last active template cannot be switched off.
+	for _, tpl := range h.Template[:3] {
+		require.NoError(t, f.svc.UbahTemplate(ctx, tpl.ID, models.PengingatTemplateInput{Nama: tpl.Nama, Isi: tpl.Isi, IsAktif: false}))
+	}
+	last := h.Template[3]
+	require.ErrorIs(t, f.svc.UbahTemplate(ctx, last.ID, models.PengingatTemplateInput{Nama: last.Nama, Isi: last.Isi, IsAktif: false}), ErrSapaInput)
+	require.ErrorIs(t, f.svc.UbahTemplate(ctx, 9999, models.PengingatTemplateInput{Nama: "x", Isi: "{jam}", IsAktif: true}), ErrSapaTidakAda)
+}
+
+func TestHalamanPengingatRingkasan(t *testing.T) {
+	f := setupPengingat(t, "19:30")
+	ctx := context.Background()
+	f.rencanakan(t)
+	_, err := f.db.Exec(`UPDATE santri SET kelas_id = 2 WHERE id = 1`)
+	require.NoError(t, err)
+	f.clock = f.wib(t, f.besok, "15:30")
+	f.kirimSemua(t)
+	h, err := f.svc.Halaman(ctx)
+	require.NoError(t, err)
+	require.EqualValues(t, 2, h.Ringkasan.Terkirim)
+	require.EqualValues(t, 1, h.Ringkasan.Batal)
+	require.EqualValues(t, 0, h.Ringkasan.Dijadwalkan)
+	require.Equal(t, "pilot", h.Pengaturan.Mode)
+	require.Len(t, h.DataKurang, 1, "kelas A has no routine schedule")
+}

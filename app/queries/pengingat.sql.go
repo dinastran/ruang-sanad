@@ -11,6 +11,46 @@ import (
 	"time"
 )
 
+const countPengingatStatusRentang = `-- name: CountPengingatStatusRentang :many
+SELECT status, CAST(COUNT(*) AS INTEGER) AS jumlah FROM wa_outbox
+WHERE channel = 'gowa_admin_kelas' AND purpose = 'pengingat_kelas'
+  AND not_before >= ?1 AND not_before < ?2
+GROUP BY status
+`
+
+type CountPengingatStatusRentangParams struct {
+	Dari   time.Time
+	Sampai time.Time
+}
+
+type CountPengingatStatusRentangRow struct {
+	Status string
+	Jumlah int64
+}
+
+func (q *Queries) CountPengingatStatusRentang(ctx context.Context, arg CountPengingatStatusRentangParams) ([]CountPengingatStatusRentangRow, error) {
+	rows, err := q.db.QueryContext(ctx, countPengingatStatusRentang, arg.Dari, arg.Sampai)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountPengingatStatusRentangRow
+	for rows.Next() {
+		var i CountPengingatStatusRentangRow
+		if err := rows.Scan(&i.Status, &i.Jumlah); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createPengingatTemplate = `-- name: CreatePengingatTemplate :execresult
 INSERT INTO pengingat_template (nama, isi, is_aktif, created_at, updated_at)
 VALUES (?1, ?2, ?3, ?4, ?4)

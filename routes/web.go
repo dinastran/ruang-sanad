@@ -72,6 +72,7 @@ type Handlers struct {
 	IntegrasiWhatsApp           *handlers.IntegrasiWhatsAppHandler
 	JadwalPenawaran             *handlers.JadwalPenawaranHandler
 	Sapa                        *handlers.SapaHandler
+	Pengingat                   *handlers.PengingatHandler
 	SapaWebhook                 *handlers.SapaWebhookHandler
 	PWA                         *handlers.PWAHandler
 }
@@ -359,6 +360,12 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 		protected.Post("/jadwal-penawaran/usulan/:id/tolak", akRole, h.JadwalPenawaran.TolakUsulan)
 	}
 	// Sapa Mahasantri: sapaan otomatis Admin Kelas lewat GOWA.
+	if h.Pengingat != nil {
+		protected.Get("/pengingat", akRole, h.Pengingat.Data)
+		protected.Put("/pengingat/pengaturan", akRole, h.Pengingat.SimpanPengaturan)
+		protected.Post("/pengingat/template", akRole, h.Pengingat.BuatTemplate)
+		protected.Put("/pengingat/template/:id", akRole, h.Pengingat.UbahTemplate)
+	}
 	if h.Sapa != nil {
 		protected.Get("/sapa-mahasantri", akRole, h.Sapa.Index)
 		protected.Get("/sapa-mahasantri/cari-santri", akRole, h.Sapa.CariSantri)

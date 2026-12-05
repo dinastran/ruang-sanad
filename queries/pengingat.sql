@@ -75,3 +75,9 @@ UPDATE kelas SET pengingat_pilot = ? WHERE id = ?;
 UPDATE sapa_pengaturan SET pengingat_mode = sqlc.arg(pengingat_mode), pengingat_jam_sebelum = sqlc.arg(pengingat_jam_sebelum),
     pengingat_batas_jam = sqlc.arg(pengingat_batas_jam), updated_by = sqlc.arg(updated_by), updated_at = sqlc.arg(updated_at)
 WHERE id = 1;
+
+-- name: CountPengingatStatusRentang :many
+SELECT status, CAST(COUNT(*) AS INTEGER) AS jumlah FROM wa_outbox
+WHERE channel = 'gowa_admin_kelas' AND purpose = 'pengingat_kelas'
+  AND not_before >= sqlc.arg(dari) AND not_before < sqlc.arg(sampai)
+GROUP BY status;

@@ -3,11 +3,12 @@
 	import type { RequestPayload } from "@inertiajs/core";
 	import AppLayout from "@layouts/AppLayout.svelte";
 	import type { Flash, User } from "@lib/types";
-	import { ArrowLeft, Brain, CalendarClock, ChartColumn, Lightbulb, TriangleAlert, CheckCheck, HeartHandshake, Inbox, MessageCircleHeart, Plus, RefreshCw, Search, Send, Settings2, Sparkles, UserX } from "lucide-svelte";
+	import { ArrowLeft, BellRing, Brain, CalendarClock, ChartColumn, Lightbulb, TriangleAlert, CheckCheck, HeartHandshake, Inbox, MessageCircleHeart, Plus, RefreshCw, Search, Send, Settings2, Sparkles, UserX } from "lucide-svelte";
 	import { getCSRFToken } from "@lib/utils/csrf";
 	import { untrack } from "svelte";
 	import SapaDashboard from "@components/sapa/SapaDashboard.svelte";
 	import StatusKirimAdminKelas, { type StatusKirim } from "@components/sapa/StatusKirimAdminKelas.svelte";
+	import PengingatTab from "@components/sapa/PengingatTab.svelte";
 
 	interface Pengaturan {
 		aktif: boolean;
@@ -113,6 +114,7 @@
 		{ id: "kotak-masuk", label: "Kotak masuk", icon: Inbox },
 		{ id: "temuan", label: "Temuan", icon: Lightbulb },
 		{ id: "antrean", label: "Antrean", icon: CalendarClock },
+		{ id: "pengingat", label: "Pengingat kelas", icon: BellRing },
 		{ id: "template", label: "Template pesan", icon: MessageCircleHeart },
 		{ id: "pengaturan", label: "Pengaturan", icon: Settings2 },
 		{ id: "optout", label: "Tidak disapa", icon: UserX },
@@ -1098,6 +1100,8 @@
 					</section>
 				{/each}
 			</div>
+		{:else if tab === "pengingat"}
+			<PengingatTab />
 		{:else if tab === "pengaturan"}
 			<form class="{card} max-w-3xl space-y-5 p-5" onsubmit={simpanPengaturan}>
 				<div class="grid gap-4 sm:grid-cols-3">

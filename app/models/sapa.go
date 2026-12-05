@@ -310,3 +310,41 @@ type PengingatDataKurang struct {
 	Alasan      string `json:"alasan"`
 	SantriAktif int64  `json:"santri_aktif"`
 }
+
+type PengingatPengaturan struct {
+	Mode       string `json:"mode"`
+	JamSebelum int64  `json:"jam_sebelum"`
+	BatasJam   int64  `json:"batas_jam"`
+}
+
+type PengingatTemplateInput struct {
+	Nama    string `json:"nama"`
+	Isi     string `json:"isi"`
+	IsAktif bool   `json:"is_aktif"`
+}
+
+type PengingatTemplate struct {
+	ID        int64  `json:"id"`
+	Nama      string `json:"nama"`
+	Isi       string `json:"isi"`
+	IsAktif   bool   `json:"is_aktif"`
+	Pratinjau string `json:"pratinjau"`
+}
+
+// PengingatRingkasan counts today's reminders (by planned send time, WIB).
+type PengingatRingkasan struct {
+	Tanggal     string `json:"tanggal"`
+	Dijadwalkan int64  `json:"dijadwalkan"`
+	Terkirim    int64  `json:"terkirim"`
+	Batal       int64  `json:"batal"`
+	Kedaluwarsa int64  `json:"kedaluwarsa"`
+	Gagal       int64  `json:"gagal"`
+}
+
+type PengingatHalaman struct {
+	Pengaturan PengingatPengaturan   `json:"pengaturan"`
+	Template   []PengingatTemplate   `json:"template"`
+	Variabel   []string              `json:"variabel"`
+	Ringkasan  PengingatRingkasan    `json:"ringkasan"`
+	DataKurang []PengingatDataKurang `json:"data_kurang"`
+}
