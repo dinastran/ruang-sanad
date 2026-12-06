@@ -391,9 +391,27 @@ type PengingatRiwayatPesan struct {
 	SantriNama string `json:"santri_nama"`
 	Status     string `json:"status"`
 	Waktu      string `json:"waktu"`
+	// Tanggal (WIB, YYYY-MM-DD) of Waktu; set where a list spans many days.
+	Tanggal    string `json:"tanggal,omitempty"`
 	Isi        string `json:"isi"`
 	Keterangan string `json:"keterangan"`
 	Uji        bool   `json:"uji"`
+}
+
+// RaporRiwayat lists one period's monthly reports grouped per class (the
+// santri's current class).
+type RaporRiwayat struct {
+	Periode   string                 `json:"periode"`
+	Jumlah    PengingatRiwayatJumlah `json:"jumlah"`
+	Kelas     []RaporRiwayatKelas    `json:"kelas"`
+	Terpotong bool                   `json:"terpotong"`
+}
+
+type RaporRiwayatKelas struct {
+	KelasID   int64                   `json:"kelas_id"`
+	NamaKelas string                  `json:"nama_kelas"`
+	Jumlah    PengingatRiwayatJumlah  `json:"jumlah"`
+	Pesan     []PengingatRiwayatPesan `json:"pesan"`
 }
 
 // RaporPengaturan: automatic monthly report settings (fase 4).

@@ -447,3 +447,36 @@ func TestTodoRaporBelumTerkirim(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, todoBagian(t, bagian, TodoRapor), "reports switched off: no tasks")
 }
+
+func TestRiwayatRaporPerKelas(t *testing.T) {
+	f, r := setupRapor(t)
+	ctx := context.Background()
+	_, err := r.Rencanakan(ctx)
+	require.NoError(t, err)
+	_, err = f.db.Exec(`INSERT INTO riayah_kontak (santri_id, tanggal, jenis, periode) VALUES (1, '2026-12-01', 'rapor', '2026-11')`)
+	require.NoError(t, err)
+	f.kirimSemua(t)
+
+	h, err := r.Riwayat(ctx, "")
+	require.NoError(t, err)
+	require.Equal(t, "2026-11", h.Periode)
+	require.Equal(t, 1, h.Jumlah.Terkirim)
+	require.Equal(t, 1, h.Jumlah.Batal)
+	require.Len(t, h.Kelas, 1)
+	k := h.Kelas[0]
+	require.Equal(t, "Kelas A", k.NamaKelas)
+	require.Len(t, k.Pesan, 2)
+	require.Equal(t, "Ahmad Satu", k.Pesan[0].SantriNama)
+	require.Equal(t, "batal", k.Pesan[0].Status)
+	require.NotEmpty(t, k.Pesan[0].Keterangan)
+	require.Equal(t, "terkirim", k.Pesan[1].Status)
+	require.Equal(t, "2026-12-01", k.Pesan[1].Tanggal)
+	require.Contains(t, k.Pesan[1].Isi, "November 2026")
+
+	lain, err := r.Riwayat(ctx, "2026-10")
+	require.NoError(t, err)
+	require.Empty(t, lain.Kelas)
+
+	_, err = r.Riwayat(ctx, "2026-1")
+	require.ErrorIs(t, err, ErrSapaInput)
+}

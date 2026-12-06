@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from "svelte";
-	import { FileText, Pencil, Plus } from "lucide-svelte";
+	import { ChevronLeft, ChevronRight, FileText, Pencil, Plus } from "lucide-svelte";
+	import RiwayatKirim, { type GrupRiwayat, type JumlahRiwayat, type PesanRiwayat } from "./RiwayatKirim.svelte";
 	import { getCSRFToken } from "@lib/utils/csrf";
 
 	interface Pengaturan {
@@ -21,6 +22,13 @@
 		variabel: string[];
 		ringkasan: { periode: string; dijadwalkan: number; terkirim: number; batal: number; gagal: number };
 		no_uji_ada: boolean;
+	}
+
+	interface Riwayat {
+		periode: string;
+		jumlah: JumlahRiwayat;
+		kelas: { kelas_id: number; nama_kelas: string; jumlah: JumlahRiwayat; pesan: PesanRiwayat[] }[];
+		terpotong: boolean;
 	}
 
 	const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
@@ -117,7 +125,41 @@
 		kirim(`/app/rapor-otomatis/template/${t.id}`, "PUT", { nama: t.nama, isi: t.isi, is_aktif: !t.is_aktif }, t.is_aktif ? "Template dinonaktifkan" : "Template diaktifkan");
 	}
 
-	onMount(muat);
+	// --- history (per report period) ----------------------------------------------
+	let riwayat = $state<Riwayat | null>(null);
+	let periodeRiwayat = $state("");
+	let memuatRiwayat = $state(false);
+	let galatRiwayat = $state("");
+	let periodeTerbaru = $derived(data?.ringkasan.periode ?? "");
+
+	function geserBulan(p: string, n: number) {
+		const [y, m] = p.split("-").map(Number);
+		const d = new Date(Date.UTC(y, m - 1 + n, 1));
+		return d.toISOString().slice(0, 7);
+	}
+	async function muatRiwayat(periode = periodeRiwayat) {
+		memuatRiwayat = true;
+		galatRiwayat = "";
+		try {
+			const r = await fetch(`/app/rapor-otomatis/riwayat${periode ? `?periode=${encodeURIComponent(periode)}` : ""}`, { headers: { Accept: "application/json" } });
+			const d = await r.json().catch(() => ({}));
+			if (!r.ok) throw new Error(d.error ?? `HTTP ${r.status}`);
+			riwayat = d as Riwayat;
+			periodeRiwayat = riwayat.periode;
+		} catch (e) {
+			galatRiwayat = (e as Error).message;
+		} finally {
+			memuatRiwayat = false;
+		}
+	}
+	let grupRiwayat = $derived<GrupRiwayat[] | null>(
+		riwayat?.kelas.map((k) => ({ key: String(k.kelas_id), judul: k.nama_kelas, sub: "", jumlah: k.jumlah, pesan: k.pesan })) ?? null,
+	);
+
+	onMount(() => {
+		muat();
+		muatRiwayat();
+	});
 </script>
 
 {#if memuat && !data}
@@ -139,6 +181,29 @@
 			</dl>
 			<p class="mt-3 text-xs text-neutral-500" style="text-wrap: pretty">Mulai tanggal 1, rapor bulan lalu diantrekan di jam kirim sapaan sampai jatah harian, sisanya bergeser ke hari berikut. Dilewati: santri tanpa pertemuan bulan itu, yang mendaftar setelah tanggal 20, atau yang rapornya sudah dikirim guru.</p>
 		</section>
+
+		<RiwayatKirim
+			judul="Riwayat rapor"
+			subjudul={periodeRiwayat ? `Rapor ${namaPeriode(periodeRiwayat)}` : "Memuat…"}
+			grup={grupRiwayat}
+			jumlah={riwayat?.jumlah ?? null}
+			terpotong={riwayat?.terpotong}
+			memuat={memuatRiwayat}
+			galat={galatRiwayat}
+			onUlang={() => muatRiwayat()}
+			teksKosong="Belum ada rapor untuk periode ini."
+			catatan="Dikelompokkan menurut kelas santri saat ini. Rapor satu periode dikirim bertahap mulai tanggal 1 bulan berikutnya, jadi tanggal kirim ikut ditampilkan."
+			tampilTanggal
+		>
+			{#snippet navigasi()}
+				<button type="button" class="{btnGhost} w-11 shrink-0 px-0 sm:w-9" aria-label="Bulan sebelumnya" disabled={memuatRiwayat || !periodeRiwayat} onclick={() => muatRiwayat(geserBulan(periodeRiwayat, -1))}><ChevronLeft class="h-4 w-4" /></button>
+				<input type="month" class="{field} min-h-11 flex-1 py-1.5 sm:min-h-9 sm:w-44 sm:flex-none" aria-label="Periode rapor" max={periodeTerbaru || undefined} bind:value={periodeRiwayat} onchange={() => periodeRiwayat && muatRiwayat(periodeRiwayat)} />
+				<button type="button" class="{btnGhost} w-11 shrink-0 px-0 sm:w-9" aria-label="Bulan berikutnya" disabled={memuatRiwayat || !periodeRiwayat || (!!periodeTerbaru && periodeRiwayat >= periodeTerbaru)} onclick={() => muatRiwayat(geserBulan(periodeRiwayat, 1))}><ChevronRight class="h-4 w-4" /></button>
+				{#if periodeTerbaru && periodeRiwayat !== periodeTerbaru}
+					<button type="button" class="{btnGhost} shrink-0" disabled={memuatRiwayat} onclick={() => muatRiwayat(periodeTerbaru)}>Terbaru</button>
+				{/if}
+			{/snippet}
+		</RiwayatKirim>
 
 		<form class="{card} space-y-4 p-4 sm:p-5" onsubmit={simpanPengaturan}>
 			<fieldset>

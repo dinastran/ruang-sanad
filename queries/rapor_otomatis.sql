@@ -99,3 +99,18 @@ SELECT CAST(COUNT(*) AS INTEGER) FROM wa_outbox
 WHERE channel = 'gowa_admin_kelas' AND purpose = 'rapor' AND not_before >= sqlc.arg(sejak)
   AND idempotency_key GLOB 'rapor:*:' || CAST(sqlc.arg(periode) AS TEXT) || CAST(sqlc.arg(akhiran) AS TEXT)
   AND status <> 'cancelled';
+
+-- name: ListRaporRiwayat :many
+-- Report rows of one period (live and test), with the santri's current class.
+SELECT o.id, o.idempotency_key, o.status, o.body, o.last_error, o.sent_at, o.not_before, o.updated_at, o.uji,
+       CAST(COALESCE(o.santri_id, 0) AS INTEGER) AS santri_id,
+       CAST(COALESCE(s.nama, '') AS TEXT) AS santri_nama,
+       CAST(COALESCE(k.id, 0) AS INTEGER) AS kelas_id,
+       CAST(COALESCE(k.nama_kelas, '') AS TEXT) AS nama_kelas
+FROM wa_outbox o
+LEFT JOIN santri s ON s.id = o.santri_id
+LEFT JOIN kelas k ON k.id = s.kelas_id
+WHERE o.channel = 'gowa_admin_kelas' AND o.purpose = 'rapor'
+  AND (o.idempotency_key LIKE CAST(sqlc.arg(pola) AS TEXT) OR o.idempotency_key LIKE CAST(sqlc.arg(pola) AS TEXT) || ':%')
+ORDER BY o.id
+LIMIT sqlc.arg(batas);

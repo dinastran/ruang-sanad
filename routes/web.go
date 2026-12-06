@@ -381,6 +381,7 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 	}
 	if h.Rapor != nil {
 		protected.Get("/rapor-otomatis", akRole, h.Rapor.Data)
+		protected.Get("/rapor-otomatis/riwayat", akRole, h.Rapor.Riwayat)
 		protected.Put("/rapor-otomatis/pengaturan", akRole, h.Rapor.SimpanPengaturan)
 		protected.Post("/rapor-otomatis/template", akRole, h.Rapor.BuatTemplate)
 		protected.Put("/rapor-otomatis/template/:id", akRole, h.Rapor.UbahTemplate)
