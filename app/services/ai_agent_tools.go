@@ -227,7 +227,7 @@ func (s *AIAgentService) buildTools() []AITool {
 			Roles: []string{"super_admin", "admin_kelas", "koordinator_guru"},
 			run:   s.toolCariCatatan,
 		},
-	}, append(append(append(append(append(append(s.daftarTools(), s.onboardingTools()...), s.sapaTools()...), s.crmTools()...), s.crmMenuTools()...), s.tulisTools()...), s.alasanTools()...)...)
+	}, append(append(append(append(append(append(s.daftarTools(), s.onboardingTools()...), s.sapaTools()...), s.crmTools()...), s.crmMenuTools()...), s.tulisTools()...), append(s.alasanTools(), s.todoRiayahTools()...)...)...)
 }
 
 // --- ringkasan_kondisi -------------------------------------------------------
@@ -535,6 +535,8 @@ func (s *AIAgentService) toolDetailSantri(ctx context.Context, p *models.AIPrinc
 		}
 		out["rekap_kehadiran_seluruhnya"] = profil.Rekap
 		out["timeline_terbaru"] = timeline
+		out["berhenti_rapor_otomatis"] = profil.RaporOptOut
+		out["berhenti_pengingat_kelas"] = profil.PengingatOptOut
 		if items, _, err := s.riayah.ListPerhatian(models.RiayahViewer{}, now); err == nil {
 			for _, it := range items {
 				if it.ID == id {
