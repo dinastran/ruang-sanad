@@ -27,8 +27,8 @@
 	const card = "rounded-xl border border-neutral-200/80 bg-white dark:border-white/[0.06] dark:bg-neutral-925/50";
 	const field = "w-full rounded-lg border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-400/30 dark:border-neutral-700/80 dark:bg-neutral-900/60 dark:text-white";
 	const labelCls = "block text-xs font-medium text-neutral-600 dark:text-neutral-400";
-	const btnGhost = "inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 active:scale-[0.97] disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800";
-	const btnPrimary = "inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-700 active:scale-[0.97] disabled:opacity-50 dark:bg-brand-500";
+	const btnGhost = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs sm:min-h-9 font-medium text-neutral-700 transition-colors hover:bg-neutral-100 active:scale-[0.97] disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800";
+	const btnPrimary = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-700 active:scale-[0.97] disabled:opacity-50 dark:bg-brand-500";
 	const meta = "text-[11px] font-medium uppercase tracking-wider text-neutral-500";
 
 	let data = $state<Halaman | null>(null);
@@ -129,7 +129,7 @@
 		{#if pesan}<div class="rounded-xl border border-success/20 bg-success/10 px-4 py-3 text-sm font-medium text-success" role="status">{pesan}</div>{/if}
 		{#if galat}<div class="rounded-xl border border-error/20 bg-error/10 px-4 py-3 text-sm font-medium text-error" role="alert">{galat}</div>{/if}
 
-		<section class="{card} p-5" aria-label="Rapor periode ini">
+		<section class="{card} p-4 sm:p-5" aria-label="Rapor periode ini">
 			<p class={meta}>Rapor {namaPeriode(data.ringkasan.periode)}</p>
 			<dl class="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
 				<div><dt class="text-xs text-neutral-500">Menunggu kirim</dt><dd class="text-2xl font-semibold tabular-nums text-neutral-900 dark:text-white">{data.ringkasan.dijadwalkan}</dd></div>
@@ -140,7 +140,7 @@
 			<p class="mt-3 text-xs text-neutral-500" style="text-wrap: pretty">Mulai tanggal 1, rapor bulan lalu diantrekan di jam kirim sapaan sampai jatah harian, sisanya bergeser ke hari berikut. Dilewati: santri tanpa pertemuan bulan itu, yang mendaftar setelah tanggal 20, atau yang rapornya sudah dikirim guru.</p>
 		</section>
 
-		<form class="{card} space-y-4 p-5" onsubmit={simpanPengaturan}>
+		<form class="{card} space-y-4 p-4 sm:p-5" onsubmit={simpanPengaturan}>
 			<fieldset>
 				<legend class="text-sm font-semibold text-neutral-900 dark:text-white">Rapor bulanan otomatis</legend>
 				<div class="mt-3 grid gap-2 sm:grid-cols-2" role="radiogroup">
@@ -162,7 +162,7 @@
 				</label>
 			</div>
 			{#if !data.no_uji_ada}<p class="text-xs text-neutral-500">Isi nomor uji di tab Pengaturan untuk memakai mode uji.</p>{/if}
-			<div class="flex justify-end"><button type="submit" class={btnPrimary} disabled={sibuk}>Simpan pengaturan</button></div>
+			<div class="flex justify-end"><button type="submit" class="{btnPrimary} w-full sm:w-auto" disabled={sibuk}>Simpan pengaturan</button></div>
 		</form>
 
 		<section class="space-y-3">
@@ -171,12 +171,12 @@
 				<button type="button" class={btnGhost} onclick={() => mulai()}><Plus class="h-4 w-4" />Template baru</button>
 			</div>
 			{#if edit !== null}
-				<form class="{card} space-y-3 p-5" onsubmit={simpanTemplate}>
+				<form class="{card} space-y-3 p-4 sm:p-5" onsubmit={simpanTemplate}>
 					<label class={labelCls}>Nama<input class="{field} mt-1" bind:value={tpl.nama} maxlength="60" required /></label>
 					<label class={labelCls}>Isi pesan<textarea bind:this={area} rows="8" class="{field} mt-1" bind:value={tpl.isi} aria-describedby="rapor-variabel" required></textarea></label>
 					<div id="rapor-variabel" class="flex flex-wrap gap-1.5">
 						{#each data.variabel as v (v)}
-							<button type="button" class="rounded-md border border-neutral-300 px-2 py-1 font-mono text-[11px] text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800" onclick={() => sisipkan(v)}>{v}</button>
+							<button type="button" class="min-h-9 rounded-md border border-neutral-300 px-2.5 py-1 font-mono text-[11px] text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800" onclick={() => sisipkan(v)}>{v}</button>
 						{/each}
 					</div>
 					{#if tanpaPeriode}<p class="text-xs font-medium text-error">Template rapor wajib memuat {"{periode}"}.</p>{/if}
@@ -195,7 +195,7 @@
 							<span class="rounded-full px-2 py-0.5 text-[11px] font-semibold {t.is_aktif ? 'bg-success/15 text-success' : 'bg-neutral-200 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400'}">{t.is_aktif ? "Aktif" : "Nonaktif"}</span>
 						</div>
 						<p class="mt-3 whitespace-pre-line rounded-lg bg-neutral-50 p-3 text-sm leading-relaxed text-neutral-800 dark:bg-neutral-900/60 dark:text-neutral-200">{t.pratinjau}</p>
-						<div class="mt-3 flex gap-2">
+						<div class="mt-3 flex flex-wrap gap-2">
 							<button type="button" class={btnGhost} onclick={() => mulai(t)}><Pencil class="h-3.5 w-3.5" />Ubah</button>
 							<button type="button" class={btnGhost} disabled={sibuk} onclick={() => toggle(t)}>{t.is_aktif ? "Nonaktifkan" : "Aktifkan"}</button>
 						</div>

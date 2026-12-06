@@ -166,7 +166,7 @@
 
 	const card = "rounded-xl border border-neutral-200/80 bg-white dark:border-white/[0.06] dark:bg-neutral-925/50";
 	const meta = "text-[11px] font-medium uppercase tracking-wider text-neutral-500";
-	const field = "rounded-lg border border-neutral-300 bg-neutral-50 px-2.5 py-1.5 text-xs text-neutral-900 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/35 dark:border-neutral-700/80 dark:bg-neutral-900/60 dark:text-white";
+	const field = "min-h-10 rounded-lg border border-neutral-300 bg-neutral-50 px-2.5 py-1.5 text-xs sm:min-h-0 text-neutral-900 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/35 dark:border-neutral-700/80 dark:bg-neutral-900/60 dark:text-white";
 </script>
 
 <div class="sapa-viz space-y-4">
@@ -174,7 +174,7 @@
 	<div class="flex flex-wrap items-center gap-2">
 		<div class="flex flex-wrap gap-1 rounded-lg border border-neutral-200/80 p-0.5 dark:border-white/[0.08]" role="radiogroup" aria-label="Periode">
 			{#each PRESET as p (p.id)}
-				<button type="button" role="radio" aria-checked={preset === p.id} class="rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors {preset === p.id ? 'bg-brand-700 text-white dark:bg-gold-500 dark:text-neutral-950' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'}" onclick={() => pilih(p.id)}>{p.label}</button>
+				<button type="button" role="radio" aria-checked={preset === p.id} class="min-h-10 rounded-md px-2.5 py-1.5 text-xs sm:min-h-0 font-medium transition-colors {preset === p.id ? 'bg-brand-700 text-white dark:bg-gold-500 dark:text-neutral-950' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'}" onclick={() => pilih(p.id)}>{p.label}</button>
 			{/each}
 		</div>
 		<label class="flex items-center gap-1.5 text-xs text-neutral-600 dark:text-neutral-400 {preset === 'bulan' ? 'font-semibold text-neutral-900 dark:text-white' : ''}">Bulan
@@ -183,12 +183,12 @@
 		<label class="flex items-center gap-1.5 text-xs text-neutral-600 dark:text-neutral-400 {preset === 'tanggal' ? 'font-semibold text-neutral-900 dark:text-white' : ''}">Tanggal
 			<input type="date" class={field} max={hariIni} bind:value={tanggal} onchange={() => pilih("tanggal")} />
 		</label>
-		<div class="flex items-center gap-1.5 text-xs text-neutral-600 dark:text-neutral-400 {preset === 'rentang' ? 'font-semibold text-neutral-900 dark:text-white' : ''}">
+		<div class="flex flex-wrap items-center gap-1.5 text-xs text-neutral-600 dark:text-neutral-400 {preset === 'rentang' ? 'font-semibold text-neutral-900 dark:text-white' : ''}">
 			Rentang
-			<input type="date" class={field} max={hariIni} bind:value={dari} aria-label="Dari tanggal" />
+			<input type="date" class="{field} min-w-0 flex-1 sm:flex-none" max={hariIni} bind:value={dari} aria-label="Dari tanggal" />
 			<span>–</span>
-			<input type="date" class={field} max={hariIni} bind:value={sampai} aria-label="Sampai tanggal" />
-			<button type="button" class="rounded-lg border border-neutral-300 px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800" onclick={() => pilih("rentang")}>Terapkan</button>
+			<input type="date" class="{field} min-w-0 flex-1 sm:flex-none" max={hariIni} bind:value={sampai} aria-label="Sampai tanggal" />
+			<button type="button" class="min-h-10 rounded-lg border border-neutral-300 px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-100 sm:min-h-0 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800" onclick={() => pilih("rentang")}>Terapkan</button>
 		</div>
 	</div>
 
@@ -287,7 +287,7 @@
 						{/if}
 						<!-- Hit targets: the whole day band -->
 						{#each harian as h, i (h.tanggal)}
-							<rect role="presentation" x={pad.kiri + band * i} y={pad.atas} width={band} height={plotH} fill="transparent" onmouseenter={() => (hover = i)} onmouseleave={() => (hover = null)} />
+							<rect role="presentation" x={pad.kiri + band * i} y={pad.atas} width={band} height={plotH} fill="transparent" onpointerenter={() => (hover = i)} onpointerdown={() => (hover = i)} onpointerleave={(e) => { if (e.pointerType === "mouse") hover = null; }} />
 						{/each}
 					</svg>
 					{#if hover !== null}

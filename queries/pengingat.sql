@@ -82,3 +82,21 @@ SELECT status, CAST(COUNT(*) AS INTEGER) AS jumlah FROM wa_outbox
 WHERE channel = 'gowa_admin_kelas' AND purpose = 'pengingat_kelas'
   AND not_before >= sqlc.arg(dari) AND not_before < sqlc.arg(sampai)
 GROUP BY status;
+
+-- name: ListPengingatRiwayat :many
+-- Reminders planned for one WIB day (same window as the daily summary),
+-- with the santri and class they were for. Santri or meeting may be gone.
+SELECT o.id, o.idempotency_key, o.status, o.body, o.last_error, o.sent_at, o.not_before, o.updated_at, o.uji,
+       CAST(COALESCE(o.reference_id, 0) AS INTEGER) AS jadwal_id,
+       CAST(COALESCE(o.santri_id, 0) AS INTEGER) AS santri_id,
+       CAST(COALESCE(s.nama, '') AS TEXT) AS santri_nama,
+       CAST(COALESCE(k.id, 0) AS INTEGER) AS kelas_id,
+       CAST(COALESCE(k.nama_kelas, '') AS TEXT) AS nama_kelas
+FROM wa_outbox o
+LEFT JOIN santri s ON s.id = o.santri_id
+LEFT JOIN jadwal_pertemuan jp ON jp.id = o.reference_id
+LEFT JOIN kelas k ON k.id = jp.kelas_id
+WHERE o.channel = 'gowa_admin_kelas' AND o.purpose = 'pengingat_kelas'
+  AND o.not_before >= sqlc.arg(dari) AND o.not_before < sqlc.arg(sampai)
+ORDER BY o.not_before, o.id
+LIMIT sqlc.arg(batas);

@@ -36,6 +36,15 @@ func (h *PengingatHandler) Data(c *fiber.Ctx) error {
 	return c.JSON(d)
 }
 
+// Riwayat returns one day's reminders grouped per meeting (?tanggal=YYYY-MM-DD).
+func (h *PengingatHandler) Riwayat(c *fiber.Ctx) error {
+	d, err := h.pengingat.Riwayat(c.UserContext(), c.Query("tanggal"))
+	if err != nil {
+		return h.err(c, err)
+	}
+	return c.JSON(d)
+}
+
 func (h *PengingatHandler) SimpanPengaturan(c *fiber.Ctx) error {
 	var in models.PengingatPengaturan
 	if err := c.BodyParser(&in); err != nil {

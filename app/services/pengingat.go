@@ -479,3 +479,115 @@ func (s *PengingatService) Halaman(ctx context.Context) (models.PengingatHalaman
 	}
 	return h, nil
 }
+
+const pengingatRiwayatBatas = 3000
+
+// pengingatStatusRiwayat maps an outbox status to the history status.
+func pengingatStatusRiwayat(status string) string {
+	switch status {
+	case "sent":
+		return "terkirim"
+	case "queued", "sending":
+		return "menunggu"
+	case "cancelled":
+		return "batal"
+	case "expired":
+		return "lewat_batas"
+	default: // failed, uncertain
+		return "gagal"
+	}
+}
+
+func pengingatHitung(j *models.PengingatRiwayatJumlah, status string) {
+	switch status {
+	case "terkirim":
+		j.Terkirim++
+	case "menunggu":
+		j.Menunggu++
+	case "batal":
+		j.Batal++
+	case "lewat_batas":
+		j.LewatBatas++
+	default:
+		j.Gagal++
+	}
+}
+
+// Riwayat lists the reminders planned for one WIB day (YYYY-MM-DD; empty is
+// today), grouped per meeting, with each message as it was sent or queued.
+func (s *PengingatService) Riwayat(ctx context.Context, tanggal string) (models.PengingatRiwayat, error) {
+	var r models.PengingatRiwayat
+	awal := awalHariWIB(s.now())
+	if tanggal != "" {
+		t, err := time.ParseInLocation("2006-01-02", tanggal, wib)
+		if err != nil {
+			return r, sapaInputErr("tanggal tidak valid")
+		}
+		awal = t
+	}
+	r.Tanggal = awal.Format("2006-01-02")
+	rows, err := s.q.ListPengingatRiwayat(ctx, queries.ListPengingatRiwayatParams{
+		Dari: awal.UTC(), Sampai: awal.AddDate(0, 0, 1).UTC(), Batas: pengingatRiwayatBatas,
+	})
+	if err != nil {
+		return r, err
+	}
+	r.Terpotong = len(rows) >= pengingatRiwayatBatas
+	r.Pertemuan = []models.PengingatRiwayatPertemuan{}
+	idx := map[string]int{}
+	for _, row := range rows {
+		_, _, tgl, jam, _ := pengingatDariKey(row.IdempotencyKey)
+		kunci := fmt.Sprintf("%d|%s|%s", row.JadwalID, tgl, jam)
+		i, ada := idx[kunci]
+		if !ada {
+			nama := row.NamaKelas
+			if nama == "" {
+				nama = "Kelas tidak ditemukan"
+			}
+			r.Pertemuan = append(r.Pertemuan, models.PengingatRiwayatPertemuan{
+				JadwalID: row.JadwalID, KelasID: row.KelasID, NamaKelas: nama, Tanggal: tgl, Jam: strings.ReplaceAll(jam, ":", "."),
+				Pesan: []models.PengingatRiwayatPesan{},
+			})
+			i = len(r.Pertemuan) - 1
+			idx[kunci] = i
+		}
+		st := pengingatStatusRiwayat(row.Status)
+		waktu := row.UpdatedAt
+		switch {
+		case st == "terkirim" && row.SentAt.Valid:
+			waktu = row.SentAt.Time
+		case st == "menunggu":
+			waktu = row.NotBefore
+		}
+		ket := strings.TrimSpace(row.LastError)
+		if st == "terkirim" {
+			ket = ""
+		} else if row.Status == "uncertain" && ket == "" {
+			ket = "GOWA tidak bisa memastikan pesan terkirim"
+		}
+		nama := row.SantriNama
+		if nama == "" {
+			nama = "Santri tidak ditemukan"
+		}
+		p := &r.Pertemuan[i]
+		p.Pesan = append(p.Pesan, models.PengingatRiwayatPesan{
+			ID: row.ID, SantriID: row.SantriID, SantriNama: nama, Status: st, Waktu: waktu.In(wib).Format("15:04"),
+			Isi: row.Body, Keterangan: ket, Uji: row.Uji == 1,
+		})
+		pengingatHitung(&p.Jumlah, st)
+		pengingatHitung(&r.Jumlah, st)
+	}
+	sort.SliceStable(r.Pertemuan, func(a, b int) bool {
+		pa, pb := r.Pertemuan[a], r.Pertemuan[b]
+		if pa.Tanggal+pa.Jam != pb.Tanggal+pb.Jam {
+			return pa.Tanggal+pa.Jam < pb.Tanggal+pb.Jam
+		}
+		return pa.NamaKelas < pb.NamaKelas
+	})
+	for i := range r.Pertemuan {
+		sort.SliceStable(r.Pertemuan[i].Pesan, func(a, b int) bool {
+			return r.Pertemuan[i].Pesan[a].SantriNama < r.Pertemuan[i].Pesan[b].SantriNama
+		})
+	}
+	return r, nil
+}

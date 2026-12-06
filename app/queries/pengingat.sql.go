@@ -212,6 +212,86 @@ func (q *Queries) ListKelasDataKurangPengingat(ctx context.Context, mode string)
 	return items, nil
 }
 
+const listPengingatRiwayat = `-- name: ListPengingatRiwayat :many
+SELECT o.id, o.idempotency_key, o.status, o.body, o.last_error, o.sent_at, o.not_before, o.updated_at, o.uji,
+       CAST(COALESCE(o.reference_id, 0) AS INTEGER) AS jadwal_id,
+       CAST(COALESCE(o.santri_id, 0) AS INTEGER) AS santri_id,
+       CAST(COALESCE(s.nama, '') AS TEXT) AS santri_nama,
+       CAST(COALESCE(k.id, 0) AS INTEGER) AS kelas_id,
+       CAST(COALESCE(k.nama_kelas, '') AS TEXT) AS nama_kelas
+FROM wa_outbox o
+LEFT JOIN santri s ON s.id = o.santri_id
+LEFT JOIN jadwal_pertemuan jp ON jp.id = o.reference_id
+LEFT JOIN kelas k ON k.id = jp.kelas_id
+WHERE o.channel = 'gowa_admin_kelas' AND o.purpose = 'pengingat_kelas'
+  AND o.not_before >= ?1 AND o.not_before < ?2
+ORDER BY o.not_before, o.id
+LIMIT ?3
+`
+
+type ListPengingatRiwayatParams struct {
+	Dari   time.Time
+	Sampai time.Time
+	Batas  int64
+}
+
+type ListPengingatRiwayatRow struct {
+	ID             int64
+	IdempotencyKey string
+	Status         string
+	Body           string
+	LastError      string
+	SentAt         sql.NullTime
+	NotBefore      time.Time
+	UpdatedAt      time.Time
+	Uji            int64
+	JadwalID       int64
+	SantriID       int64
+	SantriNama     string
+	KelasID        int64
+	NamaKelas      string
+}
+
+// Reminders planned for one WIB day (same window as the daily summary),
+// with the santri and class they were for. Santri or meeting may be gone.
+func (q *Queries) ListPengingatRiwayat(ctx context.Context, arg ListPengingatRiwayatParams) ([]ListPengingatRiwayatRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPengingatRiwayat, arg.Dari, arg.Sampai, arg.Batas)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPengingatRiwayatRow
+	for rows.Next() {
+		var i ListPengingatRiwayatRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.IdempotencyKey,
+			&i.Status,
+			&i.Body,
+			&i.LastError,
+			&i.SentAt,
+			&i.NotBefore,
+			&i.UpdatedAt,
+			&i.Uji,
+			&i.JadwalID,
+			&i.SantriID,
+			&i.SantriNama,
+			&i.KelasID,
+			&i.NamaKelas,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPengingatTemplate = `-- name: ListPengingatTemplate :many
 SELECT id, nama, isi, is_aktif, created_at, updated_at FROM pengingat_template ORDER BY id
 `

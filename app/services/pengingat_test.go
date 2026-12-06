@@ -435,3 +435,42 @@ func TestPengingatOptOut(t *testing.T) {
 	require.Equal(t, "cancelled", rows[0].Status)
 	require.Contains(t, rows[0].LastError, "tidak ingin menerima pengingat")
 }
+
+func TestRiwayatPengingatPerPertemuan(t *testing.T) {
+	f := setupPengingat(t, "19:30")
+	ctx := context.Background()
+	f.rencanakan(t)
+	_, err := f.db.Exec(`UPDATE santri SET kelas_id = 2 WHERE id = 1`)
+	require.NoError(t, err)
+	f.clock = f.wib(t, f.besok, "15:30")
+	f.kirimSemua(t)
+
+	r, err := f.svc.Riwayat(ctx, "")
+	require.NoError(t, err)
+	require.Equal(t, f.besok, r.Tanggal)
+	require.Equal(t, 2, r.Jumlah.Terkirim)
+	require.Equal(t, 1, r.Jumlah.Batal)
+	require.False(t, r.Terpotong)
+	require.Len(t, r.Pertemuan, 1)
+	p := r.Pertemuan[0]
+	require.Equal(t, f.jadwalID, p.JadwalID)
+	require.Equal(t, "Kelas A", p.NamaKelas)
+	require.Equal(t, f.besok, p.Tanggal)
+	require.Equal(t, "19.30", p.Jam)
+	require.Len(t, p.Pesan, 3)
+	require.Equal(t, "Ahmad Satu", p.Pesan[0].SantriNama, "sorted by name")
+	require.Equal(t, "batal", p.Pesan[0].Status)
+	require.Equal(t, "santri pindah kelas", p.Pesan[0].Keterangan)
+	require.Equal(t, "terkirim", p.Pesan[1].Status)
+	require.Empty(t, p.Pesan[1].Keterangan)
+	require.Contains(t, p.Pesan[1].Isi, "19.30")
+	require.Regexp(t, `^15:3\d$`, p.Pesan[1].Waktu)
+
+	kemarin, err := f.svc.Riwayat(ctx, f.clock.AddDate(0, 0, -1).Format("2006-01-02"))
+	require.NoError(t, err)
+	require.Empty(t, kemarin.Pertemuan)
+	require.Zero(t, kemarin.Jumlah.Terkirim)
+
+	_, err = f.svc.Riwayat(ctx, "06-12-2026")
+	require.ErrorIs(t, err, ErrSapaInput)
+}
