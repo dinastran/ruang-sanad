@@ -374,6 +374,7 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 	// Sapa Mahasantri: sapaan otomatis Admin Kelas lewat GOWA.
 	if h.Pengingat != nil {
 		protected.Get("/pengingat", akRole, h.Pengingat.Data)
+		protected.Get("/pengingat/riwayat", akRole, h.Pengingat.Riwayat)
 		protected.Put("/pengingat/pengaturan", akRole, h.Pengingat.SimpanPengaturan)
 		protected.Post("/pengingat/template", akRole, h.Pengingat.BuatTemplate)
 		protected.Put("/pengingat/template/:id", akRole, h.Pengingat.UbahTemplate)

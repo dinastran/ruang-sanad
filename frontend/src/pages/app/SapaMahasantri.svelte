@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { router } from "@inertiajs/svelte";
+	import { inertia, router } from "@inertiajs/svelte";
 	import type { RequestPayload } from "@inertiajs/core";
 	import AppLayout from "@layouts/AppLayout.svelte";
 	import type { Flash, User } from "@lib/types";
@@ -128,8 +128,18 @@
 	] as const;
 	// No tab in the URL: open the inbox when replies are waiting, else the queue.
 	let tab = $state(props.tab && TABS.some((t) => t.id === props.tab) ? props.tab : props.page.ringkasan.perlu_dibalas > 0 ? "kotak-masuk" : "antrean");
+	let tabBar = $state<HTMLDivElement | null>(null);
+	function tabKeTengah(id: string, smooth = true) {
+		const el = tabBar?.querySelector<HTMLElement>(`[data-tab="${id}"]`);
+		if (!tabBar || !el) return;
+		tabBar.scrollTo({ left: el.offsetLeft - (tabBar.clientWidth - el.offsetWidth) / 2, behavior: smooth ? "smooth" : "auto" });
+	}
+	$effect(() => {
+		if (tabBar) untrack(() => tabKeTengah(tab, false));
+	});
 	function pilihTab(id: string) {
 		tab = id;
+		tabKeTengah(id);
 		const u = new URL(window.location.href);
 		u.searchParams.set("tab", id);
 		window.history.replaceState(window.history.state, "", u);
@@ -334,8 +344,8 @@
 	const card = "rounded-xl border border-neutral-200/80 bg-white dark:border-white/[0.06] dark:bg-neutral-925/50";
 	const field = "w-full rounded-lg border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/35 dark:border-neutral-700/80 dark:bg-neutral-900/60 dark:text-white";
 	const labelCls = "block text-xs font-medium text-neutral-600 dark:text-neutral-400";
-	const btnGhost = "inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 active:scale-[0.97] disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800";
-	const btnPrimary = "inline-flex items-center gap-1.5 rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-800 active:scale-[0.97] disabled:opacity-50 dark:bg-gold-500 dark:text-neutral-950";
+	const btnGhost = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs sm:min-h-9 font-medium text-neutral-700 transition-colors hover:bg-neutral-100 active:scale-[0.97] disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800";
+	const btnPrimary = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-800 active:scale-[0.97] disabled:opacity-50 dark:bg-gold-500 dark:text-neutral-950";
 	const meta = "text-[11px] font-medium uppercase tracking-wider text-neutral-500";
 	// --- Kotak masuk ---------------------------------------------------------------
 	interface Percakapan {
@@ -461,8 +471,12 @@
 			memuatDaftar = false;
 		}
 	}
+	let threadBox = $state<HTMLElement | null>(null);
 	async function bukaThread(sid: number, keepDraft = false) {
+		const pindah = aktifSid !== sid;
 		aktifSid = sid;
+		// Phones show the thread in place of the list: start at its top.
+		if (pindah && !window.matchMedia("(min-width: 1024px)").matches) queueMicrotask(() => threadBox?.scrollIntoView({ block: "start" }));
 		memuatThread = true;
 		pesanError = "";
 		try {
@@ -627,7 +641,7 @@
 		<div class="flex items-start gap-3">
 			<div class="min-w-0 flex-1">
 				<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-					<a href="/app/riayah/santri/{a.santri_id}" class="truncate font-medium text-neutral-900 hover:text-brand-700 dark:text-white dark:hover:text-brand-300">{a.santri_nama}</a>
+					<a href="/app/riayah/santri/{a.santri_id}" use:inertia class="min-w-0 truncate font-medium text-neutral-900 hover:text-brand-700 dark:text-white dark:hover:text-brand-300">{a.santri_nama}</a>
 					<span class="rounded-full px-2 py-0.5 text-[11px] font-medium {pr.cls}">{pr.label}</span>
 					{#if a.uji}<span class="rounded-full bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning">uji</span>{/if}
 				</div>
@@ -662,7 +676,7 @@
 				</div>
 			{:else}
 				<!-- WhatsApp-like bubble: what the santri will read -->
-				<div class="mt-2 max-w-md whitespace-pre-line rounded-2xl rounded-tl-sm bg-success/10 px-3.5 py-2.5 text-sm leading-relaxed text-neutral-800 dark:bg-success/15 dark:text-neutral-100" style="text-wrap: pretty">{a.pesan}</div>
+				<div class="mt-2 max-w-md whitespace-pre-line break-words rounded-2xl rounded-tl-sm bg-success/10 px-3.5 py-2.5 text-sm leading-relaxed text-neutral-800 dark:bg-success/15 dark:text-neutral-100" style="text-wrap: pretty">{a.pesan}</div>
 			{/if}
 		{/if}
 	</li>
@@ -671,7 +685,7 @@
 {#snippet daftar(judul: string, sub: string, list: Antrean[], editable: boolean, kosong: string)}
 	<section class={card}>
 		<header class="flex items-baseline justify-between gap-3 border-b border-neutral-200/70 px-4 py-3 dark:border-white/[0.06]">
-			<div>
+			<div class="min-w-0">
 				<h2 class="text-sm font-semibold text-neutral-900 dark:text-white">{judul}</h2>
 				<p class="text-xs text-neutral-500">{sub}</p>
 			</div>
@@ -689,8 +703,8 @@
 
 {#snippet picker()}
 	<div class="{card} space-y-3 p-4">
-		<div class="flex items-center justify-between">
-			<h3 class="text-sm font-semibold text-neutral-900 dark:text-white">{pickerMode === "antrean" ? "Tambah santri ke antrean" : "Santri tidak ingin disapa otomatis"}</h3>
+		<div class="flex items-center justify-between gap-3">
+			<h3 class="min-w-0 text-sm font-semibold text-neutral-900 dark:text-white">{pickerMode === "antrean" ? "Tambah santri ke antrean" : "Santri tidak ingin disapa otomatis"}</h3>
 			<button type="button" class={btnGhost} onclick={() => (pickerMode = null)}>Tutup</button>
 		</div>
 		<div class="grid gap-3 sm:grid-cols-[1fr_auto]">
@@ -715,7 +729,7 @@
 							<p class="truncate text-sm font-medium text-neutral-900 dark:text-white">{s.nama}</p>
 							<p class="truncate text-xs text-neutral-500">{s.kelas || "Belum ada kelas"} · {s.kontak_terakhir ? `kontak terakhir ${s.kontak_terakhir}` : "belum pernah dikontak"}{s.no_wa_valid ? "" : " · nomor WA tidak valid"}</p>
 						</div>
-						<button type="button" class={btnGhost} disabled={busy || (pickerMode === "antrean" && !s.no_wa_valid)} onclick={() => pilihSantri(s)}>{pickerMode === "antrean" ? "Tambah" : "Jangan sapa"}</button>
+						<button type="button" class="{btnGhost} shrink-0" disabled={busy || (pickerMode === "antrean" && !s.no_wa_valid)} onclick={() => pilihSantri(s)}>{pickerMode === "antrean" ? "Tambah" : "Jangan sapa"}</button>
 					</li>
 				{/each}
 			</ul>
@@ -804,14 +818,14 @@
 {/snippet}
 
 <AppLayout user={props.user}>
-	<div class="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6">
+	<div class="mx-auto max-w-6xl space-y-4 px-4 py-5 sm:space-y-5 sm:px-6 sm:py-6">
 		<!-- Header -->
-		<div class="flex flex-wrap items-start justify-between gap-4">
+		<div class="flex flex-wrap items-start justify-between gap-3 sm:gap-4">
 			<div class="min-w-0">
 				<h1 class="text-2xl font-semibold tracking-tight text-neutral-900 sm:text-3xl dark:text-white" style="text-wrap: balance">Sapa Mahasantri</h1>
 				<p class="mt-1 max-w-2xl text-sm text-neutral-600 dark:text-neutral-400" style="text-wrap: pretty">Setiap hari, nomor Admin Kelas menyapa {p.pengaturan.kuota_harian} santri secara bergiliran sampai semua santri aktif tersapa. Pesan pembuka dikirim otomatis dari template yang Anda setujui; balasan santri tetap dijawab Admin.</p>
 			</div>
-			<div class="flex items-center gap-2">
+			<div class="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
 				<span class="inline-flex items-center gap-2 rounded-full border border-neutral-200/80 px-3 py-1.5 text-xs font-medium text-neutral-700 dark:border-white/[0.08] dark:text-neutral-300">
 					<span class="h-2 w-2 rounded-full {STATUS_UMUM[p.ringkasan.status].dot}"></span>{STATUS_UMUM[p.ringkasan.status].label}
 				</span>
@@ -827,17 +841,17 @@
 		<StatusKirimAdminKelas status={p.status} {busy} onSaklar={setSaklar} />
 
 		<!-- Hero: today's beads (focal) + the round -->
-		<div class="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
-			<section class="{card} p-5">
+		<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-[1.6fr_1fr]">
+			<section class="{card} p-4 sm:p-5">
 				<p class={meta}>Hari ini · {tanggalPanjang(p.ringkasan.tanggal)}</p>
 				<div class="mt-2 flex items-end gap-3">
-					<p class="text-5xl font-semibold leading-none tracking-tight text-neutral-900 tabular-nums dark:text-white">{p.ringkasan.terkirim_hari_ini}</p>
+					<p class="text-4xl font-semibold leading-none tracking-tight sm:text-5xl text-neutral-900 tabular-nums dark:text-white">{p.ringkasan.terkirim_hari_ini}</p>
 					<p class="pb-1 text-sm text-neutral-500">dari {p.ringkasan.kuota_harian} santri tersapa</p>
 				</div>
 				<!-- Signature: one bead per quota slot, filled as greetings go out -->
-				<div class="mt-4 flex flex-wrap gap-2" role="img" aria-label="{p.ringkasan.terkirim_hari_ini} dari {p.ringkasan.kuota_harian} sapaan hari ini terkirim">
+				<div class="mt-4 flex flex-wrap gap-1.5 sm:gap-2" role="img" aria-label="{p.ringkasan.terkirim_hari_ini} dari {p.ringkasan.kuota_harian} sapaan hari ini terkirim">
 					{#each manik as m, i (i)}
-						<span class="h-4 w-4 rounded-full transition-colors duration-200 {m === 'terkirim' ? 'bg-brand-500 shadow-[0_0_0_3px] shadow-brand-400/20' : m === 'gagal' ? 'bg-error/80' : m === 'antre' ? 'border-2 border-brand-400/70' : 'border-2 border-dashed border-neutral-300 dark:border-neutral-700'}"></span>
+						<span class="h-3.5 w-3.5 rounded-full transition-colors sm:h-4 sm:w-4 duration-200 {m === 'terkirim' ? 'bg-brand-500 shadow-[0_0_0_3px] shadow-brand-400/20' : m === 'gagal' ? 'bg-error/80' : m === 'antre' ? 'border-2 border-brand-400/70' : 'border-2 border-dashed border-neutral-300 dark:border-neutral-700'}"></span>
 					{/each}
 				</div>
 				<p class="mt-4 text-sm text-neutral-600 dark:text-neutral-400">{p.ringkasan.catatan}</p>
@@ -845,15 +859,15 @@
 					<p class="mt-2 text-xs text-error">Device GOWA "{p.ringkasan.perangkat || "admin_kelas"}" belum bisa dipakai. Cek di <a class="underline" href="/app/integrasi-whatsapp">Integrasi WhatsApp</a>.</p>
 				{/if}
 			</section>
-			<section class="{card} flex flex-col p-5">
+			<section class="{card} flex flex-col p-4 sm:p-5">
 				<p class={meta}>Putaran sapaan</p>
 				<p class="mt-2 text-2xl font-semibold tracking-tight text-neutral-900 tabular-nums dark:text-white">{p.ringkasan.tersapa_siklus}<span class="text-base font-medium text-neutral-500"> / {p.ringkasan.santri_aktif} santri</span></p>
 				<div class="mt-3 h-2 overflow-hidden rounded-full bg-neutral-200/80 dark:bg-neutral-800">
 					<div class="h-full rounded-full bg-brand-500 transition-[width] duration-300" style="width: {persenSiklus}%"></div>
 				</div>
 				<p class="mt-3 text-xs text-neutral-600 dark:text-neutral-400">Satu putaran ±{p.ringkasan.perkiraan_siklus_hari} hari dengan {p.ringkasan.kuota_harian} santri per hari. {#if sisaHariSiklus > 0}Sisa ±{sisaHariSiklus} hari untuk {p.ringkasan.santri_aktif - p.ringkasan.tersapa_siklus} santri.{/if}</p>
-				<dl class="mt-auto grid grid-cols-3 gap-3 border-t border-neutral-200/70 pt-3 text-sm dark:border-white/[0.06]">
-					<div><dt class="text-xs text-neutral-500" title="Santri aktif yang dikontak (sapaan, rapor, atau percakapan Admin) dalam {p.ringkasan.cakupan_kontak_hari} hari terakhir">Cakupan kontak {p.ringkasan.cakupan_kontak_hari} hari</dt><dd class="font-semibold tabular-nums text-neutral-900 dark:text-white">{Math.round(p.ringkasan.cakupan_kontak_persen)}%</dd></div>
+				<dl class="mt-4 grid grid-cols-3 gap-3 border-t border-neutral-200/70 pt-3 text-sm md:mt-auto dark:border-white/[0.06]">
+					<div><dt class="text-xs text-neutral-500" title="Santri aktif yang dikontak (sapaan, rapor, atau percakapan Admin) dalam {p.ringkasan.cakupan_kontak_hari} hari terakhir">Cakupan {p.ringkasan.cakupan_kontak_hari} hari</dt><dd class="font-semibold tabular-nums text-neutral-900 dark:text-white">{Math.round(p.ringkasan.cakupan_kontak_persen)}%</dd></div>
 					<div><dt class="text-xs text-neutral-500">Terkirim 7 hari</dt><dd class="font-semibold tabular-nums text-neutral-900 dark:text-white">{p.ringkasan.terkirim_7_hari}</dd></div>
 					<div><dt class="text-xs text-neutral-500">Gagal 7 hari</dt><dd class="font-semibold tabular-nums {p.ringkasan.gagal_7_hari ? 'text-error' : 'text-neutral-900 dark:text-white'}">{p.ringkasan.gagal_7_hari}</dd></div>
 				</dl>
@@ -861,10 +875,10 @@
 		</div>
 
 		<!-- Tabs -->
-		<div class="flex gap-1 overflow-x-auto border-b border-neutral-200/80 dark:border-white/[0.06]" role="tablist">
+		<div class="tab-scroll -mx-4 flex gap-1 overflow-x-auto border-b border-neutral-200/80 pl-4 pr-10 sm:mx-0 sm:pl-0 lg:pr-0 dark:border-white/[0.06]" role="tablist" bind:this={tabBar}>
 			{#each TABS as t (t.id)}
 				{@const Icon = t.icon}
-				<button type="button" role="tab" aria-selected={tab === t.id} class="-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors {tab === t.id ? 'border-brand-500 text-neutral-900 dark:text-white' : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}" onclick={() => pilihTab(t.id)}>
+				<button type="button" role="tab" aria-selected={tab === t.id} data-tab={t.id} class="-mb-px inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium transition-colors {tab === t.id ? 'border-brand-500 text-neutral-900 dark:text-white' : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'}" onclick={() => pilihTab(t.id)}>
 					<Icon class="h-4 w-4" />{t.label}{#if t.id === "temuan" && p.ringkasan.tindak_lanjut_terbuka > 0}<span class="rounded-full bg-error/10 px-1.5 text-[11px] font-semibold tabular-nums text-error">{p.ringkasan.tindak_lanjut_terbuka}</span>{/if}{#if t.id === "kotak-masuk" && p.ringkasan.perlu_dibalas > 0}<span class="rounded-full bg-warning/15 px-1.5 text-[11px] font-semibold tabular-nums text-warning">{p.ringkasan.perlu_dibalas}</span>{/if}
 				</button>
 			{/each}
@@ -874,16 +888,16 @@
 			<SapaDashboard onBukaChat={bukaDiKotakMasuk} onBukaTab={pilihTab} />
 		{:else if tab === "kotak-masuk"}
 			{#if !p.ringkasan.kotak_masuk_aktif}
-				<div class="rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-neutral-700 dark:text-neutral-300">
+				<div class="break-words rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-neutral-700 dark:text-neutral-300">
 					Balasan santri belum bisa masuk ke sini: <span class="tabular-nums lining-nums text-xs">SAPA_GOWA_WEBHOOK_SECRET</span> belum diisi dan webhook GOWA device <span class="tabular-nums lining-nums text-xs">{p.ringkasan.perangkat || "admin-kelas"}</span> belum diarahkan ke <span class="tabular-nums lining-nums text-xs">/integrations/gowa/admin-kelas</span>.
 				</div>
 			{/if}
-			<div class="grid min-h-[32rem] gap-4 lg:grid-cols-[20rem_1fr] 2xl:grid-cols-[20rem_1fr_22rem]">
+			<div class="grid gap-4 lg:min-h-[32rem] lg:grid-cols-[20rem_1fr] 2xl:grid-cols-[20rem_1fr_22rem]">
 				<!-- Thread list -->
-				<section class="{card} flex min-h-0 flex-col {aktifSid !== null ? 'hidden lg:flex' : ''}">
+				<section class="{card} flex max-h-[70dvh] min-h-0 flex-col lg:max-h-none {aktifSid !== null ? 'hidden lg:flex' : ''}">
 					<div class="flex gap-1 overflow-x-auto border-b border-neutral-200/70 p-2 dark:border-white/[0.06]">
 						{#each FILTER as f (f.id)}
-							<button type="button" class="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium {filter === f.id ? 'bg-brand-400/15 text-brand-800 dark:text-brand-200' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'}" onclick={() => pilihFilter(f.id)}>
+							<button type="button" class="min-h-10 shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium sm:min-h-8 {filter === f.id ? 'bg-brand-400/15 text-brand-800 dark:text-brand-200' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'}" onclick={() => pilihFilter(f.id)}>
 								{f.label}{#if f.id && jumlahStatus[f.id]}&nbsp;<span class="tabular-nums">{jumlahStatus[f.id]}</span>{/if}
 							</button>
 						{/each}
@@ -920,30 +934,30 @@
 				</section>
 
 				<!-- Thread -->
-				<section class="{card} flex min-h-[32rem] flex-col {aktifSid === null ? 'hidden lg:flex' : ''}">
+				<section bind:this={threadBox} class="{card} flex scroll-mt-20 flex-col lg:min-h-[32rem] {aktifSid === null ? 'hidden lg:flex' : ''}">
 					{#if !thread}
 						<div class="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
 							<Inbox class="h-7 w-7 text-neutral-300 dark:text-neutral-700" />
 							<p class="max-w-xs text-sm text-neutral-500">{memuatThread ? "Memuat percakapan…" : "Pilih percakapan untuk membaca dan membalas."}</p>
 						</div>
 					{:else}
-						<header class="flex items-start gap-3 border-b border-neutral-200/70 px-4 py-3 dark:border-white/[0.06]">
-							<button type="button" class="{btnGhost} lg:hidden" onclick={() => { aktifSid = null; thread = null; }} aria-label="Kembali ke daftar"><ArrowLeft class="h-4 w-4" /></button>
+						<header class="flex items-start gap-2 border-b border-neutral-200/70 px-3 py-3 sm:gap-3 sm:px-4 dark:border-white/[0.06]">
+							<button type="button" class="{btnGhost} w-11 shrink-0 px-0 lg:hidden" onclick={() => { aktifSid = null; thread = null; }} aria-label="Kembali ke daftar"><ArrowLeft class="h-4 w-4" /></button>
 							<div class="min-w-0 flex-1">
 								<a href="/app/riayah/santri/{thread.santri_id}" class="font-semibold text-neutral-900 hover:text-brand-700 dark:text-white dark:hover:text-brand-300">{thread.santri_nama}</a>
 								<p class="truncate text-xs text-neutral-500">{[thread.nama_kelas, thread.guru, thread.lama_belajar && `${thread.lama_belajar} belajar`, thread.santri_status !== "aktif" && thread.santri_status].filter(Boolean).join(" · ")}</p>
 							</div>
 							{#if thread.status === "selesai"}
-								<button type="button" class={btnGhost} onclick={() => ubahStatus("perlu_dibalas")}>Buka lagi</button>
+								<button type="button" class="{btnGhost} shrink-0" onclick={() => ubahStatus("perlu_dibalas")}>Buka lagi</button>
 							{:else}
-								<button type="button" class={btnGhost} onclick={() => ubahStatus("selesai")}><CheckCheck class="h-4 w-4" />Tandai selesai</button>
+								<button type="button" class="{btnGhost} shrink-0" onclick={() => ubahStatus("selesai")} aria-label="Tandai selesai"><CheckCheck class="h-4 w-4" /><span class="hidden sm:inline">Tandai selesai</span><span class="sm:hidden">Selesai</span></button>
 							{/if}
 						</header>
-						<div bind:this={scroller} class="min-h-0 flex-1 space-y-3 overflow-y-auto bg-neutral-50/60 px-4 py-4 dark:bg-neutral-950/30" style="max-height: 28rem">
+						<div bind:this={scroller} class="max-h-[55dvh] min-h-48 flex-1 space-y-3 overflow-y-auto bg-neutral-50/60 px-3 py-4 sm:px-4 lg:max-h-[28rem] dark:bg-neutral-950/30">
 							{#each thread.pesan ?? [] as m (m.id)}
 								<div class="flex {m.arah === 'keluar' ? 'justify-end' : 'justify-start'}">
-									<div class="max-w-[80%]">
-										<div class="whitespace-pre-line rounded-2xl px-3.5 py-2 text-sm leading-relaxed {m.arah === 'keluar' ? 'rounded-br-sm bg-brand-500/12 text-neutral-900 dark:bg-brand-400/15 dark:text-neutral-100' : 'rounded-bl-sm bg-white text-neutral-900 shadow-[0_0_0_1px_rgba(0,0,0,.05),0_1px_2px_rgba(0,0,0,.05)] dark:bg-neutral-800 dark:text-neutral-100'}" style="text-wrap: pretty">{m.isi}</div>
+									<div class="min-w-0 max-w-[85%] sm:max-w-[80%]">
+										<div class="whitespace-pre-line break-words rounded-2xl px-3.5 py-2 text-sm leading-relaxed {m.arah === 'keluar' ? 'rounded-br-sm bg-brand-500/12 text-neutral-900 dark:bg-brand-400/15 dark:text-neutral-100' : 'rounded-bl-sm bg-white text-neutral-900 shadow-[0_0_0_1px_rgba(0,0,0,.05),0_1px_2px_rgba(0,0,0,.05)] dark:bg-neutral-800 dark:text-neutral-100'}" style="text-wrap: pretty">{m.isi}</div>
 										<p class="mt-1 px-1 text-[11px] text-neutral-500 {m.arah === 'keluar' ? 'text-right' : ''}">{m.waktu.slice(5)}{#if SUMBER[m.sumber]} · {SUMBER[m.sumber]}{/if}{#if m.pengirim} · {m.pengirim}{/if}</p>
 									</div>
 								</div>
@@ -967,7 +981,7 @@
 								{:else}
 									<span class="text-[11px] text-neutral-500">Draf AI belum aktif (SAPA_HERMES_URL).</span>
 								{/if}
-								<button type="button" class={btnPrimary} disabled={mengirim || !balasan.trim()} onclick={kirimBalasan}><Send class="h-4 w-4" />{mengirim ? "Mengirim…" : "Kirim lewat WhatsApp"}</button>
+								<button type="button" class="{btnPrimary} w-full sm:w-auto" disabled={mengirim || !balasan.trim()} onclick={kirimBalasan}><Send class="h-4 w-4" />{mengirim ? "Mengirim…" : "Kirim lewat WhatsApp"}</button>
 							</div>
 						</footer>
 					{/if}
@@ -980,7 +994,7 @@
 			<div class="flex flex-wrap items-center justify-between gap-3">
 				<div class="flex flex-wrap gap-1">
 					{#each JENIS_TEMUAN as j (j.id)}
-						<button type="button" class="rounded-lg px-2.5 py-1.5 text-xs font-medium {jenisTemuan === j.id ? 'bg-brand-400/15 text-brand-800 dark:text-brand-200' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'}" onclick={() => { jenisTemuan = j.id; muatTemuan(1); }}>
+						<button type="button" class="min-h-10 rounded-lg px-2.5 py-1.5 text-xs font-medium sm:min-h-8 {jenisTemuan === j.id ? 'bg-brand-400/15 text-brand-800 dark:text-brand-200' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'}" onclick={() => { jenisTemuan = j.id; muatTemuan(1); }}>
 							{j.label}{#if j.id === "tindak_lanjut" && temuanTerbuka}&nbsp;<span class="tabular-nums">{temuanTerbuka}</span>{/if}
 						</button>
 					{/each}
@@ -1009,10 +1023,10 @@
 						<article class="{card} p-4">
 							<header class="mb-3 flex items-start justify-between gap-2">
 								<div class="min-w-0">
-									<button type="button" class="truncate text-left text-sm font-semibold text-neutral-900 hover:text-brand-700 dark:text-white dark:hover:text-brand-300" onclick={() => bukaDiKotakMasuk(t.santri_id)}>{t.santri_nama}</button>
+									<button type="button" class="block max-w-full truncate text-left text-sm font-semibold text-neutral-900 hover:text-brand-700 dark:text-white dark:hover:text-brand-300" onclick={() => bukaDiKotakMasuk(t.santri_id)}>{t.santri_nama}</button>
 									<p class="truncate text-xs text-neutral-500">{t.nama_kelas || "Belum ada kelas"}</p>
 								</div>
-								<button type="button" class={btnGhost} onclick={() => bukaDiKotakMasuk(t.santri_id)}>Buka chat</button>
+								<button type="button" class="{btnGhost} shrink-0" onclick={() => bukaDiKotakMasuk(t.santri_id)}>Buka chat</button>
 							</header>
 							{@render kartuAnalisis(t, () => muatTemuan(1))}
 						</article>
@@ -1050,7 +1064,7 @@
 				<form class="{card} grid gap-4 p-4 lg:grid-cols-2" onsubmit={simpanTemplate}>
 					<div class="space-y-3">
 						<h3 class="text-sm font-semibold text-neutral-900 dark:text-white">{editTpl === 0 ? "Template baru" : "Ubah template"}</h3>
-						<div class="grid grid-cols-2 gap-3">
+						<div class="grid gap-3 sm:grid-cols-2">
 							<label class={labelCls}>Tema
 								<select class="{field} mt-1" bind:value={tplForm.tema}>
 									{#each Object.entries(TEMA) as [k, v] (k)}<option value={k}>{v.label}</option>{/each}
@@ -1063,11 +1077,11 @@
 						</label>
 						<div class="flex flex-wrap gap-1.5">
 							{#each p.variabel as v (v)}
-								<button type="button" class="rounded-md border border-neutral-300 px-2 py-1 tabular-nums lining-nums text-[11px] text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800" onclick={() => sisipkan(v)}>{v}</button>
+								<button type="button" class="min-h-9 rounded-md border border-neutral-300 px-2.5 py-1 tabular-nums lining-nums text-[11px] text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800" onclick={() => sisipkan(v)}>{v}</button>
 							{/each}
 						</div>
 						<p class="text-xs text-neutral-500">{"{guru}"} sudah termasuk sapaan: <span class="font-medium text-neutral-700 dark:text-neutral-300">Ustadz</span> untuk guru ikhwan, <span class="font-medium text-neutral-700 dark:text-neutral-300">Ustadzah</span> untuk guru akhwat, diikuti nama depan. Tidak perlu menulis "Ustadz" sendiri.</p>
-						<label class="flex items-center gap-2 text-sm text-neutral-800 dark:text-neutral-200"><input type="checkbox" bind:checked={tplForm.is_aktif} /> Aktif dipakai</label>
+						<label class="inline-flex min-h-11 items-center gap-2 text-sm text-neutral-800 dark:text-neutral-200"><input type="checkbox" class="h-4 w-4 accent-brand-600" bind:checked={tplForm.is_aktif} /> Aktif dipakai</label>
 						<div class="flex justify-end gap-2">
 							<button type="button" class={btnGhost} onclick={() => (editTpl = null)}>Batal</button>
 							<button type="submit" class={btnPrimary} disabled={busy}>Simpan template</button>
@@ -1095,8 +1109,8 @@
 						<ul class="divide-y divide-neutral-200/70 dark:divide-white/[0.06]">
 							{#each list as t (t.id)}
 								<li class="px-4 py-3 {t.is_aktif ? '' : 'opacity-60'}">
-									<div class="flex items-center justify-between gap-2">
-										<p class="text-sm font-medium text-neutral-900 dark:text-white">{t.nama}</p>
+									<div class="flex flex-wrap items-center justify-between gap-2">
+										<p class="min-w-0 text-sm font-medium text-neutral-900 dark:text-white">{t.nama}</p>
 										<div class="flex gap-2">
 											<button type="button" class={btnGhost} disabled={busy || editTpl !== null} onclick={() => mulaiTemplate(t)}>Ubah</button>
 											<button type="button" class={btnGhost} disabled={busy} onclick={() => toggleTemplate(t)}>{t.is_aktif ? "Nonaktifkan" : "Aktifkan"}</button>
@@ -1108,7 +1122,7 @@
 								<li class="px-4 py-6 text-center text-xs text-neutral-500">Belum ada template. Santri bertema ini memakai template "Sapa rutin".</li>
 							{/each}
 						</ul>
-						<div class="mt-auto px-4 pb-3"><button type="button" class="text-xs font-medium text-brand-700 hover:underline dark:text-brand-300" disabled={editTpl !== null} onclick={() => mulaiTemplate(undefined, k)}>+ Tambah ke {v.label.toLowerCase()}</button></div>
+						<div class="mt-auto px-4 pb-2"><button type="button" class="inline-flex min-h-11 items-center text-xs font-medium text-brand-700 sm:min-h-8 hover:underline dark:text-brand-300" disabled={editTpl !== null} onclick={() => mulaiTemplate(undefined, k)}>+ Tambah ke {v.label.toLowerCase()}</button></div>
 					</section>
 				{/each}
 			</div>
@@ -1117,14 +1131,14 @@
 		{:else if tab === "rapor"}
 			<RaporTab />
 		{:else if tab === "pengaturan"}
-			<form class="{card} max-w-3xl space-y-5 p-5" onsubmit={simpanPengaturan}>
-				<div class="grid gap-4 sm:grid-cols-3">
-					<label class={labelCls}>Santri per hari<input type="number" min="1" max="100" class="{field} mt-1 tabular-nums" bind:value={form.kuota_harian} /></label>
+			<form class="{card} max-w-3xl space-y-5 p-4 sm:p-5" onsubmit={simpanPengaturan}>
+				<div class="grid grid-cols-2 gap-4 sm:grid-cols-3">
+					<label class="{labelCls} col-span-2 sm:col-span-1">Santri per hari<input type="number" min="1" max="100" class="{field} mt-1 tabular-nums" bind:value={form.kuota_harian} /></label>
 					<label class={labelCls}>Jam mulai (WIB)<input type="time" class="{field} mt-1" bind:value={form.jam_mulai} /></label>
 					<label class={labelCls}>Jam selesai (WIB)<input type="time" class="{field} mt-1" bind:value={form.jam_selesai} /></label>
 					<label class={labelCls}>Jeda minimal antar pesan (detik)<input type="number" min="20" max="3600" class="{field} mt-1 tabular-nums" bind:value={form.jeda_min_detik} /></label>
 					<label class={labelCls}>Jeda maksimal antar pesan (detik)<input type="number" min="20" max="3600" class="{field} mt-1 tabular-nums" bind:value={form.jeda_max_detik} /></label>
-					<label class={labelCls}>Lewati jika dikontak dalam (hari)<input type="number" min="0" max="90" class="{field} mt-1 tabular-nums" bind:value={form.lewati_hari} /></label>
+					<label class="{labelCls} col-span-2 sm:col-span-1">Lewati jika dikontak dalam (hari)<input type="number" min="0" max="90" class="{field} mt-1 tabular-nums" bind:value={form.lewati_hari} /></label>
 				</div>
 				<p class="text-xs text-neutral-500">Dengan {form.kuota_harian || 0} santri per hari, satu putaran {p.ringkasan.santri_aktif} santri butuh ±{form.kuota_harian ? Math.ceil(p.ringkasan.santri_aktif / Number(form.kuota_harian)) : "–"} hari. Naikkan bertahap: GOWA bukan API resmi WhatsApp, volume tinggi menaikkan risiko nomor diblokir.</p>
 				<label class={labelCls}>Nama pengirim (variabel {"{pengirim}"})<input class="{field} mt-1" bind:value={form.nama_pengirim} maxlength="60" /></label>
@@ -1138,7 +1152,7 @@
 					</div>
 					<label class="{labelCls} max-w-xs">Tanggal kedaluwarsa API key GOWA<input type="date" class="{field} mt-1" bind:value={form.api_key_kedaluwarsa} /></label>
 				</fieldset>
-				<div class="rounded-lg border border-warning/30 bg-warning/5 p-4">
+				<div class="rounded-lg border border-warning/30 bg-warning/5 p-3 sm:p-4">
 					<label class={labelCls}>Nomor uji (opsional)<input class="{field} mt-1" bind:value={form.no_uji} placeholder="mis. 0812xxxx" /></label>
 					<div class="mt-3 flex flex-wrap gap-x-6 gap-y-2">
 						<label class="inline-flex min-h-11 items-center gap-2 text-sm text-neutral-800 dark:text-neutral-200"><input type="checkbox" class="h-4 w-4 accent-brand-600" bind:checked={form.uji_sapa} disabled={!form.no_uji} />Uji sapaan</label>
@@ -1146,9 +1160,9 @@
 					</div>
 					<p class="mt-2 text-xs text-neutral-600 dark:text-neutral-400">Jenis pesan yang dicentang dikirim ke nomor uji, bukan ke santri, dan tidak dicatat sebagai kontak riayah. Balasan Admin selalu ke santri.</p>
 				</div>
-				<div class="flex items-center justify-between gap-3">
+				<div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
 					<p class="text-xs text-neutral-500">Device: <span class="tabular-nums lining-nums">{p.ringkasan.perangkat || "belum diatur"}</span> · terakhir diubah {p.pengaturan.updated_at}</p>
-					<button type="submit" class={btnPrimary} disabled={busy}>Simpan pengaturan</button>
+					<button type="submit" class="{btnPrimary} w-full sm:w-auto" disabled={busy}>Simpan pengaturan</button>
 				</div>
 			</form>
 		{:else}
@@ -1171,7 +1185,7 @@
 									<p class="truncate text-sm font-medium text-neutral-900 dark:text-white">{o.nama}</p>
 									<p class="truncate text-xs text-neutral-500">{o.alasan || "Tanpa alasan"} · {o.tanggal}{o.oleh ? ` · oleh ${o.oleh}` : ""}</p>
 								</div>
-								<button type="button" class={btnGhost} disabled={busy} onclick={() => hapusOptout(o)}>Izinkan lagi</button>
+								<button type="button" class="{btnGhost} shrink-0" disabled={busy} onclick={() => hapusOptout(o)}>Izinkan lagi</button>
 							</li>
 						{/each}
 					</ul>
@@ -1180,3 +1194,18 @@
 		{/if}
 	</div>
 </AppLayout>
+
+<style>
+	/* Nine tabs scroll sideways on phones: fade the right edge so it reads as more. */
+	.tab-scroll {
+		scrollbar-width: none;
+	}
+	.tab-scroll::-webkit-scrollbar {
+		display: none;
+	}
+	@media (max-width: 1023.98px) {
+		.tab-scroll {
+			mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+		}
+	}
+</style>

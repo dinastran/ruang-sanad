@@ -355,6 +355,47 @@ type PengingatHalaman struct {
 	DataKurang []PengingatDataKurang `json:"data_kurang"`
 }
 
+// PengingatRiwayat lists one WIB day's reminders grouped per meeting.
+type PengingatRiwayat struct {
+	Tanggal   string                      `json:"tanggal"`
+	Jumlah    PengingatRiwayatJumlah      `json:"jumlah"`
+	Pertemuan []PengingatRiwayatPertemuan `json:"pertemuan"`
+	Terpotong bool                        `json:"terpotong"`
+}
+
+// PengingatRiwayatJumlah counts reminders by display status.
+type PengingatRiwayatJumlah struct {
+	Terkirim   int `json:"terkirim"`
+	Menunggu   int `json:"menunggu"`
+	Gagal      int `json:"gagal"`
+	Batal      int `json:"batal"`
+	LewatBatas int `json:"lewat_batas"`
+}
+
+type PengingatRiwayatPertemuan struct {
+	JadwalID  int64                   `json:"jadwal_id"`
+	KelasID   int64                   `json:"kelas_id"`
+	NamaKelas string                  `json:"nama_kelas"`
+	Tanggal   string                  `json:"tanggal"`
+	Jam       string                  `json:"jam"`
+	Jumlah    PengingatRiwayatJumlah  `json:"jumlah"`
+	Pesan     []PengingatRiwayatPesan `json:"pesan"`
+}
+
+// PengingatRiwayatPesan is one reminder. Status: terkirim, menunggu, gagal,
+// batal, lewat_batas. Waktu is the send time when sent, else the planned
+// time (menunggu) or the last change (WIB, "15:04").
+type PengingatRiwayatPesan struct {
+	ID         int64  `json:"id"`
+	SantriID   int64  `json:"santri_id"`
+	SantriNama string `json:"santri_nama"`
+	Status     string `json:"status"`
+	Waktu      string `json:"waktu"`
+	Isi        string `json:"isi"`
+	Keterangan string `json:"keterangan"`
+	Uji        bool   `json:"uji"`
+}
+
 // RaporPengaturan: automatic monthly report settings (fase 4).
 type RaporPengaturan struct {
 	Mode        string `json:"mode"`

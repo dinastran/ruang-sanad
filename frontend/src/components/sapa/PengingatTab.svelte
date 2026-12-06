@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from "svelte";
-	import { BellRing, CircleAlert, Pencil, Plus } from "lucide-svelte";
+	import { inertia } from "@inertiajs/svelte";
+	import { BellRing, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, History, Pencil, Plus } from "lucide-svelte";
 	import { getCSRFToken } from "@lib/utils/csrf";
 
 	interface Pengaturan {
@@ -29,6 +30,40 @@
 		data_kurang: DataKurang[];
 	}
 
+	type StatusRiwayat = "terkirim" | "menunggu" | "gagal" | "batal" | "lewat_batas";
+	interface Jumlah {
+		terkirim: number;
+		menunggu: number;
+		gagal: number;
+		batal: number;
+		lewat_batas: number;
+	}
+	interface PesanRiwayat {
+		id: number;
+		santri_id: number;
+		santri_nama: string;
+		status: StatusRiwayat;
+		waktu: string;
+		isi: string;
+		keterangan: string;
+		uji: boolean;
+	}
+	interface PertemuanRiwayat {
+		jadwal_id: number;
+		kelas_id: number;
+		nama_kelas: string;
+		tanggal: string;
+		jam: string;
+		jumlah: Jumlah;
+		pesan: PesanRiwayat[];
+	}
+	interface Riwayat {
+		tanggal: string;
+		jumlah: Jumlah;
+		pertemuan: PertemuanRiwayat[];
+		terpotong: boolean;
+	}
+
 	const MODE = [
 		{ id: "mati", label: "Mati", info: "Tidak ada pengingat dikirim." },
 		{ id: "pilot", label: "Pilot", info: "Hanya kelas yang dicentang \"Ikut pilot pengingat\" di detail kelas." },
@@ -42,8 +77,8 @@
 	const card = "rounded-xl border border-neutral-200/80 bg-white dark:border-white/[0.06] dark:bg-neutral-925/50";
 	const field = "w-full rounded-lg border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-400/30 dark:border-neutral-700/80 dark:bg-neutral-900/60 dark:text-white";
 	const labelCls = "block text-xs font-medium text-neutral-600 dark:text-neutral-400";
-	const btnGhost = "inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 active:scale-[0.97] disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800";
-	const btnPrimary = "inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-700 active:scale-[0.97] disabled:opacity-50 dark:bg-brand-500";
+	const btnGhost = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs sm:min-h-9 font-medium text-neutral-700 transition-colors hover:bg-neutral-100 active:scale-[0.97] disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800";
+	const btnPrimary = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-700 active:scale-[0.97] disabled:opacity-50 dark:bg-brand-500";
 	const meta = "text-[11px] font-medium uppercase tracking-wider text-neutral-500";
 
 	let data = $state<Halaman | null>(null);
@@ -128,7 +163,73 @@
 		kirim(`/app/pengingat/template/${t.id}`, "PUT", { nama: t.nama, isi: t.isi, is_aktif: !t.is_aktif }, t.is_aktif ? "Template dinonaktifkan" : "Template diaktifkan");
 	}
 
-	onMount(muat);
+	// --- history ------------------------------------------------------------------
+	const STATUS_RIWAYAT: { id: StatusRiwayat | "semua"; label: string; cls: string }[] = [
+		{ id: "terkirim", label: "Terkirim", cls: "text-success" },
+		{ id: "menunggu", label: "Menunggu", cls: "text-neutral-500" },
+		{ id: "gagal", label: "Gagal", cls: "text-error" },
+		{ id: "batal", label: "Dibatalkan", cls: "text-neutral-500" },
+		{ id: "lewat_batas", label: "Lewat batas", cls: "text-warning" },
+		{ id: "semua", label: "Semua", cls: "" },
+	];
+	const LABEL_STATUS = Object.fromEntries(STATUS_RIWAYAT.map((x) => [x.id, x])) as Record<StatusRiwayat, (typeof STATUS_RIWAYAT)[number]>;
+
+	let riwayat = $state<Riwayat | null>(null);
+	let tglRiwayat = $state("");
+	let memuatRiwayat = $state(false);
+	let galatRiwayat = $state("");
+	let filterRiwayat = $state<StatusRiwayat | "semua">("terkirim");
+	let terbuka = $state<Record<string, boolean>>({});
+	let bukaIsi = $state<number | null>(null);
+
+	function kunciPertemuan(p: PertemuanRiwayat) {
+		return `${p.jadwal_id}|${p.tanggal}|${p.jam}`;
+	}
+	function geserTanggal(iso: string, hari: number) {
+		const d = new Date(iso + "T12:00:00Z");
+		d.setUTCDate(d.getUTCDate() + hari);
+		return d.toISOString().slice(0, 10);
+	}
+	function tanggalPertemuan(iso: string) {
+		if (!iso) return "";
+		return new Date(iso + "T00:00:00+07:00").toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Jakarta" });
+	}
+	function tanggalJudul(iso: string) {
+		return new Date(iso + "T00:00:00+07:00").toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" });
+	}
+	async function muatRiwayat(tgl = tglRiwayat) {
+		memuatRiwayat = true;
+		galatRiwayat = "";
+		try {
+			const r = await fetch(`/app/pengingat/riwayat${tgl ? `?tanggal=${encodeURIComponent(tgl)}` : ""}`, { headers: { Accept: "application/json" } });
+			const d = await r.json().catch(() => ({}));
+			if (!r.ok) throw new Error(d.error ?? `HTTP ${r.status}`);
+			riwayat = d as Riwayat;
+			tglRiwayat = riwayat.tanggal;
+			terbuka = riwayat.pertemuan.length === 1 ? { [kunciPertemuan(riwayat.pertemuan[0])]: true } : {};
+			bukaIsi = null;
+		} catch (e) {
+			galatRiwayat = (e as Error).message;
+		} finally {
+			memuatRiwayat = false;
+		}
+	}
+	let hariIni = $derived(data?.ringkasan.tanggal ?? "");
+	let pertemuanTampil = $derived(
+		(riwayat?.pertemuan ?? [])
+			.map((p) => ({ ...p, pesanTampil: filterRiwayat === "semua" ? p.pesan : p.pesan.filter((m) => m.status === filterRiwayat) }))
+			.filter((p) => p.pesanTampil.length > 0),
+	);
+	function jumlahFilter(id: StatusRiwayat | "semua") {
+		if (!riwayat) return 0;
+		const j = riwayat.jumlah;
+		return id === "semua" ? j.terkirim + j.menunggu + j.gagal + j.batal + j.lewat_batas : j[id];
+	}
+
+	onMount(() => {
+		muat();
+		muatRiwayat();
+	});
 </script>
 
 {#if memuat && !data}
@@ -141,20 +242,107 @@
 		{#if galat}<div class="rounded-xl border border-error/20 bg-error/10 px-4 py-3 text-sm font-medium text-error" role="alert">{galat}</div>{/if}
 
 		<!-- Today's reminders -->
-		<section class="{card} p-5" aria-label="Pengingat hari ini">
+		<section class="{card} p-4 sm:p-5" aria-label="Pengingat hari ini">
 			<p class={meta}>Pengingat hari ini · {data.ringkasan.tanggal}</p>
-			<dl class="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
-				<div><dt class="text-xs text-neutral-500">Menunggu kirim</dt><dd class="text-2xl font-semibold tabular-nums text-neutral-900 dark:text-white">{data.ringkasan.dijadwalkan}</dd></div>
-				<div><dt class="text-xs text-neutral-500">Terkirim</dt><dd class="text-2xl font-semibold tabular-nums text-neutral-900 dark:text-white">{data.ringkasan.terkirim}</dd></div>
-				<div><dt class="text-xs text-neutral-500">Dibatalkan</dt><dd class="text-2xl font-semibold tabular-nums text-neutral-900 dark:text-white">{data.ringkasan.batal}</dd></div>
-				<div><dt class="text-xs text-neutral-500">Lewat batas</dt><dd class="text-2xl font-semibold tabular-nums {data.ringkasan.kedaluwarsa ? 'text-warning' : 'text-neutral-900 dark:text-white'}">{data.ringkasan.kedaluwarsa}</dd></div>
-				<div><dt class="text-xs text-neutral-500">Gagal / tidak pasti</dt><dd class="text-2xl font-semibold tabular-nums {data.ringkasan.gagal ? 'text-error' : 'text-neutral-900 dark:text-white'}">{data.ringkasan.gagal}</dd></div>
+			<dl class="mt-3 grid grid-cols-3 gap-x-3 gap-y-4 text-sm sm:grid-cols-5">
+				<div><dt class="text-xs text-neutral-500">Menunggu kirim</dt><dd class="mt-0.5 text-xl font-semibold tabular-nums sm:text-2xl text-neutral-900 dark:text-white">{data.ringkasan.dijadwalkan}</dd></div>
+				<div><dt class="text-xs text-neutral-500">Terkirim</dt><dd class="mt-0.5 text-xl font-semibold tabular-nums sm:text-2xl text-neutral-900 dark:text-white">{data.ringkasan.terkirim}</dd></div>
+				<div><dt class="text-xs text-neutral-500">Dibatalkan</dt><dd class="mt-0.5 text-xl font-semibold tabular-nums sm:text-2xl text-neutral-900 dark:text-white">{data.ringkasan.batal}</dd></div>
+				<div><dt class="text-xs text-neutral-500">Lewat batas</dt><dd class="mt-0.5 text-xl font-semibold tabular-nums sm:text-2xl {data.ringkasan.kedaluwarsa ? 'text-warning' : 'text-neutral-900 dark:text-white'}">{data.ringkasan.kedaluwarsa}</dd></div>
+				<div><dt class="text-xs text-neutral-500">Gagal / tidak pasti</dt><dd class="mt-0.5 text-xl font-semibold tabular-nums sm:text-2xl {data.ringkasan.gagal ? 'text-error' : 'text-neutral-900 dark:text-white'}">{data.ringkasan.gagal}</dd></div>
 			</dl>
 			<p class="mt-3 text-xs text-neutral-500" style="text-wrap: pretty">Dibatalkan biasanya karena jadwal dibatalkan/dipindah, santri cuti atau pindah kelas. Kelas yang mulai sebelum jam 07.00 diingatkan pukul 20.00–21.30 malam sebelumnya.</p>
 		</section>
 
+		<!-- History: one day's reminders, grouped per meeting -->
+		<section class={card} aria-labelledby="riwayat-judul">
+			<header class="space-y-3 border-b border-neutral-200/70 p-4 dark:border-white/[0.06]">
+				<div class="flex flex-wrap items-center justify-between gap-3">
+					<div class="min-w-0">
+						<h2 id="riwayat-judul" class="flex items-center gap-2 text-sm font-semibold text-neutral-900 dark:text-white"><History class="h-4 w-4 text-brand-500" />Riwayat pengingat</h2>
+						<p class="mt-0.5 text-xs text-neutral-500">{tglRiwayat ? tanggalJudul(tglRiwayat) : "Memuat…"}</p>
+					</div>
+					<div class="flex w-full items-center gap-1.5 sm:w-auto">
+						<button type="button" class="{btnGhost} w-11 shrink-0 px-0 sm:w-9" aria-label="Hari sebelumnya" disabled={memuatRiwayat || !tglRiwayat} onclick={() => muatRiwayat(geserTanggal(tglRiwayat, -1))}><ChevronLeft class="h-4 w-4" /></button>
+						<input type="date" class="{field} min-h-11 flex-1 py-1.5 sm:min-h-9 sm:w-40 sm:flex-none" aria-label="Tanggal riwayat" max={hariIni ? geserTanggal(hariIni, 2) : undefined} bind:value={tglRiwayat} onchange={() => tglRiwayat && muatRiwayat(tglRiwayat)} />
+						<button type="button" class="{btnGhost} w-11 shrink-0 px-0 sm:w-9" aria-label="Hari berikutnya" disabled={memuatRiwayat || !tglRiwayat || (!!hariIni && tglRiwayat >= geserTanggal(hariIni, 2))} onclick={() => muatRiwayat(geserTanggal(tglRiwayat, 1))}><ChevronRight class="h-4 w-4" /></button>
+						{#if hariIni && tglRiwayat !== hariIni}
+							<button type="button" class="{btnGhost} shrink-0" disabled={memuatRiwayat} onclick={() => muatRiwayat(hariIni)}>Hari ini</button>
+						{/if}
+					</div>
+				</div>
+				<div class="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none]" role="radiogroup" aria-label="Status pesan">
+					{#each STATUS_RIWAYAT as f (f.id)}
+						<button type="button" role="radio" aria-checked={filterRiwayat === f.id} class="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors sm:min-h-9 {filterRiwayat === f.id ? 'border-brand-500 bg-brand-400/10 text-neutral-900 dark:text-white' : 'border-neutral-200/80 text-neutral-600 hover:bg-neutral-50 dark:border-white/[0.08] dark:text-neutral-400 dark:hover:bg-white/[0.03]'}" onclick={() => (filterRiwayat = f.id)}>
+							{f.label}<span class="tabular-nums {jumlahFilter(f.id) && f.id === 'gagal' ? 'text-error' : 'text-neutral-500'}">{jumlahFilter(f.id)}</span>
+						</button>
+					{/each}
+				</div>
+			</header>
+
+			{#if galatRiwayat}
+				<p class="px-4 py-6 text-center text-sm text-error">{galatRiwayat} <button type="button" class="underline" onclick={() => muatRiwayat()}>Coba lagi</button></p>
+			{:else if !riwayat}
+				<p class="px-4 py-8 text-center text-sm text-neutral-500">Memuat riwayat…</p>
+			{:else if pertemuanTampil.length === 0}
+				<p class="px-4 py-8 text-center text-sm text-neutral-500 {memuatRiwayat ? 'opacity-60' : ''}">
+					{jumlahFilter("semua") === 0 ? "Tidak ada pengingat yang dijadwalkan kirim di tanggal ini." : `Tidak ada pesan berstatus "${STATUS_RIWAYAT.find((x) => x.id === filterRiwayat)?.label.toLowerCase()}" di tanggal ini.`}
+				</p>
+			{:else}
+				<ul class="divide-y divide-neutral-200/70 dark:divide-white/[0.06] {memuatRiwayat ? 'opacity-60' : ''}">
+					{#each pertemuanTampil as pt (kunciPertemuan(pt))}
+						{@const k = kunciPertemuan(pt)}
+						{@const buka = !!terbuka[k]}
+						<li>
+							<button type="button" class="flex min-h-11 w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-neutral-50 dark:hover:bg-white/[0.03]" aria-expanded={buka} onclick={() => (terbuka[k] = !buka)}>
+								<span class="min-w-0 flex-1">
+									<span class="block truncate text-sm font-semibold text-neutral-900 dark:text-white">{pt.nama_kelas}</span>
+									<span class="mt-0.5 block text-xs text-neutral-500">Kelas {tanggalPertemuan(pt.tanggal)} · {pt.jam}</span>
+									<span class="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums">
+										{#each STATUS_RIWAYAT as f (f.id)}
+											{#if f.id !== "semua" && pt.jumlah[f.id]}<span class={f.cls}>{pt.jumlah[f.id]} {f.label.toLowerCase()}</span>{/if}
+										{/each}
+									</span>
+								</span>
+								<ChevronDown class="mt-0.5 h-4 w-4 shrink-0 text-neutral-400 transition-transform duration-200 {buka ? 'rotate-180' : ''}" />
+							</button>
+							{#if buka}
+								<ul class="divide-y divide-neutral-200/60 border-t border-neutral-200/60 bg-neutral-50/60 dark:divide-white/[0.05] dark:border-white/[0.05] dark:bg-white/[0.02]">
+									{#each pt.pesanTampil as m (m.id)}
+										{@const st = LABEL_STATUS[m.status]}
+										<li class="px-4 py-3">
+											<div class="flex items-start justify-between gap-3">
+												<div class="min-w-0">
+													<p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+														{#if m.santri_id}
+															<a href="/app/riayah/santri/{m.santri_id}" use:inertia class="truncate text-sm font-medium text-neutral-900 hover:text-brand-700 dark:text-white dark:hover:text-brand-300">{m.santri_nama}</a>
+														{:else}
+															<span class="text-sm font-medium text-neutral-500">{m.santri_nama}</span>
+														{/if}
+														{#if m.uji}<span class="rounded-full bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning">uji</span>{/if}
+													</p>
+													{#if m.keterangan}<p class="mt-0.5 text-xs {m.status === 'gagal' ? 'text-error' : 'text-neutral-500'}" style="text-wrap: pretty">{m.keterangan}</p>{/if}
+												</div>
+												<p class="shrink-0 text-right text-xs font-medium {st.cls}">{st.label}<span class="block font-normal tabular-nums text-neutral-500">{m.status === "menunggu" ? `mulai ${m.waktu}` : m.waktu}</span></p>
+											</div>
+											<button type="button" class="-ml-1 mt-1 inline-flex min-h-11 items-center px-1 text-xs font-medium text-brand-700 hover:underline sm:min-h-8 dark:text-brand-300" aria-expanded={bukaIsi === m.id} onclick={() => (bukaIsi = bukaIsi === m.id ? null : m.id)}>{bukaIsi === m.id ? "Tutup pesan" : "Lihat pesan"}</button>
+											{#if bukaIsi === m.id}
+												<div class="max-w-md whitespace-pre-line break-words rounded-2xl rounded-tl-sm bg-success/10 px-3.5 py-2.5 text-sm leading-relaxed text-neutral-800 dark:bg-success/15 dark:text-neutral-100" style="text-wrap: pretty">{m.isi}</div>
+											{/if}
+										</li>
+									{/each}
+								</ul>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+				{#if riwayat.terpotong}<p class="border-t border-neutral-200/70 px-4 py-2.5 text-xs text-warning dark:border-white/[0.06]">Daftar dipotong di 3.000 pesan pertama.</p>{/if}
+			{/if}
+			<p class="border-t border-neutral-200/70 px-4 py-2.5 text-xs text-neutral-500 dark:border-white/[0.06]" style="text-wrap: pretty">Dikelompokkan menurut jadwal kirim di tanggal ini. Pengingat kelas sebelum 07.00 dikirim malam sebelumnya, jadi tercatat di tanggal sebelumnya. Isi pesan yang belum terkirim masih bisa berubah sebelum dikirim.</p>
+		</section>
+
 		<!-- Settings -->
-		<form class="{card} space-y-4 p-5" onsubmit={simpanPengaturan}>
+		<form class="{card} space-y-4 p-4 sm:p-5" onsubmit={simpanPengaturan}>
 			<fieldset>
 				<legend class="text-sm font-semibold text-neutral-900 dark:text-white">Pengingat japri sebelum kelas</legend>
 				<div class="mt-3 grid gap-2 sm:grid-cols-3" role="radiogroup">
@@ -171,7 +359,7 @@
 				<label class={labelCls}>Batas kirim (jam sebelum kelas)<input type="number" min="0" max="3" class="{field} mt-1 tabular-nums" bind:value={form.batas_jam} /></label>
 			</div>
 			<p class="text-xs text-neutral-500" style="text-wrap: pretty">Contoh: kelas 19.30 dengan nilai {form.jam_sebelum || "–"} dan {form.batas_jam ?? "–"} → dikirim mulai {form.jam_sebelum ? `${String(19 - Number(form.jam_sebelum)).padStart(2, "0")}.30` : "–"}, tidak dikirim lagi setelah {`${String(19 - Number(form.batas_jam || 0)).padStart(2, "0")}.30`}. Pengingat yang lewat batas dihitung "lewat batas", bukan dikirim terlambat.</p>
-			<div class="flex justify-end"><button type="submit" class={btnPrimary} disabled={sibuk}>Simpan pengaturan</button></div>
+			<div class="flex justify-end"><button type="submit" class="{btnPrimary} w-full sm:w-auto" disabled={sibuk}>Simpan pengaturan</button></div>
 		</form>
 
 		<!-- Missing data -->
@@ -190,7 +378,7 @@
 								<p class="truncate text-sm font-medium text-neutral-900 dark:text-white">{d.nama_kelas}</p>
 								<p class="flex items-center gap-1.5 text-xs text-neutral-500"><CircleAlert class="h-3.5 w-3.5 text-warning" />{ALASAN[d.alasan] ?? d.alasan} · {d.santri_aktif} santri aktif</p>
 							</div>
-							<a class={btnGhost} href="/app/kelas/{d.kelas_id}">Lengkapi</a>
+							<a class="{btnGhost} shrink-0" href="/app/kelas/{d.kelas_id}" use:inertia>Lengkapi</a>
 						</li>
 					{/each}
 				</ul>
@@ -205,12 +393,12 @@
 				<button type="button" class={btnGhost} onclick={() => mulai()}><Plus class="h-4 w-4" />Template baru</button>
 			</div>
 			{#if edit !== null}
-				<form class="{card} space-y-3 p-5" onsubmit={simpanTemplate}>
+				<form class="{card} space-y-3 p-4 sm:p-5" onsubmit={simpanTemplate}>
 					<label class={labelCls}>Nama<input class="{field} mt-1" bind:value={tpl.nama} maxlength="60" required /></label>
 					<label class={labelCls}>Isi pesan<textarea bind:this={area} rows="6" class="{field} mt-1" bind:value={tpl.isi} aria-describedby="tpl-variabel" required></textarea></label>
 					<div id="tpl-variabel" class="flex flex-wrap gap-1.5">
 						{#each data.variabel as v (v)}
-							<button type="button" class="rounded-md border border-neutral-300 px-2 py-1 font-mono text-[11px] text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800" onclick={() => sisipkan(v)}>{v}</button>
+							<button type="button" class="min-h-9 rounded-md border border-neutral-300 px-2.5 py-1 font-mono text-[11px] text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800" onclick={() => sisipkan(v)}>{v}</button>
 						{/each}
 					</div>
 					{#if tanpaJam}<p class="text-xs font-medium text-error">Template pengingat wajib memuat {"{jam}"}.</p>{/if}
@@ -229,7 +417,7 @@
 							<span class="rounded-full px-2 py-0.5 text-[11px] font-semibold {t.is_aktif ? 'bg-success/15 text-success' : 'bg-neutral-200 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400'}">{t.is_aktif ? "Aktif" : "Nonaktif"}</span>
 						</div>
 						<p class="mt-3 whitespace-pre-line rounded-lg bg-neutral-50 p-3 text-sm leading-relaxed text-neutral-800 dark:bg-neutral-900/60 dark:text-neutral-200">{t.pratinjau}</p>
-						<div class="mt-3 flex gap-2">
+						<div class="mt-3 flex flex-wrap gap-2">
 							<button type="button" class={btnGhost} onclick={() => mulai(t)}><Pencil class="h-3.5 w-3.5" />Ubah</button>
 							<button type="button" class={btnGhost} disabled={sibuk} onclick={() => toggle(t)}>{t.is_aktif ? "Nonaktifkan" : "Aktifkan"}</button>
 						</div>
