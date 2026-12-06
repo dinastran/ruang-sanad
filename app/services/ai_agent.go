@@ -96,7 +96,13 @@ type AIAgentService struct {
 	onboarding *OnboardingService
 	jadwal     *JadwalPenawaranService
 	// sapa backs the Sapa Mahasantri tools (SetLayananSapa); nil = not offered.
-	sapa   *SapaService
+	sapa *SapaService
+	// todo / izin / outbox / rapor back the Todo Admin Kelas tools and their
+	// actions (SetLayananTodo); nil todo = those tools are not offered.
+	todo   *TodoAdminKelasService
+	izin   *IzinService
+	outbox *AdminKelasOutboxService
+	rapor  *RaporService
 	ambang AIAmbang
 	now    func() time.Time
 	tools  []AITool
@@ -230,7 +236,7 @@ func (s *AIAgentService) Instructions(p *models.AIPrincipal) string {
 	if tulis := s.aiTulisRingkas(p); p.CanWrite && tulis != "" {
 		akses = "Akses BACA, plus TULIS TERBATAS lewat tool: " + tulis + ". " +
 			"Tool tulis memakai aturan yang sama dengan tombol di dashboard dan tidak menghapus data (menonaktifkan, bukan menghapus). " +
-			"Anda tidak bisa mengubah status won/lost, memverifikasi pembayaran, mengonversi jadi santri, mengirim pesan, menyetujui follow-up, mengubah tagihan/ujroh, sinkron iklan, atau retry CAPI; itu wewenang manusia. " +
+			"Anda tidak bisa mengubah status won/lost, memverifikasi pembayaran, mengonversi jadi santri, menulis atau membalas pesan WhatsApp (yang boleh hanya kirim_ulang_pesan_gagal dan kirim_rapor_sekarang, dengan isi dari sistem, bila tool itu tersedia), menyetujui follow-up, mengubah tagihan/ujroh, sinkron iklan, atau retry CAPI; itu wewenang manusia. " +
 			"Sebelum menulis, cek data yang ada dengan tool daftar agar tidak dobel; ubah data hanya bila permintaan atau buktinya jelas, lalu sebutkan apa yang Anda buat/ubah beserta link-nya."
 	}
 	kontak := "5. Nomor HP, email, dan voice note memang tidak tersedia lewat akses ini. Jangan meminta atau menebaknya."
@@ -269,7 +275,8 @@ Aturan menjawab:
 9. Menu CRM: analisis_crm (Analisis CRM), prioritas_lead (Prioritas Lead), daftar_lead/detail_lead (Pusat CRM), antrean_followup (Follow-up), laporan_funnel (Laporan Leads), daftar_sumber_lead (Sumber). Iklan: performa_iklan, atribusi_iklan (biaya per lead/santri per sumber). Meta CAPI: status_meta_capi. Tool yang tidak muncul berarti role Anda tidak punya akses.
 10. Angka iklan dalam Rupiah. CPL dan biaya per santri hanya menghitung kampanye yang sudah dipetakan ke sumber lead; sebutkan spend yang belum dipetakan bila besar.
 11. Onboarding & kuota: ringkasan_onboarding (SLA mulai kelas maks H+14, santri terlambat/rawan), daftar_onboarding (rincian per santri), kuota_kelas_onboarding (kuota & kesiapan kelas), jadwal_penawaran (sisa kuota per jadwal). Saat menilai santri yang belum masuk kelas, hubungkan sisa hari menuju H14 dengan kuota kelas/jadwal yang tersedia, dan sebutkan bila tidak ada kelas atau jadwal yang masih punya kursi.
-12. Sapa Mahasantri: ringkasan_sapa (sapaan harian Admin Kelas, balasan santri, masalah, usulan, risiko berhenti) dan temuan_sapa (analisis per santri, tindak lanjut terbuka). Masalah, sentimen, usulan, dan risiko berhenti adalah dugaan AI; sebut sebagai sinyal, bukan fakta.`, p.UserName, p.Role, akses, kontak)
+12. Sapa Mahasantri: ringkasan_sapa (sapaan harian Admin Kelas, balasan santri, masalah, usulan, risiko berhenti) dan temuan_sapa (analisis per santri, tindak lanjut terbuka). Masalah, sentimen, usulan, dan risiko berhenti adalah dugaan AI; sebut sebagai sinyal, bukan fakta.
+13. Todo Admin Kelas & Riayah: todo_admin_kelas (antrean tugas Admin Kelas dengan id per item), ringkasan_riayah (penanda per santri dan monitoring per guru), tindak_lanjut_alpa, rapor_riayah_santri. Untuk tool tulis: baca item dari todo_admin_kelas/tindak_lanjut_alpa dulu, pakai id dari situ, dan jangan mencatat kontak atau menandai selesai untuk tindakan yang belum benar-benar dilakukan. Sebelum kirim_ulang_pesan_gagal atau kirim_rapor_sekarang, sebutkan ke pengguna santri dan pesan mana yang akan dikirim.`, p.UserName, p.Role, akses, kontak)
 }
 
 // --- argument helpers --------------------------------------------------------

@@ -99,7 +99,7 @@ func TestMCPEndpointProtocolAndAuth(t *testing.T) {
 
 	// tools/list is role-scoped.
 	_, out, _ = mcpPost(t, app, boss.Plaintext, `{"jsonrpc":"2.0","id":3,"method":"tools/list"}`)
-	require.Len(t, out["result"].(map[string]any)["tools"], 34)
+	require.Len(t, out["result"].(map[string]any)["tools"], 37)
 	_, out, _ = mcpPost(t, app, cs.Plaintext, `{"jsonrpc":"2.0","id":3,"method":"tools/list"}`)
 	csTools := out["result"].(map[string]any)["tools"].([]any)
 	require.Len(t, csTools, 16)
@@ -122,7 +122,11 @@ func TestMCPEndpointProtocolAndAuth(t *testing.T) {
 	require.True(t, destructive["ubah_sumber_lead"])
 	require.False(t, destructive["buat_sumber_lead"])
 	require.False(t, destructive["daftar_lead"])
-	require.Len(t, writeTools, 47)
+	require.Len(t, writeTools, 55)
+	require.True(t, writeTools["catat_kontak_riayah"])
+	require.False(t, destructive["catat_kontak_riayah"], "adds a log entry")
+	require.True(t, destructive["ubah_opt_out_santri"])
+	require.False(t, writeTools["ringkasan_riayah"])
 	require.True(t, writeTools["simpan_analisis_lead"])
 	require.True(t, writeTools["buat_sumber_lead"])
 	require.True(t, writeTools["cocokkan_ulang_sumber_lead"])
