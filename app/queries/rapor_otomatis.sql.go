@@ -188,6 +188,80 @@ func (q *Queries) GetSantriRaporCek(ctx context.Context, arg GetSantriRaporCekPa
 	return i, err
 }
 
+const listRaporRiwayat = `-- name: ListRaporRiwayat :many
+SELECT o.id, o.idempotency_key, o.status, o.body, o.last_error, o.sent_at, o.not_before, o.updated_at, o.uji,
+       CAST(COALESCE(o.santri_id, 0) AS INTEGER) AS santri_id,
+       CAST(COALESCE(s.nama, '') AS TEXT) AS santri_nama,
+       CAST(COALESCE(k.id, 0) AS INTEGER) AS kelas_id,
+       CAST(COALESCE(k.nama_kelas, '') AS TEXT) AS nama_kelas
+FROM wa_outbox o
+LEFT JOIN santri s ON s.id = o.santri_id
+LEFT JOIN kelas k ON k.id = s.kelas_id
+WHERE o.channel = 'gowa_admin_kelas' AND o.purpose = 'rapor'
+  AND (o.idempotency_key LIKE CAST(?1 AS TEXT) OR o.idempotency_key LIKE CAST(?1 AS TEXT) || ':%')
+ORDER BY o.id
+LIMIT ?2
+`
+
+type ListRaporRiwayatParams struct {
+	Pola  string
+	Batas int64
+}
+
+type ListRaporRiwayatRow struct {
+	ID             int64
+	IdempotencyKey string
+	Status         string
+	Body           string
+	LastError      string
+	SentAt         sql.NullTime
+	NotBefore      time.Time
+	UpdatedAt      time.Time
+	Uji            int64
+	SantriID       int64
+	SantriNama     string
+	KelasID        int64
+	NamaKelas      string
+}
+
+// Report rows of one period (live and test), with the santri's current class.
+func (q *Queries) ListRaporRiwayat(ctx context.Context, arg ListRaporRiwayatParams) ([]ListRaporRiwayatRow, error) {
+	rows, err := q.db.QueryContext(ctx, listRaporRiwayat, arg.Pola, arg.Batas)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRaporRiwayatRow
+	for rows.Next() {
+		var i ListRaporRiwayatRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.IdempotencyKey,
+			&i.Status,
+			&i.Body,
+			&i.LastError,
+			&i.SentAt,
+			&i.NotBefore,
+			&i.UpdatedAt,
+			&i.Uji,
+			&i.SantriID,
+			&i.SantriNama,
+			&i.KelasID,
+			&i.NamaKelas,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRaporTemplate = `-- name: ListRaporTemplate :many
 SELECT id, nama, isi, is_aktif, created_at, updated_at FROM rapor_template ORDER BY id
 `

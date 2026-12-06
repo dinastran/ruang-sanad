@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -544,4 +545,80 @@ func (s *RaporService) KirimSekarang(ctx context.Context, actorID, santriID int6
 		IdempotencyKey: key, Prioritas: raporPrioritas, NotBefore: now, DibuatOleh: actorID,
 	})
 	return err
+}
+
+const raporRiwayatBatas = 5000
+
+// Riwayat lists the reports of one period (YYYY-MM; empty is the period now
+// being sent, last month), grouped per class, test sends included.
+func (s *RaporService) Riwayat(ctx context.Context, periode string) (models.RaporRiwayat, error) {
+	var r models.RaporRiwayat
+	if periode == "" {
+		periode = periodeBulanLalu(s.now().In(wib))
+	}
+	if _, err := time.Parse("2006-01", periode); err != nil || len(periode) != 7 {
+		return r, sapaInputErr("periode tidak valid")
+	}
+	r.Periode = periode
+	rows, err := s.q.ListRaporRiwayat(ctx, queries.ListRaporRiwayatParams{Pola: "rapor:%:" + periode, Batas: raporRiwayatBatas})
+	if err != nil {
+		return r, err
+	}
+	r.Terpotong = len(rows) >= raporRiwayatBatas
+	r.Kelas = []models.RaporRiwayatKelas{}
+	idx := map[int64]int{}
+	for _, row := range rows {
+		if _, p, _, ok := raporDariKey(row.IdempotencyKey); !ok || p != periode {
+			continue
+		}
+		i, ada := idx[row.KelasID]
+		if !ada {
+			nama := row.NamaKelas
+			if nama == "" {
+				nama = "Tanpa kelas"
+			}
+			r.Kelas = append(r.Kelas, models.RaporRiwayatKelas{KelasID: row.KelasID, NamaKelas: nama, Pesan: []models.PengingatRiwayatPesan{}})
+			i = len(r.Kelas) - 1
+			idx[row.KelasID] = i
+		}
+		st := pengingatStatusRiwayat(row.Status)
+		waktu := row.UpdatedAt
+		switch {
+		case st == "terkirim" && row.SentAt.Valid:
+			waktu = row.SentAt.Time
+		case st == "menunggu":
+			waktu = row.NotBefore
+		}
+		ket := strings.TrimSpace(row.LastError)
+		if st == "terkirim" {
+			ket = ""
+		} else if row.Status == "uncertain" && ket == "" {
+			ket = "GOWA tidak bisa memastikan pesan terkirim"
+		}
+		nama := row.SantriNama
+		if nama == "" {
+			nama = "Santri tidak ditemukan"
+		}
+		w := waktu.In(wib)
+		k := &r.Kelas[i]
+		k.Pesan = append(k.Pesan, models.PengingatRiwayatPesan{
+			ID: row.ID, SantriID: row.SantriID, SantriNama: nama, Status: st, Waktu: w.Format("15:04"), Tanggal: w.Format("2006-01-02"),
+			Isi: row.Body, Keterangan: ket, Uji: row.Uji == 1,
+		})
+		pengingatHitung(&k.Jumlah, st)
+		pengingatHitung(&r.Jumlah, st)
+	}
+	sort.SliceStable(r.Kelas, func(a, b int) bool {
+		ka, kb := r.Kelas[a], r.Kelas[b]
+		if (ka.KelasID == 0) != (kb.KelasID == 0) {
+			return kb.KelasID == 0
+		}
+		return ka.NamaKelas < kb.NamaKelas
+	})
+	for i := range r.Kelas {
+		sort.SliceStable(r.Kelas[i].Pesan, func(a, b int) bool {
+			return r.Kelas[i].Pesan[a].SantriNama < r.Kelas[i].Pesan[b].SantriNama
+		})
+	}
+	return r, nil
 }

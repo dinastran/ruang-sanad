@@ -26,6 +26,15 @@ func (h *RaporHandler) Data(c *fiber.Ctx) error {
 	return c.JSON(d)
 }
 
+// Riwayat returns one period's reports grouped per class (?periode=YYYY-MM).
+func (h *RaporHandler) Riwayat(c *fiber.Ctx) error {
+	d, err := h.rapor.Riwayat(c.UserContext(), c.Query("periode"))
+	if err != nil {
+		return h.p.err(c, err)
+	}
+	return c.JSON(d)
+}
+
 func (h *RaporHandler) SimpanPengaturan(c *fiber.Ctx) error {
 	var in models.RaporPengaturan
 	if err := c.BodyParser(&in); err != nil {
