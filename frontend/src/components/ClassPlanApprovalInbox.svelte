@@ -38,7 +38,7 @@
 		let reason=labels[action]??action;
 		const needsDecisionNote=action.startsWith("exception_")||action==="cancel"||(action==="submit"&&plan.student_count<plan.min_quota);
 		if(needsDecisionNote){
-			const entered=prompt(action==="submit"?"Jelaskan mengapa kelas di bawah 8 santri perlu pengecualian (minimal 10 karakter):":"Masukkan alasan keputusan exception (minimal 10 karakter):","");
+			const entered=prompt(action==="submit"?"Jelaskan mengapa kelas di bawah jumlah minimal (1x/pekan: 5 ikhwan / 6 akhwat; 2x/pekan: 8) perlu pengecualian (minimal 10 karakter):":"Masukkan alasan keputusan exception (minimal 10 karakter):","");
 			if(entered===null)return;
 			reason=entered.trim();
 			if(reason.length<10){failure="Alasan exception minimal 10 karakter.";return;}

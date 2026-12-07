@@ -37,9 +37,9 @@ func TestOnboardingQuotaPhaseCalendarWIB(t *testing.T) {
 		day   int
 		phase string
 	}{
-		{0, "Matching"}, {3, "Matching"}, {4, "Fill"}, {7, "Fill"},
-		{8, "Push"}, {10, "Push"}, {11, "Resolve"}, {13, "Resolve"},
-		{14, "Start"}, {15, "Overdue"}, {20, "Overdue"},
+		{0, "Matching"}, {1, "Matching"}, {2, "Fill"}, {3, "Fill"},
+		{4, "Push"}, {5, "Push"}, {6, "Resolve"},
+		{7, "Start"}, {8, "Overdue"}, {20, "Overdue"},
 	}
 	for _, c := range cases {
 		now := time.Date(2026, 10, 29, 0, 0, 0, 0, onboardingWIB).AddDate(0, 0, c.day)

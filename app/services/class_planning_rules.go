@@ -58,6 +58,18 @@ type PlanningViolation struct {
 
 const planningLessonMinutes = 90
 
+// minimalBukaKelas is the number of santri a new Reguler class needs to start
+// without an exception: 1x/pekan 5 ikhwan or 6 akhwat, otherwise 8.
+func minimalBukaKelas(gender string, frekuensi int) int {
+	if frekuensi == 1 {
+		if gender == "L" {
+			return 5
+		}
+		return 6
+	}
+	return 8
+}
+
 func planningMinutes(raw string) (int, bool) {
 	if len(raw) != 5 || raw[2] != ':' {
 		return 0, false
@@ -118,8 +130,8 @@ func ValidatePlanningActivation(p PlanningProposal) []PlanningViolation {
 	if len(p.Candidates) > p.Capacity && p.Capacity > 0 {
 		add("CAPACITY_EXCEEDED", "Jumlah kandidat melebihi kapasitas")
 	}
-	if regular && len(p.Candidates) < 8 && !p.ExceptionApproved {
-		add("MIN_QUOTA_NOT_MET", "Reguler memerlukan 8 santri atau exception yang disetujui")
+	if minimal := minimalBukaKelas(p.Gender, p.Frequency); regular && len(p.Candidates) < minimal && !p.ExceptionApproved {
+		add("MIN_QUOTA_NOT_MET", fmt.Sprintf("Kelas reguler baru ini memerlukan %d santri atau exception yang disetujui", minimal))
 	}
 
 	if p.Teacher.ID <= 0 || !p.Teacher.Active {

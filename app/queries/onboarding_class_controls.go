@@ -25,6 +25,9 @@ type OnboardingClassControlRow struct {
 	ExceptionApprovedBy sql.NullInt64
 	ExceptionApprovedAt sql.NullTime
 	ExceptionReason     string
+	Berjalan            bool
+	JenisKelamin        string
+	Frekuensi           string
 }
 
 const onboardingClassControlSelect = `SELECT
@@ -36,7 +39,8 @@ const onboardingClassControlSelect = `SELECT
   ('onboarding_baru','matching_kelas','waiting_kuota','siap_mulai')) AS kandidat_aktif,
  k.is_aktif, k.guru_id, k.jadwal, firstoc.registered_at,
  cc.target_kuota, cc.first_candidate_at, cc.vacancy_alert_sent_at,
- cc.exception_approved_by, cc.exception_approved_at, COALESCE(cc.exception_reason,'')
+ cc.exception_approved_by, cc.exception_approved_at, COALESCE(cc.exception_reason,''),
+ EXISTS (SELECT 1 FROM pertemuan p WHERE p.kelas_id=k.id), k.jenis_kelamin, k.frekuensi
 FROM kelas k
 JOIN onboarding_cases firstoc ON firstoc.id=(
  SELECT oc2.id FROM onboarding_cases oc2
@@ -51,7 +55,8 @@ func scanOnboardingClass(scan func(...any) error) (OnboardingClassControlRow, er
 	err := scan(&r.KelasID, &r.KelasNama, &r.Tipe, &r.Kapasitas,
 		&r.JumlahSantri, &r.KandidatAktif, &r.IsAktif, &r.GuruID, &r.Jadwal, &r.FirstCaseAt,
 		&r.TargetKuota, &r.FirstCandidateAt, &r.VacancyAlertSentAt,
-		&r.ExceptionApprovedBy, &r.ExceptionApprovedAt, &r.ExceptionReason)
+		&r.ExceptionApprovedBy, &r.ExceptionApprovedAt, &r.ExceptionReason,
+		&r.Berjalan, &r.JenisKelamin, &r.Frekuensi)
 	return r, err
 }
 

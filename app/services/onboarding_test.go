@@ -10,7 +10,7 @@ import (
 
 func TestOnboardingDeadlineCalendarWIB(t *testing.T) {
 	start := time.Date(2026, 10, 29, 23, 59, 0, 0, onboardingWIB)
-	require.Equal(t, "2026-11-13T00:00:00+07:00", OnboardingDeadline(start).In(onboardingWIB).Format(time.RFC3339))
+	require.Equal(t, "2026-11-06T00:00:00+07:00", OnboardingDeadline(start).In(onboardingWIB).Format(time.RFC3339))
 }
 
 func TestSantriCreationOpensOnboardingAtomically(t *testing.T) {

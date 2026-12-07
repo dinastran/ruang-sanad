@@ -25,7 +25,7 @@ func (q *Queries) CountLeadsByJadwalKode(ctx context.Context, jadwalKode string)
 const createJadwalPenawaran = `-- name: CreateJadwalPenawaran :one
 INSERT INTO jadwal_penawaran (kode, hari, jam_mulai, jam_selesai, level, gender, kuota_per_gender, is_buka, urutan, catatan, periode_mulai, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, kode, hari, jam_mulai, jam_selesai, level, kuota_per_gender, is_buka, urutan, catatan, periode_mulai, created_at, updated_at, gender
+RETURNING id, kode, hari, jam_mulai, jam_selesai, level, kuota_per_gender, is_buka, urutan, catatan, periode_mulai, created_at, updated_at, gender, sumber
 `
 
 type CreateJadwalPenawaranParams struct {
@@ -76,6 +76,7 @@ func (q *Queries) CreateJadwalPenawaran(ctx context.Context, arg CreateJadwalPen
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Gender,
+		&i.Sumber,
 	)
 	return i, err
 }
@@ -93,7 +94,7 @@ func (q *Queries) DeleteJadwalPenawaran(ctx context.Context, id int64) (int64, e
 }
 
 const getJadwalPenawaranByID = `-- name: GetJadwalPenawaranByID :one
-SELECT id, kode, hari, jam_mulai, jam_selesai, level, kuota_per_gender, is_buka, urutan, catatan, periode_mulai, created_at, updated_at, gender FROM jadwal_penawaran WHERE id = ?
+SELECT id, kode, hari, jam_mulai, jam_selesai, level, kuota_per_gender, is_buka, urutan, catatan, periode_mulai, created_at, updated_at, gender, sumber FROM jadwal_penawaran WHERE id = ?
 `
 
 func (q *Queries) GetJadwalPenawaranByID(ctx context.Context, id int64) (JadwalPenawaran, error) {
@@ -114,12 +115,13 @@ func (q *Queries) GetJadwalPenawaranByID(ctx context.Context, id int64) (JadwalP
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Gender,
+		&i.Sumber,
 	)
 	return i, err
 }
 
 const getJadwalPenawaranByKode = `-- name: GetJadwalPenawaranByKode :one
-SELECT id, kode, hari, jam_mulai, jam_selesai, level, kuota_per_gender, is_buka, urutan, catatan, periode_mulai, created_at, updated_at, gender FROM jadwal_penawaran WHERE kode = ?
+SELECT id, kode, hari, jam_mulai, jam_selesai, level, kuota_per_gender, is_buka, urutan, catatan, periode_mulai, created_at, updated_at, gender, sumber FROM jadwal_penawaran WHERE kode = ?
 `
 
 func (q *Queries) GetJadwalPenawaranByKode(ctx context.Context, kode string) (JadwalPenawaran, error) {
@@ -140,12 +142,29 @@ func (q *Queries) GetJadwalPenawaranByKode(ctx context.Context, kode string) (Ja
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Gender,
+		&i.Sumber,
 	)
 	return i, err
 }
 
+const kosongkanJadwalKelasBerjalan = `-- name: KosongkanJadwalKelasBerjalan :exec
+UPDATE jadwal_penawaran SET kuota_per_gender = 0, is_buka = 0, updated_at = ?
+WHERE id = ? AND sumber = 'kelas_berjalan'
+`
+
+type KosongkanJadwalKelasBerjalanParams struct {
+	UpdatedAt time.Time
+	ID        int64
+}
+
+// A slot whose classes are gone or no longer eligible: no seats, not offered.
+func (q *Queries) KosongkanJadwalKelasBerjalan(ctx context.Context, arg KosongkanJadwalKelasBerjalanParams) error {
+	_, err := q.db.ExecContext(ctx, kosongkanJadwalKelasBerjalan, arg.UpdatedAt, arg.ID)
+	return err
+}
+
 const listJadwalPenawaran = `-- name: ListJadwalPenawaran :many
-SELECT id, kode, hari, jam_mulai, jam_selesai, level, kuota_per_gender, is_buka, urutan, catatan, periode_mulai, created_at, updated_at, gender FROM jadwal_penawaran ORDER BY urutan, id
+SELECT id, kode, hari, jam_mulai, jam_selesai, level, kuota_per_gender, is_buka, urutan, catatan, periode_mulai, created_at, updated_at, gender, sumber FROM jadwal_penawaran ORDER BY urutan, id
 `
 
 func (q *Queries) ListJadwalPenawaran(ctx context.Context) ([]JadwalPenawaran, error) {
@@ -172,7 +191,134 @@ func (q *Queries) ListJadwalPenawaran(ctx context.Context) ([]JadwalPenawaran, e
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Gender,
+			&i.Sumber,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listJadwalRutinKelasAktif = `-- name: ListJadwalRutinKelasAktif :many
+SELECT kelas_id, hari, jam_mulai FROM kelas_jadwal_rutin
+WHERE is_aktif = 1 AND berlaku_mulai <= CAST(?1 AS TEXT)
+  AND (berlaku_sampai IS NULL OR berlaku_sampai >= CAST(?1 AS TEXT))
+ORDER BY kelas_id, hari
+`
+
+type ListJadwalRutinKelasAktifRow struct {
+	KelasID  int64
+	Hari     int64
+	JamMulai string
+}
+
+func (q *Queries) ListJadwalRutinKelasAktif(ctx context.Context, tanggal string) ([]ListJadwalRutinKelasAktifRow, error) {
+	rows, err := q.db.QueryContext(ctx, listJadwalRutinKelasAktif, tanggal)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListJadwalRutinKelasAktifRow
+	for rows.Next() {
+		var i ListJadwalRutinKelasAktifRow
+		if err := rows.Scan(&i.KelasID, &i.Hari, &i.JamMulai); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listKelasBerjalanPenawaran = `-- name: ListKelasBerjalanPenawaran :many
+SELECT k.id, k.nama_kelas, k.jenis_kelamin, k.level, k.jadwal,
+       (SELECT COUNT(*) FROM santri s WHERE s.kelas_id = k.id AND s.status IN ('aktif', 'cuti')) AS terisi
+FROM kelas k
+WHERE k.is_aktif = 1 AND LOWER(k.tipe) IN ('reguler', 'regular') AND k.guru_id IS NOT NULL
+  AND k.level IN ('I', 'II') AND k.jenis_kelamin IN ('L', 'P')
+  AND EXISTS (SELECT 1 FROM pertemuan p WHERE p.kelas_id = k.id)
+ORDER BY k.id
+`
+
+type ListKelasBerjalanPenawaranRow struct {
+	ID           int64
+	NamaKelas    string
+	JenisKelamin string
+	Level        string
+	Jadwal       string
+	Terisi       int64
+}
+
+// Running Reguler classes level I/II that new santri may join. Occupancy
+// counts aktif and cuti santri.
+func (q *Queries) ListKelasBerjalanPenawaran(ctx context.Context) ([]ListKelasBerjalanPenawaranRow, error) {
+	rows, err := q.db.QueryContext(ctx, listKelasBerjalanPenawaran)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListKelasBerjalanPenawaranRow
+	for rows.Next() {
+		var i ListKelasBerjalanPenawaranRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.NamaKelas,
+			&i.JenisKelamin,
+			&i.Level,
+			&i.Jadwal,
+			&i.Terisi,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPendingKelasBerjalanSeats = `-- name: ListPendingKelasBerjalanSeats :many
+SELECT l.jadwal_kode, l.jenis_kelamin FROM leads l
+JOIN jadwal_penawaran jp ON jp.kode = l.jadwal_kode AND jp.sumber = 'kelas_berjalan'
+LEFT JOIN santri s ON s.id = l.santri_id
+WHERE l.verified_at IS NOT NULL AND l.verified_at >= ?1 AND l.status IN ('open', 'won')
+  AND (l.santri_id IS NULL OR (s.kelas_id IS NULL AND s.status = 'aktif'))
+`
+
+type ListPendingKelasBerjalanSeatsRow struct {
+	JadwalKode   string
+	JenisKelamin string
+}
+
+// Paid santri who chose a running-class slot but are not in a class yet.
+// A hold lapses after 30 days or when the santri is no longer active, so a
+// stalled case does not block the seat forever.
+func (q *Queries) ListPendingKelasBerjalanSeats(ctx context.Context, sejak sql.NullTime) ([]ListPendingKelasBerjalanSeatsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPendingKelasBerjalanSeats, sejak)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPendingKelasBerjalanSeatsRow
+	for rows.Next() {
+		var i ListPendingKelasBerjalanSeatsRow
+		if err := rows.Scan(&i.JadwalKode, &i.JenisKelamin); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -237,6 +383,27 @@ func (q *Queries) ResetPeriodeJadwalPenawaran(ctx context.Context, arg ResetPeri
 	return err
 }
 
+const setJadwalPenawaranBuka = `-- name: SetJadwalPenawaranBuka :exec
+UPDATE jadwal_penawaran SET is_buka = ?, urutan = ?, updated_at = ? WHERE id = ?
+`
+
+type SetJadwalPenawaranBukaParams struct {
+	IsBuka    int64
+	Urutan    int64
+	UpdatedAt time.Time
+	ID        int64
+}
+
+func (q *Queries) SetJadwalPenawaranBuka(ctx context.Context, arg SetJadwalPenawaranBukaParams) error {
+	_, err := q.db.ExecContext(ctx, setJadwalPenawaranBuka,
+		arg.IsBuka,
+		arg.Urutan,
+		arg.UpdatedAt,
+		arg.ID,
+	)
+	return err
+}
+
 const updateJadwalPenawaran = `-- name: UpdateJadwalPenawaran :exec
 UPDATE jadwal_penawaran SET
     hari = ?, jam_mulai = ?, jam_selesai = ?, level = ?, gender = ?, kuota_per_gender = ?,
@@ -271,6 +438,41 @@ func (q *Queries) UpdateJadwalPenawaran(ctx context.Context, arg UpdateJadwalPen
 		arg.Catatan,
 		arg.UpdatedAt,
 		arg.ID,
+	)
+	return err
+}
+
+const upsertJadwalKelasBerjalan = `-- name: UpsertJadwalKelasBerjalan :exec
+INSERT INTO jadwal_penawaran (kode, hari, jam_mulai, jam_selesai, level, gender, kuota_per_gender, is_buka, urutan, catatan, periode_mulai, created_at, updated_at, sumber)
+VALUES (?1, ?2, ?3, ?4, '', ?5, ?6, 1, 0, ?7, ?8, ?8, ?8, 'kelas_berjalan')
+ON CONFLICT(kode) DO UPDATE SET
+    kuota_per_gender = excluded.kuota_per_gender, catatan = excluded.catatan,
+    is_buka = CASE WHEN jadwal_penawaran.kuota_per_gender = 0 THEN 1 ELSE jadwal_penawaran.is_buka END,
+    updated_at = excluded.updated_at
+WHERE jadwal_penawaran.sumber = 'kelas_berjalan'
+`
+
+type UpsertJadwalKelasBerjalanParams struct {
+	Kode           string
+	Hari           string
+	JamMulai       string
+	JamSelesai     string
+	Gender         string
+	KuotaPerGender int64
+	Catatan        string
+	Now            time.Time
+}
+
+func (q *Queries) UpsertJadwalKelasBerjalan(ctx context.Context, arg UpsertJadwalKelasBerjalanParams) error {
+	_, err := q.db.ExecContext(ctx, upsertJadwalKelasBerjalan,
+		arg.Kode,
+		arg.Hari,
+		arg.JamMulai,
+		arg.JamSelesai,
+		arg.Gender,
+		arg.KuotaPerGender,
+		arg.Catatan,
+		arg.Now,
 	)
 	return err
 }

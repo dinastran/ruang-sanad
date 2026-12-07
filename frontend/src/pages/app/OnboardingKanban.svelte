@@ -157,7 +157,7 @@
 <AppLayout {user}>
   <div class="mx-auto max-w-[1700px] space-y-5 px-4 py-6 sm:px-6">
     <OnboardingWorkspaceHeader role={user?.role??""} active="kanban" summary={props.summary} notices={props.notices??[]}/>
-    <p class="text-sm text-neutral-500 dark:text-neutral-400">Status onboarding dipindahkan manual. SLA 14 hari dihitung dari registrasi dan tidak berubah ketika kartu dipindah.</p>
+    <p class="text-sm text-neutral-500 dark:text-neutral-400">Status onboarding dipindahkan manual. SLA H+7 dihitung dari registrasi (kasus lama tetap H+14) dan tidak berubah ketika kartu dipindah.</p>
     <form class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-neutral-900" onsubmit={(e)=>{e.preventDefault();applyFilters();}}>
       <div class="flex flex-wrap items-end gap-3">
         <label class="min-w-[220px] flex-1 text-xs font-medium text-neutral-600 dark:text-neutral-300">Cari mahasantri atau kelas
@@ -238,6 +238,17 @@
                 <a href={`/app/santri/${card.santri_id}`} use:inertia class="block truncate text-sm font-semibold text-neutral-900 hover:text-brand-600 dark:text-white">{card.nama}</a>
                 <p class="mt-0.5 truncate text-xs text-neutral-500">{card.id_mahasantri||"Belum ada ID"}</p>
                 {#if card.kelas_nama}<p class="mt-1 truncate text-xs text-neutral-600 dark:text-neutral-300">{card.kelas_nama}</p>{/if}
+                {#if !card.kelas_id && card.saran_kelas?.length}
+                  <div class="mt-2 rounded-md bg-brand-400/10 p-2 text-xs" aria-label="Saran kelas berjalan">
+                    <p class="font-medium text-neutral-800 dark:text-neutral-200">Saran kelas berjalan</p>
+                    <ul class="mt-1 space-y-0.5">
+                      {#each card.saran_kelas as k (k.kelas_id)}
+                        <li class="flex justify-between gap-2"><a href={`/app/kelas/${k.kelas_id}`} use:inertia class="truncate text-brand-700 hover:underline dark:text-brand-300">{k.nama}</a><span class="shrink-0 tabular-nums text-neutral-500">L{k.level} · {k.terisi}/10</span></li>
+                      {/each}
+                    </ul>
+                    <p class="mt-1 text-neutral-500">Tetapkan kelas di data santri.</p>
+                  </div>
+                {/if}
                 <div class="mt-2 flex flex-wrap gap-1.5 text-xs">
                   <span class="flex items-center gap-1 text-neutral-500"><CalendarClock size={12}/>{dateWIB(card.registered_at)}</span>
                   <span class={"rounded px-1.5 py-0.5 font-medium "+(card.stage!=="masuk_kelas"&&daysRemaining(card.deadline_at)<=0?"bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300":"bg-neutral-100 text-neutral-600 dark:bg-white/10 dark:text-neutral-300")}>

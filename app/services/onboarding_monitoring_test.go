@@ -24,11 +24,11 @@ func TestOnboardingMonitoringSLADenominatorAndCancel(t *testing.T) {
 	now := time.Date(2026, 11, 20, 12, 0, 0, 0, onboardingWIB)
 	day := func(n int) time.Time { return time.Date(2026, 11, n, 10, 0, 0, 0, onboardingWIB) }
 	cases := []queries.OnboardingMonitoringCaseRow{
-		mockMonitoringCase(1, "masuk_kelas", day(1), day(10)),
+		mockMonitoringCase(1, "masuk_kelas", day(1), day(7)),
 		mockMonitoringCase(2, "masuk_kelas", day(1), day(19)),
 		mockMonitoringCase(3, "batal", day(1), time.Time{}),
 		mockMonitoringCase(4, "waiting_kuota", day(1), time.Time{}),
-		mockMonitoringCase(5, "matching_kelas", day(9), time.Time{}),
+		mockMonitoringCase(5, "matching_kelas", day(15), time.Time{}),
 		mockMonitoringCase(6, "onboarding_baru", day(20), time.Time{}),
 	}
 	report := computeOnboardingKPI(cases, nil, now)
@@ -43,7 +43,7 @@ func TestOnboardingMonitoringSLADenominatorAndCancel(t *testing.T) {
 	require.NotNil(t, report.SLARate)
 	require.InDelta(t, 33.3333, *report.SLARate, 0.01)
 	require.NotNil(t, report.AvgWaitingDays)
-	require.InDelta(t, 13.5, *report.AvgWaitingDays, 0.01)
+	require.InDelta(t, 12, *report.AvgWaitingDays, 0.01)
 	empty := computeOnboardingKPI(nil, nil, now)
 	require.Nil(t, empty.SLARate)
 	require.Nil(t, empty.AlertOnTimeRate)
@@ -52,9 +52,9 @@ func TestOnboardingMonitoringSLADenominatorAndCancel(t *testing.T) {
 
 func TestOnboardingMonitoringVacancyDenominatorAndPrivate(t *testing.T) {
 	anchor := time.Date(2026, 10, 1, 18, 0, 0, 0, onboardingWIB)
-	now := anchor.AddDate(0, 0, 10)
-	sentD5 := anchor.AddDate(0, 0, 5)
-	sentD9 := anchor.AddDate(0, 0, 9)
+	now := anchor.AddDate(0, 0, 5)
+	sentD5 := anchor.AddDate(0, 0, 2) // Fill phase: on time
+	sentD9 := anchor.AddDate(0, 0, 4) // Push phase: late
 	makeClass := func(id int64, tipe string, sent sql.NullTime) queries.OnboardingClassControlRow {
 		return queries.OnboardingClassControlRow{
 			KelasID: id, Tipe: tipe, TargetKuota: sql.NullInt64{Int64: 10, Valid: true},
@@ -118,7 +118,7 @@ func TestOnboardingMonitoringCaseWarningAndOverdueDeduplicated(t *testing.T) {
 	ctx := context.Background()
 	require.NoError(t, svc.AssignPIC(ctx, caseID, picID, 1))
 	now := time.Now().UTC()
-	reg12 := now.AddDate(0, 0, -12)
+	reg12 := now.AddDate(0, 0, -5) // H5: last three days before H+7
 	_, err := db.Exec("UPDATE onboarding_cases SET registered_at=?,deadline_at=? WHERE id=?", reg12, OnboardingDeadline(reg12), caseID)
 	require.NoError(t, err)
 	first, err := svc.TickOnboardingNotifications(ctx, now)
@@ -127,7 +127,7 @@ func TestOnboardingMonitoringCaseWarningAndOverdueDeduplicated(t *testing.T) {
 	again, err := svc.TickOnboardingNotifications(ctx, now)
 	require.NoError(t, err)
 	require.Zero(t, again.NotificationsCreated)
-	reg16 := now.AddDate(0, 0, -16)
+	reg16 := now.AddDate(0, 0, -9) // past H+7
 	_, err = db.Exec("UPDATE onboarding_cases SET registered_at=?,deadline_at=? WHERE id=?", reg16, OnboardingDeadline(reg16), caseID)
 	require.NoError(t, err)
 	overdue, err := svc.TickOnboardingNotifications(ctx, now)

@@ -17,7 +17,7 @@
   vacancy_required:boolean; vacancy_sent_at:string; can_send_alert:boolean;
   exception_approved:boolean; exception_reason:string; exception_approved_at:string;
   exception_approved_by:number; guru_confirmed:boolean; jadwal_confirmed:boolean;
-  can_start:boolean; is_active:boolean; vacancy_text:string;
+  can_start:boolean; is_active:boolean; vacancy_text:string; berjalan?:boolean;
  }
  interface ReadinessCounts {awaiting_onboarding:number;legacy_preassigned:number;candidate_data_complete:number;crm_payment_verified:number;crm_verification_unknown:number;active_teachers:number;confirmed_availability_guru:number;approved_teaching_level_guru:number;usable_teacher_count:number;active_classes_no_routine_slots:number;regular_classes_above_max:number}
  interface ReadinessIssue {code:string;severity:string;message:string}
@@ -256,7 +256,8 @@
        <div class="rounded-lg bg-neutral-50 p-2 dark:bg-white/5"><p class="text-lg font-semibold tabular-nums">{c.kapasitas}</p><p class="text-neutral-500">Maks.</p></div>
       </div>
       <p class="flex items-center gap-1 text-xs text-neutral-500"><CalendarClock size={13}/> Kandidat pertama {date(c.first_candidate_at)} · {c.kandidat_aktif} kasus aktif</p>
-      {#if !c.target_kuota}<p class="text-xs font-medium text-amber-700 dark:text-amber-300">Target kuota belum ditentukan oleh Super Admin. Saran awal: {c.suggested_target}.</p>
+      {#if c.berjalan}<p class="text-xs font-medium {c.jumlah_santri>10?'text-amber-700 dark:text-amber-300':'text-emerald-700 dark:text-emerald-300'}">Kelas sudah berjalan: santri baru langsung bergabung tanpa target kuota, selama kelas berisi maks 10 santri ({c.jumlah_santri}/10).</p>
+      {:else if !c.target_kuota}<p class="text-xs font-medium text-amber-700 dark:text-amber-300">Target kuota belum ditentukan oleh Super Admin. Saran awal: {c.suggested_target}.</p>
       {:else if c.kekurangan>0}<p class="text-xs font-medium text-amber-700 dark:text-amber-300">Kurang {c.kekurangan} dari target operasional.</p>
       {:else}<p class="text-xs font-medium text-emerald-700 dark:text-emerald-300">Target kuota terpenuhi.</p>{/if}
       <p class="text-xs text-neutral-500">Guru: {c.guru_confirmed?"Terkonfirmasi":"Belum"} · Jadwal: {c.jadwal_confirmed?"Ada":"Belum"} · Status: {c.can_start?"Siap dicek pada Kanban":"Belum siap"}</p>
@@ -266,16 +267,17 @@
            {#if !c.is_active}<p>Kelas belum aktif</p>{/if}
            {#if !c.guru_confirmed}<p>Guru belum ditetapkan</p>{/if}
            {#if !c.jadwal_confirmed}<p>Jadwal belum tersedia</p>{/if}
-           {#if !c.target_kuota}<p>Target kuota belum diatur</p>
+           {#if c.berjalan}{#if c.jumlah_santri>10}<p>Kelas berjalan sudah {c.jumlah_santri} santri (maks 10)</p>{/if}
+           {:else if !c.target_kuota}<p>Target kuota belum diatur</p>
            {:else if c.kekurangan>0 && !c.exception_approved}<p>Kuota kurang {c.kekurangan} dan belum ada exception</p>{/if}
-           {#if c.target_kuota>c.kapasitas}<p>Target melebihi kapasitas</p>{/if}
+           {#if !c.berjalan && c.target_kuota>c.kapasitas}<p>Target melebihi kapasitas</p>{/if}
          </div>
        {/if}
       {#if c.private}
        <p class="rounded-md bg-neutral-100 p-2 text-xs text-neutral-600 dark:bg-white/10 dark:text-neutral-300">Private: dikecualikan dari Vacancy Alert reguler.</p>
       {:else if c.vacancy_required}
        <div class="rounded-lg border border-amber-200 p-3 dark:border-amber-800">
-        <h3 class="text-xs font-semibold">Vacancy Alert {c.vacancy_sent_at?"· Sudah dicatat terkirim":c.day>=4?"· Perlu dikirim":"· Menunggu D4"}</h3>
+        <h3 class="text-xs font-semibold">Vacancy Alert {c.vacancy_sent_at?"· Sudah dicatat terkirim":c.day>=2?"· Perlu dikirim":"· Menunggu D2"}</h3>
         <textarea readonly rows="5" aria-label={"Teks Vacancy Alert "+c.nama} value={c.vacancy_text} class="mt-2 w-full rounded-md border border-neutral-200 bg-white p-2 text-xs dark:border-white/10 dark:bg-neutral-950"></textarea>
         <div class="mt-2 flex flex-wrap gap-2">
          <button type="button" class={btn} onclick={()=>copyText(c)}><ClipboardCopy size={13}/> Salin teks</button>

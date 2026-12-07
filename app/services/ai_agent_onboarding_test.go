@@ -23,9 +23,9 @@ func setupAIOnboarding(t *testing.T) *AIAgentService {
 	}
 	ctx := context.Background()
 	// Agent "now" is 2026-03-15 09:00 WIB.
-	require.NoError(t, OpenInitialOnboarding(ctx, s.querier, 1, 3, wibDate("2026-02-20 10:00"))) // H23 → terlambat 9 hari
-	require.NoError(t, OpenInitialOnboarding(ctx, s.querier, 2, 3, wibDate("2026-03-03 10:00"))) // H12 → rawan, sisa 2
-	require.NoError(t, OpenInitialOnboarding(ctx, s.querier, 4, 3, wibDate("2026-03-10 10:00"))) // H5 → dalam target
+	require.NoError(t, OpenInitialOnboarding(ctx, s.querier, 1, 3, wibDate("2026-02-20 10:00"))) // H23 → terlambat 16 hari (batas H+7)
+	require.NoError(t, OpenInitialOnboarding(ctx, s.querier, 2, 3, wibDate("2026-03-10 10:00"))) // H5 → rawan, sisa 2
+	require.NoError(t, OpenInitialOnboarding(ctx, s.querier, 4, 3, wibDate("2026-03-13 10:00"))) // H2 → dalam target
 	require.NoError(t, OpenInitialOnboarding(ctx, s.querier, 3, 3, wibDate("2026-03-01 10:00"))) // masuk kelas H9
 	for _, st := range []string{
 		`UPDATE onboarding_cases SET stage='matching_kelas' WHERE santri_id IN (1,2)`,
@@ -35,7 +35,7 @@ func setupAIOnboarding(t *testing.T) *AIAgentService {
 		_, err := db.Exec(st)
 		require.NoError(t, err, st)
 	}
-	_, err := db.Exec(`UPDATE onboarding_cases SET stage='masuk_kelas', actual_started_at=? WHERE santri_id=3`, wibDate("2026-03-10 08:00").UTC())
+	_, err := db.Exec(`UPDATE onboarding_cases SET stage='masuk_kelas', actual_started_at=? WHERE santri_id=3`, wibDate("2026-03-06 08:00").UTC())
 	require.NoError(t, err)
 	return s
 }
@@ -59,7 +59,7 @@ func casesByNama(t *testing.T, out map[string]any) map[string]map[string]any {
 	return res
 }
 
-func TestAIOnboardingDaftarComputesSLA14Hari(t *testing.T) {
+func TestAIOnboardingDaftarComputesSLA7Hari(t *testing.T) {
 	s := setupAIOnboarding(t)
 	out := decodeTool(t, s, "super_admin", "daftar_onboarding", `{}`)
 	require.EqualValues(t, 4, out["total"])
@@ -67,20 +67,20 @@ func TestAIOnboardingDaftarComputesSLA14Hari(t *testing.T) {
 
 	require.Equal(t, "terlambat", rows["Ahmad"]["status_sla"])
 	require.EqualValues(t, 23, rows["Ahmad"]["hari_ke"])
-	require.EqualValues(t, 9, rows["Ahmad"]["hari_terlambat"])
-	require.Equal(t, "2026-03-06", rows["Ahmad"]["batas_mulai_kelas"])
+	require.EqualValues(t, 16, rows["Ahmad"]["hari_terlambat"])
+	require.Equal(t, "2026-02-27", rows["Ahmad"]["batas_mulai_kelas"])
 
 	require.Equal(t, "rawan", rows["Budi"]["status_sla"])
 	require.EqualValues(t, 2, rows["Budi"]["sisa_hari_menuju_batas"])
 
 	require.Equal(t, "dalam_target", rows["Dewi"]["status_sla"])
-	require.EqualValues(t, 9, rows["Dewi"]["sisa_hari_menuju_batas"])
+	require.EqualValues(t, 5, rows["Dewi"]["sisa_hari_menuju_batas"])
 	require.Equal(t, "selasa-malam", rows["Dewi"]["jadwal_kode"])
 	require.Contains(t, rows["Dewi"]["jadwal_pilihan"], "Selasa")
 	require.Equal(t, "AdminKelas", rows["Dewi"]["pic"])
 
 	require.Equal(t, "masuk_kelas_tepat_waktu", rows["Citra"]["status_sla"])
-	require.EqualValues(t, 9, rows["Citra"]["lama_tunggu_sampai_mulai_hari"])
+	require.EqualValues(t, 5, rows["Citra"]["lama_tunggu_sampai_mulai_hari"])
 
 	// Filters reuse the dashboard definitions.
 	out = decodeTool(t, s, "admin_kelas", "daftar_onboarding", `{"status_sla":"terlambat"}`)
@@ -101,7 +101,7 @@ func TestAIOnboardingDaftarComputesSLA14Hari(t *testing.T) {
 func TestAIOnboardingRingkasanAndJadwal(t *testing.T) {
 	s := setupAIOnboarding(t)
 	out := decodeTool(t, s, "super_admin", "ringkasan_onboarding", `{}`)
-	require.Contains(t, out["aturan"], "H+14")
+	require.Contains(t, out["aturan"], "H+7")
 	require.EqualValues(t, 1, out["terlambat"].(map[string]any)["total"])
 	require.EqualValues(t, 1, out["rawan"].(map[string]any)["total"])
 	require.EqualValues(t, 1, out["per_tahap"].(map[string]any)["masuk_kelas"])

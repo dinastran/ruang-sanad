@@ -1,6 +1,7 @@
 package services
 
 import (
+	"fmt"
 	"sort"
 
 	"github.com/maulanashalihin/laju-go/app/queries"
@@ -141,9 +142,9 @@ func appendPlanningAlternativeMatches(result PlanningMatchResult, snap PlanningM
 				continue
 			}
 			option.CandidateIDs = ids
-			if option.Kind == "new_class" && len(ids) < 8 {
+			if option.Kind == "new_class" && len(ids) < option.MinimumToStart {
 				option.State = "needs_quota"
-				option.Reason = "Sisa demand utama kurang dari 8 setelah alternatif yang disetujui cocok ke kelas existing."
+				option.Reason = fmt.Sprintf("Sisa demand utama kurang dari %d setelah alternatif yang disetujui cocok ke kelas existing.", option.MinimumToStart)
 				option.TeacherOptions = nil
 			}
 			filtered = append(filtered, option)

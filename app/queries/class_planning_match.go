@@ -67,7 +67,7 @@ const planningDemandSQL = `SELECT s.id, s.angkatan_kelas, s.jenis_kelamin, s.lev
 FROM onboarding_cases oc
 JOIN santri s ON s.id = oc.santri_id
 JOIN leads l ON l.santri_id = s.id
-JOIN jadwal_penawaran jp ON jp.kode = l.jadwal_kode
+JOIN jadwal_penawaran jp ON jp.kode = l.jadwal_kode AND jp.sumber = 'manual'
 WHERE oc.stage IN ('matching_kelas','waiting_kuota')
 	AND s.status = 'aktif' AND s.kelas_id IS NULL
 	AND s.is_lengkap = 1 AND s.jenis_kelamin IN ('L','P')

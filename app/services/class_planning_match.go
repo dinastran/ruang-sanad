@@ -370,7 +370,7 @@ func PlanMatchingPreview(asOf string, snap PlanningMatchSnapshot) PlanningMatchR
 				Angkatan: g.angkatan, Gender: g.gender, Level: g.level,
 				Frequency: g.frequency, OfferCode: g.offer,
 				CandidateIDs:   append([]int64(nil), remaining[:n]...),
-				SeatsAvailable: space, MinimumToStart: 8, Slots: g.slots,
+				SeatsAvailable: space, MinimumToStart: minimalBukaKelas(g.gender, g.frequency), Slots: g.slots,
 				Reason: "Kelas existing cocok secara gender, level, angkatan, frekuensi, jadwal rutin dan belum memiliki pertemuan.",
 			})
 			primarySeatsReserved[k.ID] += n
@@ -390,15 +390,15 @@ func PlanMatchingPreview(asOf string, snap PlanningMatchSnapshot) PlanningMatchR
 				Angkatan: g.angkatan, Gender: g.gender, Level: g.level,
 				Frequency: g.frequency, OfferCode: g.offer,
 				CandidateIDs:   append([]int64(nil), remaining[:n]...),
-				SeatsAvailable: 10, MinimumToStart: 8, Slots: g.slots,
+				SeatsAvailable: 10, MinimumToStart: minimalBukaKelas(g.gender, g.frequency), Slots: g.slots,
 				Reason: "Belum ada kelas existing yang cocok dan memiliki kursi.",
 			}
 			teacherChoices := planningChoices(*g, snap, occupied)
 			option.TeacherOptions = teacherChoices
-			if n >= 8 {
+			if n >= option.MinimumToStart {
 				if len(teacherChoices) > 0 {
 					option.State = "ready_preview"
-					option.Reason = "Demand terverifikasi minimal 8; guru memiliki availability terkonfirmasi, kompetensi level dan tidak bentrok berdasarkan jadwal rutin yang diketahui."
+					option.Reason = fmt.Sprintf("Demand terverifikasi minimal %d; guru", option.MinimumToStart) + " memiliki availability terkonfirmasi, kompetensi level dan tidak bentrok berdasarkan jadwal rutin yang diketahui."
 					winner := teacherChoices[0].GuruID
 					occupied[winner] = append(occupied[winner], g.slots...)
 				} else {
@@ -406,7 +406,7 @@ func PlanMatchingPreview(asOf string, snap PlanningMatchSnapshot) PlanningMatchR
 					option.Reason = "Demand cukup, tetapi tidak ada guru yang lolos cek availability, kompetensi, beban dan konflik jadwal."
 				}
 			} else {
-				option.Reason = "Demand terverifikasi kurang dari 8; jangan aktivasi tanpa exception yang disetujui."
+				option.Reason = fmt.Sprintf("Demand terverifikasi kurang dari %d; jangan aktivasi tanpa exception yang disetujui.", option.MinimumToStart)
 			}
 			result.Suggestions = append(result.Suggestions, option)
 			remaining = remaining[n:]
