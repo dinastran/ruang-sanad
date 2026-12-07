@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -99,7 +100,55 @@ func (s *OnboardingService) BoardFiltered(ctx context.Context, page int64, filte
 		}
 		result.Cases = append(result.Cases, card)
 	}
+	if err := s.isiSaranKelas(ctx, result.Cases); err != nil {
+		return models.OnboardingBoard{}, err
+	}
 	return result, nil
+}
+
+// isiSaranKelas suggests running classes for santri who chose a running-class
+// slot and have no class yet: same level first, then the fuller class, so
+// classes fill up instead of spreading thin.
+func (s *OnboardingService) isiSaranKelas(ctx context.Context, cards []models.OnboardingBoardCard) error {
+	perlu := false
+	for _, c := range cards {
+		if c.KelasID == 0 && strings.HasPrefix(c.JadwalKode, kelasBerjalanKodePrefix) {
+			perlu = true
+			break
+		}
+	}
+	if !perlu {
+		return nil
+	}
+	slots, err := NewJadwalPenawaranService(s.querier).kelasBerjalanSlots(ctx)
+	if err != nil {
+		return err
+	}
+	for i := range cards {
+		c := &cards[i]
+		slot := slots[c.JadwalKode]
+		if c.KelasID != 0 || slot == nil {
+			continue
+		}
+		saran := make([]models.JadwalKelasBerjalanItem, 0, len(slot.kelas))
+		for _, k := range slot.kelas {
+			if k.Sisa > 0 {
+				saran = append(saran, k)
+			}
+		}
+		sort.SliceStable(saran, func(a, b int) bool {
+			sa, sb := saran[a].Level == c.Level, saran[b].Level == c.Level
+			if sa != sb {
+				return sa
+			}
+			return saran[a].Terisi > saran[b].Terisi
+		})
+		if len(saran) > 5 {
+			saran = saran[:5]
+		}
+		c.SaranKelas = saran
+	}
+	return nil
 }
 
 func (s *OnboardingService) Activity(ctx context.Context, id int64) ([]models.OnboardingActivityItem, error) {
@@ -206,6 +255,13 @@ func validateOnboardingClassReady(ctx context.Context, q *queries.Querier, kelas
 	}
 	if err != nil {
 		return err
+	}
+	if control.Berjalan {
+		// Joining a running class needs no quota target, only a free seat.
+		if control.JumlahSantri > kelasBerjalanMaks {
+			return onboardingInputError(fmt.Sprintf("kelas berjalan sudah %d santri (maks %d); pilih kelas lain", control.JumlahSantri, kelasBerjalanMaks))
+		}
+		return nil
 	}
 	if !control.TargetKuota.Valid {
 		return onboardingInputError("target kuota belum dikonfigurasi oleh Super Admin")

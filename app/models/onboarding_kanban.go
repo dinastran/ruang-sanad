@@ -32,6 +32,9 @@ type OnboardingBoardCard struct {
 	JenisKelamin    string `json:"jenis_kelamin"`
 	Domisili        string `json:"domisili"`
 	JadwalKode      string `json:"jadwal_kode,omitempty"`
+	// SaranKelas: running classes with a free seat in the slot the santri
+	// chose (jadwal kelas berjalan), for a santri not placed yet.
+	SaranKelas []JadwalKelasBerjalanItem `json:"saran_kelas,omitempty"`
 }
 
 type OnboardingPICOption struct {

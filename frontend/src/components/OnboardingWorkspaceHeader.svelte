@@ -34,7 +34,7 @@
     <div>
       <p class="text-xs font-semibold uppercase tracking-wide text-gold-700 dark:text-gold-300">Akademik / Onboarding</p>
       <h1 class="mt-1 text-2xl font-semibold text-neutral-950 dark:text-white">Manajemen Onboarding</h1>
-      <p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Proses santri baru, kesiapan kelas, dan SLA 14 hari dalam satu workspace.</p>
+      <p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Proses santri baru, kesiapan kelas, dan SLA H+7 dalam satu workspace.</p>
     </div>
     <button
       type="button"

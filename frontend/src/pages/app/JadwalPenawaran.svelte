@@ -28,6 +28,9 @@
 		sisa_akhwat: number;
 		tanpa_gender: number;
 		tidak_sesuai: number;
+		/** "manual" = kelas baru; "kelas_berjalan" = otomatis dari kelas Reguler level I/II yang sudah berjalan. */
+		sumber: string;
+		kelas?: { kelas_id: number; nama: string; level: string; terisi: number; sisa: number }[];
 	}
 	/** "" = ikhwan & akhwat, "L" = khusus ikhwan, "P" = khusus akhwat. */
 	type Gender = "" | "L" | "P";
@@ -252,7 +255,7 @@
 	<div class="{card} {j.is_buka ? '' : 'opacity-70'}">
 		<div class="flex flex-wrap items-start justify-between gap-2">
 			<div class="min-w-0">
-				<p class="font-semibold text-neutral-900 dark:text-white">{j.label}</p>
+				<p class="flex flex-wrap items-center gap-2 font-semibold text-neutral-900 dark:text-white">{j.label}{#if j.sumber === "kelas_berjalan"}<span class="rounded-full bg-brand-400/15 px-2 py-0.5 text-[11px] font-semibold text-brand-700 dark:text-brand-300">Kelas berjalan</span>{/if}</p>
 				<p class="mt-0.5 text-xs text-neutral-500">{j.frekuensi}x sepekan · {j.level ? `Level ${j.level}` : "Semua level"} · <span class="font-mono">{j.kode}</span></p>
 				{#if j.catatan}<p class="mt-1 text-xs text-neutral-600 dark:text-neutral-400">{j.catatan}</p>{/if}
 			</div>
@@ -270,6 +273,25 @@
 		{/if}
 		{#if j.tidak_sesuai > 0}<p class="mt-2 text-xs text-warning">{j.tidak_sesuai} lead {j.gender === "L" ? "akhwat" : "ikhwan"} terverifikasi memilih jadwal ini. Tidak terhitung di kuota; pindahkan ke jadwal yang sesuai.</p>{/if}
 		{#if j.tanpa_gender > 0}<p class="mt-2 text-xs text-warning">{j.tanpa_gender} lead terverifikasi belum diisi ikhwan/akhwat, jadi belum terhitung di kuota.</p>{/if}
+		{#if j.sumber === "kelas_berjalan"}
+			{#if j.kelas?.length}
+				<details class="mt-2 text-xs">
+					<summary class="cursor-pointer text-neutral-600 dark:text-neutral-400">{j.kelas.length} kelas · maks 10 santri per kelas</summary>
+					<ul class="mt-1.5 space-y-1">
+						{#each j.kelas as k (k.kelas_id)}
+							<li class="flex justify-between gap-2"><a class="truncate text-brand-700 hover:underline dark:text-brand-300" href="/app/kelas/{k.kelas_id}">{k.nama}</a><span class="shrink-0 tabular-nums text-neutral-500">Level {k.level} · {k.terisi}/10{k.sisa === 0 ? " · penuh" : ""}</span></li>
+						{/each}
+					</ul>
+				</details>
+			{:else}
+				<p class="mt-2 text-xs text-neutral-500">Tidak ada kelas berjalan yang cocok lagi; jadwal ini tidak ditawarkan.</p>
+			{/if}
+			{#if canEdit}
+				<div class="mt-3 flex flex-wrap gap-2">
+					<button type="button" class={btnGhost} disabled={busy} onclick={() => toggleBuka(j)}>{j.is_buka ? "Tutup" : "Buka"}</button>
+				</div>
+			{/if}
+		{:else}
 		<p class="mt-2 text-xs text-neutral-500">Periode sejak {formatDateTime(j.periode_mulai)}</p>
 		{#if canEdit}
 			<div class="mt-3 flex flex-wrap gap-2">
@@ -278,6 +300,7 @@
 				<button type="button" class={btnGhost} disabled={busy} onclick={() => periodeBaru(j)}>Periode baru</button>
 				<button type="button" class="{btnGhost} !text-error" disabled={busy} onclick={() => hapus(j)}>Hapus</button>
 			</div>
+		{/if}
 		{/if}
 	</div>
 {/snippet}
@@ -331,7 +354,7 @@
 	<div class="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-5">
 		<div>
 			<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white tracking-tight">Jadwal Penawaran</h1>
-			<p class="mt-1 max-w-3xl text-sm text-neutral-600 dark:text-neutral-400">Jadwal yang ditawarkan CS AI ke calon santri, terpisah untuk ikhwan dan akhwat. Kursi terhitung terisi saat pembayaran diverifikasi. Jadwal penuh atau ditutup tidak ditawarkan.</p>
+			<p class="mt-1 max-w-3xl text-sm text-neutral-600 dark:text-neutral-400">Jadwal yang ditawarkan CS AI ke calon santri, terpisah untuk ikhwan dan akhwat. Kursi terhitung terisi saat pembayaran diverifikasi. Jadwal penuh atau ditutup tidak ditawarkan. Jadwal <strong>Kelas berjalan</strong> dibuat otomatis dari kelas Reguler level I/II yang sudah berjalan (maks 10 santri per kelas, level campur) dan ditawarkan lebih dulu agar santri baru bisa mulai kelas dalam H+7.</p>
 		</div>
 		{#if props.flash?.success}<div class="rounded-xl border border-success/20 bg-success/10 px-4 py-3 text-sm font-medium text-success">{props.flash.success}</div>{/if}
 		{#if props.flash?.error}<div class="rounded-xl border border-error/20 bg-error/10 px-4 py-3 text-sm font-medium text-error">{props.flash.error}</div>{/if}

@@ -354,6 +354,7 @@ type JadwalPenawaran struct {
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	Gender         string
+	Sumber         string
 }
 
 type JadwalPertemuan struct {

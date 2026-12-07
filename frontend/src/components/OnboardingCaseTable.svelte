@@ -5,6 +5,9 @@
     registered_at: string; deadline_at: string; actual_started_at?: string;
     kelas_id: number; kelas_nama: string;
     angkatan: string; level: string; tipe: string; frekuensi: string; jenis_kelamin: string; domisili: string;
+    jadwal_kode?: string;
+    /** Kelas berjalan dengan kursi kosong di jadwal yang dipilih santri (belum ditempatkan). */
+    saran_kelas?: { kelas_id: number; nama: string; level: string; terisi: number; sisa: number }[];
   }
   export type OnboardingSortKey = "nama" | "angkatan" | "registered" | "stage" | "deadline";
 </script>

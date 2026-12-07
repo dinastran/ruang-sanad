@@ -49,7 +49,7 @@
    <div class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-neutral-900">
     <p class="flex items-center gap-2 text-sm text-neutral-500"><Bell size={16}/> Vacancy Alert Tepat Waktu</p>
     <p class={"mt-3 font-semibold tabular-nums "+(report.alert_on_time_rate===null?"text-lg":"text-3xl")}>{rate(report.alert_on_time_rate)}</p>
-    <p class="mt-2 text-xs text-neutral-500">{fmt(report.alert_on_time)} tepat waktu dari {fmt(report.alert_due)} kewajiban matang (D8+)</p>
+    <p class="mt-2 text-xs text-neutral-500">{fmt(report.alert_on_time)} tepat waktu dari {fmt(report.alert_due)} kewajiban matang (D4+)</p>
    </div>
    <div class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-neutral-900">
     <p class="flex items-center gap-2 text-sm text-neutral-500"><CalendarClock size={16}/> Rata-rata Waktu Tunggu</p>
@@ -70,7 +70,7 @@
      <div class="rounded-lg bg-amber-50 p-4 dark:bg-amber-500/10">
       <p class="flex items-center gap-2 text-xs text-amber-800 dark:text-amber-200"><CalendarClock size={14}/> Mendekati deadline</p>
       <p class="mt-2 text-2xl font-semibold tabular-nums text-amber-900 dark:text-amber-100">{fmt(report.at_risk)}</p>
-      <p class="mt-1 text-xs text-amber-800 dark:text-amber-200">Kasus aktif sejak D11 sebelum deadline</p>
+      <p class="mt-1 text-xs text-amber-800 dark:text-amber-200">Kasus aktif di 3 hari terakhir sebelum deadline</p>
      </div>
      <div class="rounded-lg bg-red-50 p-4 dark:bg-red-500/10">
       <p class="flex items-center gap-2 text-xs text-red-800 dark:text-red-200"><TriangleAlert size={14}/> Overdue</p>
@@ -86,15 +86,15 @@
      <div class="rounded-lg bg-amber-50 p-4 dark:bg-amber-500/10">
       <p class="text-xs text-amber-800 dark:text-amber-200">Belum dicatat terkirim</p>
       <p class="mt-2 text-2xl font-semibold tabular-nums text-amber-900 dark:text-amber-100">{fmt(report.alert_pending)}</p>
-      <p class="mt-1 text-xs text-amber-800 dark:text-amber-200">Kelas non-Private di bawah target, D4+</p>
+      <p class="mt-1 text-xs text-amber-800 dark:text-amber-200">Kelas baru non-Private di bawah target, D2+</p>
      </div>
      <div class="rounded-lg bg-red-50 p-4 dark:bg-red-500/10">
       <p class="text-xs text-red-800 dark:text-red-200">Tidak tepat waktu</p>
       <p class="mt-2 text-2xl font-semibold tabular-nums text-red-900 dark:text-red-100">{fmt(report.alert_late)}</p>
-      <p class="mt-1 text-xs text-red-800 dark:text-red-200">Belum terkirim / terkirim di luar D4–D7, pada D8+</p>
+      <p class="mt-1 text-xs text-red-800 dark:text-red-200">Belum terkirim / terkirim di luar D2–D3, pada D4+</p>
      </div>
     </div>
-    <p class="mt-4 text-xs text-neutral-500">Kepatuhan dihitung untuk kewajiban yang telah mencapai D8. Kelas Private dikecualikan; pengiriman WhatsApp tidak dilakukan otomatis.</p>
+    <p class="mt-4 text-xs text-neutral-500">Kepatuhan dihitung untuk kewajiban yang telah mencapai D4. Kelas Private dan kelas berjalan dikecualikan; pengiriman WhatsApp tidak dilakukan otomatis.</p>
    </div>
   </section>
 
@@ -110,6 +110,6 @@
    </div>
    <p class="mt-3 text-xs text-neutral-500">Batal: {fmt(report.cancelled)} kasus. Pembatalan tidak dihitung sebagai keberhasilan SLA dan dilaporkan terpisah.</p>
   </section>
-  <p class="text-xs leading-relaxed text-neutral-500">Definisi: SLA tepat waktu = tanggal mulai aktual sebelum akhir D14; denominator mencakup kasus selesai atau yang sudah melewati deadline, tidak termasuk Batal. Tulisan "Belum ada data" berarti denominator belum tersedia. Kepatuhan Vacancy Alert dinilai berdasarkan kelas yang pernah dicatat mengirim alert atau masih di bawah target pada D8+. Jika kelas sudah memenuhi kuota tanpa catatan alert sebelum D8, riwayat kewajibannya tidak dapat direkonstruksi dari skema saat ini.</p>
+  <p class="text-xs leading-relaxed text-neutral-500">Definisi: SLA tepat waktu = tanggal mulai aktual sebelum akhir batas (H7; kasus lama H14); denominator mencakup kasus selesai atau yang sudah melewati deadline, tidak termasuk Batal. Tulisan "Belum ada data" berarti denominator belum tersedia. Kepatuhan Vacancy Alert dinilai berdasarkan kelas yang pernah dicatat mengirim alert atau masih di bawah target pada D4+. Jika kelas sudah memenuhi kuota tanpa catatan alert sebelum D4, riwayat kewajibannya tidak dapat direkonstruksi dari skema saat ini.</p>
  </div>
 </AppLayout>

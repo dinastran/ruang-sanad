@@ -12,7 +12,7 @@ import (
 )
 
 // Onboarding & jadwal penawaran tools: santri who just closed must be in a
-// running class by H+14 (registration date in WIB = H0, see
+// running class by H+7 (registration date in WIB = H0, see
 // OnboardingDeadline). These tools expose that SLA, the class quota board and
 // the quota of each offered schedule so the AI can reason about both together.
 
@@ -24,11 +24,8 @@ var (
 )
 
 // OnboardingTargetHari is the maximum number of days between closing
-// (registration) and the first class: the deadline is the start of H+15.
-const OnboardingTargetHari = 14
-
-// onboardingRawanHari mirrors the at_risk filter: H11 onward is the alert period.
-const onboardingRawanHari = 11
+// (registration) and the first class for new cases (see OnboardingBatasHari).
+const OnboardingTargetHari = OnboardingBatasHari
 
 // aiOnboardingMaksHalamanAgregat caps the pages read when aggregating running
 // cases per schedule (100 cases per page).
@@ -53,8 +50,9 @@ var aiOnboardingTahapLabel = map[string]string{
 	"batal":           "Batal",
 }
 
-const aiOnboardingAturan = "Target: santri yang closing (terdaftar) harus sudah mulai kelas paling lambat H+14. " +
-	"Tanggal daftar (WIB) = H0; batas = akhir H14. Belum masuk kelas di H11–H14 = rawan; lewat H14 = terlambat. " +
+const aiOnboardingAturan = "Target: santri yang closing (terdaftar) harus sudah mulai kelas paling lambat H+7 (kasus yang dibuka sebelum aturan ini tetap H+14 sesuai batas tersimpan). " +
+	"Tanggal daftar (WIB) = H0; batas = akhir H7. Belum masuk kelas di 3 hari terakhir sebelum batas (H5–H7) = rawan; lewat batas = terlambat. " +
+	"Jalur tercepat: masukkan ke kelas Reguler level I/II yang sudah berjalan dengan jadwal & gender sama (maks 10 santri per kelas). " +
 	"SLA tepat waktu = tahap masuk_kelas dengan tanggal mulai aktual sebelum batas."
 
 func (s *AIAgentService) onboardingTools() []AITool {
@@ -63,10 +61,10 @@ func (s *AIAgentService) onboardingTools() []AITool {
 		tools = append(tools,
 			AITool{
 				Name:  "ringkasan_onboarding",
-				Title: "Ringkasan onboarding santri baru (target mulai kelas H+14)",
-				Description: "Kondisi onboarding mahasantri yang baru closing: KPI SLA mulai kelas maksimal 14 hari sejak daftar, jumlah per tahap, " +
-					"daftar santri terlambat (lewat H14) dan rawan (H11–H14) beserta kelas/jadwal pilihan/PIC, serta kelas yang kuotanya masih kurang. " +
-					"Pakai ini PERTAMA untuk pertanyaan seperti \"siapa santri baru yang belum masuk kelas?\" atau \"apakah target 14 hari tercapai?\".",
+				Title: "Ringkasan onboarding santri baru (target mulai kelas H+7)",
+				Description: "Kondisi onboarding mahasantri yang baru closing: KPI SLA mulai kelas maksimal 7 hari sejak daftar, jumlah per tahap, " +
+					"daftar santri terlambat (lewat batas H7) dan rawan (H5–H7) beserta kelas/jadwal pilihan/PIC, serta kelas yang kuotanya masih kurang. " +
+					"Pakai ini PERTAMA untuk pertanyaan seperti \"siapa santri baru yang belum masuk kelas?\" atau \"apakah target 7 hari tercapai?\".",
 				InputSchema: aiSchema(map[string]any{
 					"batas": aiIntProp("Jumlah maksimal baris per daftar terlambat/rawan (default 25).", 1, 100),
 				}),
@@ -76,10 +74,10 @@ func (s *AIAgentService) onboardingTools() []AITool {
 			AITool{
 				Name:  "daftar_onboarding",
 				Title: "Daftar kasus onboarding",
-				Description: "Daftar lengkap kasus onboarding per santri: tahap, tanggal daftar, batas H14, hari ke-berapa, sisa hari, status SLA, " +
+				Description: "Daftar lengkap kasus onboarding per santri: tahap, tanggal daftar, batas mulai kelas, hari ke-berapa, sisa hari, status SLA, " +
 					"kelas, jadwal penawaran yang dipilih saat closing, dan PIC. Filter status SLA, tahap, kelas, angkatan, PIC, atau nama. Berhalaman (100 per halaman).",
 				InputSchema: aiSchema(map[string]any{
-					"status_sla": aiEnumProp("terlambat = lewat H14 belum masuk kelas; rawan = H11–H14 belum masuk kelas.", "terlambat", "rawan"),
+					"status_sla": aiEnumProp("terlambat = lewat batas belum masuk kelas; rawan = 3 hari terakhir sebelum batas (H5–H7) belum masuk kelas.", "terlambat", "rawan"),
 					"tahap":      aiEnumProp("Tahap Kanban. berjalan = semua kecuali masuk_kelas dan batal.", append([]string{"berjalan"}, aiOnboardingTahap...)...),
 					"kelas_id":   aiIntProp("Hanya santri di kelas ini.", 1, 1<<31-1),
 					"angkatan":   aiProp("string", "Angkatan persis."),
@@ -95,7 +93,7 @@ func (s *AIAgentService) onboardingTools() []AITool {
 				Name:  "kuota_kelas_onboarding",
 				Title: "Kontrol kuota kelas onboarding",
 				Description: "Kelas yang menampung santri onboarding: target kuota operasional, santri terisi, kekurangan, kandidat aktif, " +
-					"fase kelas sejak kandidat pertama (Matching H0–3, Fill H4–7, Push H8–10, Resolve H11–13, Start H14, Overdue >H14), " +
+					"fase kelas sejak kandidat pertama (Matching H0–1, Fill H2–3, Push H4–5, Resolve H6, Start H7, Overdue >H7; kelas yang sudah berjalan berfase Berjalan dan tidak butuh target kuota), " +
 					"status vacancy alert, dan kesiapan mulai (guru, jadwal, kuota). Berhalaman (24 per halaman).",
 				InputSchema: aiSchema(map[string]any{
 					"status":  aiEnumProp("perlu_target = target kuota belum diisi; kurang = santri < target; siap = siap mulai.", "perlu_target", "kurang", "siap"),
@@ -113,7 +111,7 @@ func (s *AIAgentService) onboardingTools() []AITool {
 			Title: "Jadwal penawaran & sisa kuota",
 			Description: "Jadwal kelas yang ditawarkan CS ke calon santri: hari, jam, level, untuk ikhwan/akhwat, kuota per gender, kursi terisi, sisa, " +
 				"dan status buka/penuh. Kursi terisi = lead terverifikasi bayar sejak periode_mulai + sesi bayar online aktif. " +
-				"Untuk Admin, juga jumlah santri onboarding yang memilih jadwal itu dan belum masuk kelas (beserta hari tertua menuju batas H14). " +
+				"Untuk Admin, juga jumlah santri onboarding yang memilih jadwal itu dan belum masuk kelas (beserta hari tertua menuju batas H7). Jadwal bersumber kelas_berjalan (kode kb-...) = gabungan kelas Reguler level I/II yang sudah berjalan, kursi = 10 per kelas dikurangi isi. " +
 				"Juga usulan jadwal baru dari CS AI (waktu yang diminta calon santri tetapi belum ada jadwalnya) beserta jumlah peminat; Admin Kelas yang membuka atau menolaknya.",
 			InputSchema: aiSchema(map[string]any{
 				"gender":     aiEnumProp("L = ikhwan, P = akhwat. Kosong = semua.", "L", "P"),
@@ -171,15 +169,18 @@ func aiOnboardingEval(c models.OnboardingBoardCard, now time.Time) aiOnboardingS
 		}
 		return st
 	}
+	// The last allowed day comes from the case's own deadline: cases opened
+	// before the H+7 rule keep H+14.
+	batas := onboardingCalendarDays(reg, deadline) - 1
 	if !now.Before(deadline) {
-		late := st.HariKe - OnboardingTargetHari
+		late := st.HariKe - batas
 		st.HariTerlambat = &late
 		st.StatusSLA = "terlambat"
 		return st
 	}
-	sisa := OnboardingTargetHari - st.HariKe
+	sisa := batas - st.HariKe
 	st.SisaHari = &sisa
-	if st.HariKe >= onboardingRawanHari {
+	if onboardingRawan(deadline, now) {
 		st.StatusSLA = "rawan"
 	} else {
 		st.StatusSLA = "dalam_target"
@@ -221,7 +222,7 @@ func (s *AIAgentService) onboardingRow(p *models.AIPrincipal, c models.Onboardin
 		"tahap":          c.Stage,
 		"tahap_label":    aiOnboardingTahapLabel[c.Stage],
 		"tanggal_daftar": reg.In(onboardingWIB).Format("2006-01-02"),
-		// Deadline is the exclusive start of H+15; the last allowed day is H+14.
+		// Deadline is the exclusive start of the day after the last allowed day.
 		"batas_mulai_kelas": deadline.In(onboardingWIB).AddDate(0, 0, -1).Format("2006-01-02"),
 		"hari_ke":           st.HariKe,
 		"status_sla":        st.StatusSLA,
@@ -492,7 +493,7 @@ func (s *AIAgentService) toolKuotaKelasOnboarding(ctx context.Context, p *models
 	}
 	out := aiPageInfo(board.Total, page, board.PageSize, len(rows))
 	out["data_per"] = aiWIB(s.now())
-	out["keterangan"] = "Fase dihitung dari tanggal kandidat pertama kelas (WIB): Matching H0–3, Fill H4–7, Push H8–10, Resolve H11–13, Start H14, Overdue >H14. " +
+	out["keterangan"] = "Fase dihitung dari tanggal kandidat pertama kelas (WIB): Matching H0–1, Fill H2–3, Push H4–5, Resolve H6, Start H7, Overdue >H7; kelas berjalan tidak memakai fase kuota. " +
 		"Vacancy alert wajib mulai H4 bila santri < target. Kelas Private tidak memakai target kuota."
 	out["kelas"] = rows
 	out["link"] = aiLink(p, "/app/onboarding/classes")

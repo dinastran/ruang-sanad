@@ -12,6 +12,14 @@ import (
 	"github.com/maulanashalihin/laju-go/app/queries"
 )
 
+// Class phases for the H+7 target: Matching H0-1, Fill H2-3 (vacancy alert),
+// Push H4-5 (CS/Marketing follow-up), Resolve H6 (exception), Start H7.
+const (
+	onboardingFaseFill    = 2
+	onboardingFasePush    = 4
+	onboardingFaseResolve = 6
+)
+
 // Class phase is computed from the immutable first-candidate date in WIB.
 // These are class phases, not the individual santri SLA or manual Kanban stages.
 func OnboardingClassPhase(firstCandidate, now time.Time) (int, string) {
@@ -24,15 +32,15 @@ func OnboardingClassPhase(firstCandidate, now time.Time) (int, string) {
 		day = 0
 	}
 	switch {
-	case day <= 3:
+	case day < onboardingFaseFill:
 		return day, "Matching"
-	case day <= 7:
+	case day < onboardingFasePush:
 		return day, "Fill"
-	case day <= 10:
+	case day < onboardingFaseResolve:
 		return day, "Push"
-	case day <= 13:
+	case day < OnboardingBatasHari:
 		return day, "Resolve"
-	case day == 14:
+	case day == OnboardingBatasHari:
 		return day, "Start"
 	default:
 		return day, "Overdue"
@@ -42,13 +50,23 @@ func OnboardingClassPhase(firstCandidate, now time.Time) (int, string) {
 func onboardingIsPrivate(tipe string) bool {
 	return strings.EqualFold(strings.TrimSpace(tipe), "Private")
 }
-func suggestedQuota(tipe string, capacity int64) int64 {
+
+// suggestedQuotaKelas is the suggested target for a new class: the minimum to
+// start a 1x/pekan class (5 ikhwan, 6 akhwat), 10 otherwise, 1 for Private.
+func suggestedQuotaKelas(r queries.OnboardingClassControlRow) int64 {
 	suggestion := int64(10)
-	if onboardingIsPrivate(tipe) {
-		suggestion = 1
+	frek := planningFrequency(r.Frekuensi)
+	if frek == 0 && strings.HasPrefix(strings.ToLower(strings.TrimSpace(r.Frekuensi)), "1x") {
+		frek = 1
 	}
-	if capacity < suggestion {
-		suggestion = capacity
+	switch {
+	case onboardingIsPrivate(r.Tipe):
+		suggestion = 1
+	case frek == 1:
+		suggestion = int64(minimalBukaKelas(r.JenisKelamin, 1))
+	}
+	if r.Kapasitas < suggestion {
+		suggestion = r.Kapasitas
 	}
 	return suggestion
 }
@@ -58,26 +76,34 @@ func quotaRowToModel(r queries.OnboardingClassControlRow, now time.Time) models.
 		anchor = r.FirstCandidateAt.Time
 	}
 	day, phase := OnboardingClassPhase(anchor, now)
+	if r.Berjalan {
+		phase = "Berjalan"
+	}
 	private := onboardingIsPrivate(r.Tipe)
 	target := r.TargetKuota.Int64
 	gap := target - r.JumlahSantri
 	if gap < 0 {
 		gap = 0
 	}
-	need := !private && target > 0 && r.JumlahSantri < target
+	need := !private && !r.Berjalan && target > 0 && r.JumlahSantri < target
 	approved := r.ExceptionApprovedAt.Valid
 	ready := r.IsAktif == 1 && r.GuruID.Valid && strings.TrimSpace(r.Jadwal) != "" &&
 		target > 0 && target <= r.Kapasitas && (r.JumlahSantri >= target || approved)
+	if r.Berjalan {
+		// A running class takes new santri while it stays within the limit.
+		gap = 0
+		ready = r.IsAktif == 1 && r.GuruID.Valid && strings.TrimSpace(r.Jadwal) != "" && r.JumlahSantri <= kelasBerjalanMaks
+	}
 	out := models.OnboardingQuotaClass{
 		KelasID: r.KelasID, Nama: r.KelasNama, Tipe: r.Tipe, Private: private,
 		Kapasitas: r.Kapasitas, JumlahSantri: r.JumlahSantri, KandidatAktif: r.KandidatAktif,
-		TargetKuota: target, SuggestedTarget: suggestedQuota(r.Tipe, r.Kapasitas), Kekurangan: gap,
+		TargetKuota: target, SuggestedTarget: suggestedQuotaKelas(r), Kekurangan: gap,
 		FirstCandidateAt: anchor.In(onboardingWIB).Format(time.RFC3339),
-		Day:              day, Phase: phase, VacancyRequired: need, CanSendAlert: need && day >= 4 && !r.VacancyAlertSentAt.Valid,
+		Day:              day, Phase: phase, VacancyRequired: need, CanSendAlert: need && day >= onboardingFaseFill && !r.VacancyAlertSentAt.Valid,
 		ExceptionApproved: approved, ExceptionReason: r.ExceptionReason,
 		ExceptionApprovedBy: r.ExceptionApprovedBy.Int64,
 		GuruConfirmed:       r.GuruID.Valid, JadwalConfirmed: strings.TrimSpace(r.Jadwal) != "",
-		IsActive: r.IsAktif == 1, CanStart: ready,
+		IsActive: r.IsAktif == 1, CanStart: ready, Berjalan: r.Berjalan,
 	}
 	if r.VacancyAlertSentAt.Valid {
 		out.VacancySentAt = r.VacancyAlertSentAt.Time.In(onboardingWIB).Format(time.RFC3339)
@@ -298,17 +324,17 @@ func (s *OnboardingService) ClassAction(ctx context.Context, kelasID, actorID in
 	affected := int64(1)
 	switch action {
 	case "vacancy_sent":
-		if onboardingIsPrivate(r.Tipe) || day < 4 || r.JumlahSantri >= r.TargetKuota.Int64 {
-			return onboardingInputError("Vacancy Alert hanya untuk kelas non-private di bawah kuota sejak D4")
+		if onboardingIsPrivate(r.Tipe) || r.Berjalan || day < onboardingFaseFill || r.JumlahSantri >= r.TargetKuota.Int64 {
+			return onboardingInputError(fmt.Sprintf("Vacancy Alert hanya untuk kelas baru non-private di bawah kuota sejak D%d", onboardingFaseFill))
 		}
 		affected, err = q.MarkOnboardingVacancySent(ctx, kelasID, now)
 	case "cs_followup", "marketing_followup":
-		if onboardingIsPrivate(r.Tipe) || day < 8 || r.JumlahSantri >= r.TargetKuota.Int64 {
-			return onboardingInputError("tindak lanjut Push hanya untuk kelas non-private di bawah kuota sejak D8")
+		if onboardingIsPrivate(r.Tipe) || r.Berjalan || day < onboardingFasePush || r.JumlahSantri >= r.TargetKuota.Int64 {
+			return onboardingInputError(fmt.Sprintf("tindak lanjut Push hanya untuk kelas baru non-private di bawah kuota sejak D%d", onboardingFasePush))
 		}
 	case "exception_approved":
-		if day < 11 || r.JumlahSantri >= r.TargetKuota.Int64 {
-			return onboardingInputError("exception hanya untuk kelas di bawah target pada D11 atau setelahnya")
+		if r.Berjalan || day < onboardingFaseResolve || r.JumlahSantri >= r.TargetKuota.Int64 {
+			return onboardingInputError(fmt.Sprintf("exception hanya untuk kelas baru di bawah target pada D%d atau setelahnya", onboardingFaseResolve))
 		}
 		affected, err = q.SetOnboardingException(ctx, kelasID, actorID, note, now)
 	case "exception_revoked":

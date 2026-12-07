@@ -13,12 +13,28 @@ const OnboardingStageBaru = "onboarding_baru"
 
 var onboardingWIB = time.FixedZone("WIB", 7*60*60)
 
-// OnboardingDeadline is the exclusive midnight boundary after Day 14.
-// Registration calendar date in WIB is Day 0.
+// OnboardingBatasHari: a new santri must start class by the end of H+7
+// (registration calendar date in WIB is H0). Cases opened before this rule
+// keep the deadline stored on them (H+14).
+const OnboardingBatasHari = 7
+
+// onboardingRawanHari is the at-risk window: the last days before a deadline.
+const onboardingRawanHari = 3
+
+// OnboardingDeadline is the exclusive midnight boundary after the last day.
 func OnboardingDeadline(registeredAt time.Time) time.Time {
 	local := registeredAt.In(onboardingWIB)
 	midnight := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, onboardingWIB)
-	return midnight.AddDate(0, 0, 15).UTC()
+	return midnight.AddDate(0, 0, OnboardingBatasHari+1).UTC()
+}
+
+// onboardingRawan is true in the last onboardingRawanHari calendar days
+// before the case's own deadline (not yet overdue).
+func onboardingRawan(deadline, now time.Time) bool {
+	if !now.Before(deadline) {
+		return false
+	}
+	return onboardingCalendarDays(now, deadline) <= onboardingRawanHari
 }
 
 // OpenInitialOnboarding runs within the santri creation transaction.

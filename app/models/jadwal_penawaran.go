@@ -45,6 +45,26 @@ type JadwalPenawaranResponse struct {
 	// TidakSesuai counts verified leads of the other gender on a
 	// single-gender schedule (not in quota; a human should move them).
 	TidakSesuai int64 `json:"tidak_sesuai"`
+	// Sumber: "manual" (new class opened by Admin) or "kelas_berjalan"
+	// (built from running Reguler level I/II classes; max 10 santri each).
+	Sumber string `json:"sumber"`
+	// Kelas lists the classes behind a kelas_berjalan slot (admin page only;
+	// never sent to the CS AI).
+	Kelas []JadwalKelasBerjalanItem `json:"kelas,omitempty"`
+}
+
+const (
+	JadwalSumberManual        = "manual"
+	JadwalSumberKelasBerjalan = "kelas_berjalan"
+)
+
+// JadwalKelasBerjalanItem is one running class inside a slot.
+type JadwalKelasBerjalanItem struct {
+	KelasID int64  `json:"kelas_id"`
+	Nama    string `json:"nama"`
+	Level   string `json:"level"`
+	Terisi  int64  `json:"terisi"`
+	Sisa    int64  `json:"sisa"`
 }
 
 // JadwalUsulanResponse is a new class time proposed by the CS AI because

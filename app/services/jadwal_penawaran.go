@@ -128,7 +128,12 @@ type jadwalSeats map[string]map[string]int64 // kode → gender (L/P) → seats 
 
 func (s *JadwalPenawaranService) seats(ctx context.Context, rows []queries.JadwalPenawaran) (jadwalSeats, error) {
 	start := make(map[string]time.Time, len(rows))
+	berjalan := map[string]bool{}
 	for _, r := range rows {
+		if r.Sumber == models.JadwalSumberKelasBerjalan {
+			berjalan[r.Kode] = true
+			continue
+		}
 		start[r.Kode] = r.PeriodeMulai
 	}
 	leads, err := s.querier.ListVerifiedLeadSeats(ctx)
@@ -151,8 +156,20 @@ func (s *JadwalPenawaranService) seats(ctx context.Context, rows []queries.Jadwa
 		}
 		out[l.JadwalKode][l.JenisKelamin]++
 	}
+	// Running-class slots: a seat stays taken from verification until the
+	// santri is placed in a class, where class occupancy counts it.
+	pending, err := s.querier.ListPendingKelasBerjalanSeats(ctx, sql.NullTime{Time: s.now().UTC().AddDate(0, 0, -kelasBerjalanTahanHari), Valid: true})
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range pending {
+		if out[l.JadwalKode] == nil {
+			out[l.JadwalKode] = map[string]int64{}
+		}
+		out[l.JadwalKode][l.JenisKelamin]++
+	}
 	for _, h := range holds {
-		if _, ok := start[h.JadwalKode]; !ok {
+		if _, ok := start[h.JadwalKode]; !ok && !berjalan[h.JadwalKode] {
 			continue
 		}
 		if out[h.JadwalKode] == nil {
@@ -184,15 +201,25 @@ func toJadwalResponse(r queries.JadwalPenawaran, taken map[string]int64) models.
 		Level: r.Level, Gender: r.Gender, Untuk: jadwalUntuk(r.Gender), KuotaPerGender: r.KuotaPerGender, IsBuka: r.IsBuka == 1, Urutan: r.Urutan,
 		Catatan: r.Catatan, PeriodeMulai: r.PeriodeMulai.UTC().Format(time.RFC3339),
 		TerisiIkhwan: taken["L"], TerisiAkhwat: taken["P"], SisaIkhwan: sisa("L"), SisaAkhwat: sisa("P"),
-		TanpaGender: taken[""], TidakSesuai: tidakSesuai,
+		TanpaGender: taken[""], TidakSesuai: tidakSesuai, Sumber: r.Sumber,
 	}
 }
 
-// List returns every schedule with its seat counts (admin page).
+// List returns every schedule with its seat counts (admin page). It first
+// brings the running-class slots up to date.
 func (s *JadwalPenawaranService) List(ctx context.Context) ([]models.JadwalPenawaranResponse, error) {
 	rows, err := s.querier.ListJadwalPenawaran(ctx)
 	if err != nil {
 		return nil, err
+	}
+	slots, changed, err := s.sinkronKelasBerjalan(ctx, rows)
+	if err != nil {
+		return nil, err
+	}
+	if changed {
+		if rows, err = s.querier.ListJadwalPenawaran(ctx); err != nil {
+			return nil, err
+		}
 	}
 	taken, err := s.seats(ctx, rows)
 	if err != nil {
@@ -200,6 +227,17 @@ func (s *JadwalPenawaranService) List(ctx context.Context) ([]models.JadwalPenaw
 	}
 	out := make([]models.JadwalPenawaranResponse, 0, len(rows))
 	for _, r := range rows {
+		if slot, ok := slots[r.Kode]; ok && r.Sumber == models.JadwalSumberKelasBerjalan {
+			if taken[r.Kode] == nil {
+				taken[r.Kode] = map[string]int64{}
+			}
+			for _, k := range slot.kelas {
+				taken[r.Kode][r.Gender] += min(k.Terisi, int64(kelasBerjalanMaks))
+			}
+			out = append(out, toJadwalResponse(r, taken[r.Kode]))
+			out[len(out)-1].Kelas = slot.kelas
+			continue
+		}
 		out = append(out, toJadwalResponse(r, taken[r.Kode]))
 	}
 	return out, nil
@@ -217,9 +255,14 @@ func (s *JadwalPenawaranService) Open(ctx context.Context, gender string) ([]mod
 	out := make([]models.JadwalPenawaranResponse, 0, len(all))
 	for _, j := range all {
 		if j.IsBuka && (gender == "" || j.Gender == "" || j.Gender == gender) {
+			j.Kelas = nil // class names stay internal
 			out = append(out, j)
 		}
 	}
+	// Running classes first: joining one is the fastest way to start.
+	sort.SliceStable(out, func(a, b int) bool {
+		return out[a].Sumber == models.JadwalSumberKelasBerjalan && out[b].Sumber != models.JadwalSumberKelasBerjalan
+	})
 	return out, nil
 }
 
@@ -232,6 +275,9 @@ func (s *JadwalPenawaranService) create(ctx context.Context, q *queries.Querier,
 	req.Kode = strings.ToLower(strings.TrimSpace(req.Kode))
 	if !jadwalKodeRe.MatchString(req.Kode) {
 		return queries.JadwalPenawaran{}, errors.New("kode 2–40 karakter: huruf kecil, angka, tanda minus (mis. selasa-malam)")
+	}
+	if strings.HasPrefix(req.Kode, kelasBerjalanKodePrefix) {
+		return queries.JadwalPenawaran{}, errors.New("kode berawalan kb- dipakai jadwal kelas berjalan otomatis")
 	}
 	if err := normalizeJadwalInput(&req); err != nil {
 		return queries.JadwalPenawaran{}, err
@@ -251,8 +297,15 @@ func (s *JadwalPenawaranService) create(ctx context.Context, q *queries.Querier,
 
 // Update changes everything but the kode (leads refer to it).
 func (s *JadwalPenawaranService) Update(ctx context.Context, id int64, req models.JadwalPenawaranRequest) error {
-	if _, err := s.get(ctx, id); err != nil {
+	j, err := s.get(ctx, id)
+	if err != nil {
 		return err
+	}
+	if j.Sumber == models.JadwalSumberKelasBerjalan {
+		// Schedule and seats follow the classes; Admin only opens or closes it.
+		return s.querier.SetJadwalPenawaranBuka(ctx, queries.SetJadwalPenawaranBukaParams{
+			IsBuka: boolInt(req.IsBuka), Urutan: req.Urutan, UpdatedAt: s.now().UTC().Truncate(time.Second), ID: id,
+		})
 	}
 	if err := normalizeJadwalInput(&req); err != nil {
 		return err
@@ -266,8 +319,12 @@ func (s *JadwalPenawaranService) Update(ctx context.Context, id int64, req model
 
 // ResetPeriode starts a new intake: seats verified before now no longer count.
 func (s *JadwalPenawaranService) ResetPeriode(ctx context.Context, id int64) error {
-	if _, err := s.get(ctx, id); err != nil {
+	j, err := s.get(ctx, id)
+	if err != nil {
 		return err
+	}
+	if j.Sumber == models.JadwalSumberKelasBerjalan {
+		return errJadwalKelasBerjalan
 	}
 	now := s.now().UTC().Truncate(time.Second)
 	return s.querier.ResetPeriodeJadwalPenawaran(ctx, queries.ResetPeriodeJadwalPenawaranParams{PeriodeMulai: now, UpdatedAt: now, ID: id})
@@ -278,6 +335,9 @@ func (s *JadwalPenawaranService) Delete(ctx context.Context, id int64) error {
 	j, err := s.get(ctx, id)
 	if err != nil {
 		return err
+	}
+	if j.Sumber == models.JadwalSumberKelasBerjalan {
+		return errJadwalKelasBerjalan
 	}
 	n, err := s.querier.CountLeadsByJadwalKode(ctx, j.Kode)
 	if err != nil {
@@ -297,6 +357,8 @@ func (s *JadwalPenawaranService) get(ctx context.Context, id int64) (queries.Jad
 	}
 	return j, err
 }
+
+var errJadwalKelasBerjalan = errors.New("jadwal kelas berjalan dibuat otomatis dari kelas; cukup buka/tutup")
 
 // jadwalLabelByKode returns the label of a schedule kode, or "" when unknown.
 func jadwalLabelByKode(ctx context.Context, q *queries.Querier, kode string) (queries.JadwalPenawaran, string, bool, error) {

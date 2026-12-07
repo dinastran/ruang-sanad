@@ -119,14 +119,15 @@ func onboardingBoardPredicate(f OnboardingBoardFilter) (string, []any) {
 			clauses = append(clauses, "julianday(substr(oc.deadline_at,1,19)) <= julianday(?)")
 			args = append(args, now.UTC().Format(time.RFC3339))
 		} else {
-			// The alert period starts on D11 (deadline is start of D15 WIB).
+			// The alert period is the last three days before each case's own
+			// deadline (H5-H7 under the H+7 rule).
 			// SQLite TIME values include a Go timezone suffix which julianday cannot parse;
 			// the first 19 characters are a UTC calendar timestamp.
 			wib := time.FixedZone("WIB", 7*60*60)
 			local := now.In(wib)
 			dayStart := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, wib)
 			clauses = append(clauses, "julianday(substr(oc.deadline_at,1,19)) > julianday(?) AND julianday(substr(oc.deadline_at,1,19)) <= julianday(?)")
-			args = append(args, now.UTC().Format(time.RFC3339), dayStart.AddDate(0, 0, 4).UTC().Format(time.RFC3339))
+			args = append(args, now.UTC().Format(time.RFC3339), dayStart.AddDate(0, 0, 3).UTC().Format(time.RFC3339))
 		}
 	}
 	if len(clauses) == 0 {

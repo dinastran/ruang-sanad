@@ -17,12 +17,12 @@ func TestPlanningDemandOnlyVerifiedUnassignedWithKnownSchedule(t *testing.T) {
 		"CREATE TABLE santri(id INTEGER PRIMARY KEY,angkatan_kelas TEXT,jenis_kelamin TEXT,level TEXT,frekuensi TEXT,status TEXT,kelas_id INTEGER,is_lengkap INTEGER)",
 		"CREATE TABLE onboarding_cases(santri_id INTEGER,stage TEXT,deadline_at DATETIME)",
 		"CREATE TABLE leads(santri_id INTEGER, jadwal_kode TEXT,verified_at DATETIME,needs_review INTEGER,status TEXT)",
-		"CREATE TABLE jadwal_penawaran(kode TEXT,hari TEXT,jam_mulai TEXT,jam_selesai TEXT,gender TEXT)",
+		"CREATE TABLE jadwal_penawaran(kode TEXT,hari TEXT,jam_mulai TEXT,jam_selesai TEXT,gender TEXT,sumber TEXT NOT NULL DEFAULT 'manual')",
 		"CREATE TABLE class_plan_students(santri_id INTEGER,status TEXT)",
 	}
 	for _,s:=range schema{if _,err:=db.Exec(s);err!=nil{t.Fatal(err)}}
 	fixtures:=[]string{
-		"INSERT INTO jadwal_penawaran VALUES('SJ2','2,5','19:30','21:00','P')",
+		"INSERT INTO jadwal_penawaran VALUES('SJ2','2,5','19:30','21:00','P','manual')",
 		"INSERT INTO santri VALUES (1,'2026-A','P','PRA','2x/pekan','aktif',NULL,1),(2,'2026-A','P','PRA','2x/pekan','aktif',NULL,1),(3,'2026-A','P','PRA','2x/pekan','aktif',NULL,1),(4,'2026-A','P','PRA','2x/pekan','aktif',20,1),(5,'2026-A','L','PRA','2x/pekan','aktif',NULL,1)",
 		"INSERT INTO onboarding_cases VALUES (1,'matching_kelas','2026-11-01'),(2,'matching_kelas','2026-11-01'),(3,'matching_kelas','2026-11-01'),(4,'waiting_kuota','2026-11-01'),(5,'matching_kelas','2026-11-01')",
 		"INSERT INTO leads VALUES (1,'SJ2','2026-10-30',0,'won'),(2,'SJ2',NULL,0,'open'),(3,'SJ2','2026-10-30',0,'open'),(4,'SJ2','2026-10-30',0,'won'),(5,'SJ2','2026-10-30',0,'won')",

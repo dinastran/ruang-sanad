@@ -57,7 +57,7 @@ func computeOnboardingKPI(cases []queries.OnboardingMonitoringCaseRow, classes [
 			if !now.Before(c.DeadlineAt) {
 				r.DueCases++
 				r.Overdue++
-			} else if onboardingCalendarDays(c.RegisteredAt, now) >= 11 {
+			} else if onboardingRawan(c.DeadlineAt, now) {
 				r.AtRisk++
 			}
 		}
@@ -68,7 +68,7 @@ func computeOnboardingKPI(cases []queries.OnboardingMonitoringCaseRow, classes [
 		r.AvgWaitingDays = &avg
 	}
 	for _, c := range classes {
-		if onboardingIsPrivate(c.Tipe) || !c.TargetKuota.Valid || c.TargetKuota.Int64 <= 0 {
+		if onboardingIsPrivate(c.Tipe) || c.Berjalan || !c.TargetKuota.Valid || c.TargetKuota.Int64 <= 0 {
 			continue
 		}
 		anchor := c.FirstCaseAt
@@ -77,20 +77,20 @@ func computeOnboardingKPI(cases []queries.OnboardingMonitoringCaseRow, classes [
 		}
 		day, _ := OnboardingClassPhase(anchor, now)
 		// Current obligation: alert recorded OR class still below target.
-		// Without a historical obligation ledger, a class filled before D4 is ineligible.
+		// Without a historical obligation ledger, a class filled before the Fill phase is ineligible.
 		required := c.VacancyAlertSentAt.Valid || c.JumlahSantri < c.TargetKuota.Int64
-		if day < 4 || !required {
+		if day < onboardingFaseFill || !required {
 			continue
 		}
 		r.AlertEligible++
 		if !c.VacancyAlertSentAt.Valid {
 			r.AlertPending++
 		}
-		if day >= 8 {
+		if day >= onboardingFasePush {
 			r.AlertDue++
 			timely := c.VacancyAlertSentAt.Valid &&
-				onboardingCalendarDays(anchor, c.VacancyAlertSentAt.Time) >= 4 &&
-				onboardingCalendarDays(anchor, c.VacancyAlertSentAt.Time) <= 7
+				onboardingCalendarDays(anchor, c.VacancyAlertSentAt.Time) >= onboardingFaseFill &&
+				onboardingCalendarDays(anchor, c.VacancyAlertSentAt.Time) < onboardingFasePush
 			if timely {
 				r.AlertOnTime++
 			} else {
@@ -151,9 +151,9 @@ func (s *OnboardingService) TickOnboardingNotifications(ctx context.Context, now
 		var roles []string
 		if !now.Before(c.DeadlineAt) {
 			typ, title = "onboarding_sla_overdue", "SLA onboarding terlewati"
-			message = fmt.Sprintf("Kasus onboarding #%d sudah melewati batas 14 hari. Tinjau dan eskalasi segera.", c.ID)
+			message = fmt.Sprintf("Kasus onboarding #%d sudah melewati batas mulai kelas. Tinjau dan eskalasi segera.", c.ID)
 			roles = []string{"admin_kelas", "super_admin"}
-		} else if days >= 11 {
+		} else if onboardingRawan(c.DeadlineAt, now) {
 			typ, title = "onboarding_sla_warning", "SLA onboarding mendekati batas"
 			message = fmt.Sprintf("Kasus onboarding #%d memasuki D%d. Pastikan kelas dimulai sebelum batas SLA.", c.ID, days)
 			roles = []string{"admin_kelas"}
@@ -178,8 +178,8 @@ func (s *OnboardingService) TickOnboardingNotifications(ctx context.Context, now
 			anchor = c.FirstCandidateAt.Time
 		}
 		days, _ := OnboardingClassPhase(anchor, now)
-		if days < 4 {
-			continue
+		if c.Berjalan || days < onboardingFaseFill {
+			continue // running classes need no quota follow-up
 		}
 		if !c.TargetKuota.Valid || c.TargetKuota.Int64 <= 0 {
 			if err := sendRole([]string{"super_admin"}, "onboarding_quota_unconfigured",
@@ -201,7 +201,7 @@ func (s *OnboardingService) TickOnboardingNotifications(ctx context.Context, now
 				return models.OnboardingMonitoringResult{}, err
 			}
 		}
-		if days >= 8 {
+		if days >= onboardingFasePush {
 			if err := sendRole([]string{"admin_kelas", "cs"}, "onboarding_quota_push",
 				"Tindak lanjut pengisian kuota",
 				fmt.Sprintf("Kelas %s masih kurang kuota pada D%d. CS dan Admin Kelas perlu koordinasi Marketing.", c.KelasNama, days),
@@ -209,7 +209,7 @@ func (s *OnboardingService) TickOnboardingNotifications(ctx context.Context, now
 				return models.OnboardingMonitoringResult{}, err
 			}
 		}
-		if days >= 11 {
+		if days >= onboardingFaseResolve {
 			if err := sendRole([]string{"super_admin"}, "onboarding_quota_resolve",
 				"Keputusan kelas diperlukan",
 				fmt.Sprintf("Kelas %s sudah D%d dan masih kurang kuota. Super Admin perlu meninjau exception atau tindak lanjut.", c.KelasNama, days),
