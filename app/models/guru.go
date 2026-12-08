@@ -1,39 +1,39 @@
 package models
 
 type GuruDetailResponse struct {
-	ID            int64  `json:"id"`
-	Nama          string `json:"nama"`
-	Gelar         string `json:"gelar"`
-	JenisKelamin  string `json:"jenis_kelamin"`
-	Status        string `json:"status"`
-	NoWa          string `json:"no_wa"`
-	Email         string `json:"email"`
-	TanggalGabung string `json:"tanggal_gabung"`
-	Foto          string `json:"foto"`
-	IsAktif       bool   `json:"is_aktif"`
+	ID              int64  `json:"id"`
+	Nama            string `json:"nama"`
+	Gelar           string `json:"gelar"`
+	JenisKelamin    string `json:"jenis_kelamin"`
+	Status          string `json:"status"`
+	NoWa            string `json:"no_wa"`
+	Email           string `json:"email"`
+	TanggalGabung   string `json:"tanggal_gabung"`
+	Foto            string `json:"foto"`
+	IsAktif         bool   `json:"is_aktif"`
 	UserID          *int64 `json:"user_id,omitempty"`
 	LinkedUserName  string `json:"linked_user_name"`
 	LinkedUserEmail string `json:"linked_user_email"`
 	TotalKelas      int64  `json:"total_kelas"`
-	TotalSantri   int64  `json:"total_santri"`
+	TotalSantri     int64  `json:"total_santri"`
 }
 
 type GuruDirectoryResponse struct {
-	ID            int64  `json:"id"`
-	Nama          string `json:"nama"`
-	Gelar         string `json:"gelar"`
-	JenisKelamin  string `json:"jenis_kelamin"`
-	Status        string `json:"status"`
-	NoWa          string `json:"no_wa"`
-	Email         string `json:"email"`
-	TanggalGabung string `json:"tanggal_gabung"`
-	Foto          string `json:"foto"`
-	IsAktif       bool   `json:"is_aktif"`
+	ID              int64  `json:"id"`
+	Nama            string `json:"nama"`
+	Gelar           string `json:"gelar"`
+	JenisKelamin    string `json:"jenis_kelamin"`
+	Status          string `json:"status"`
+	NoWa            string `json:"no_wa"`
+	Email           string `json:"email"`
+	TanggalGabung   string `json:"tanggal_gabung"`
+	Foto            string `json:"foto"`
+	IsAktif         bool   `json:"is_aktif"`
 	UserID          *int64 `json:"user_id,omitempty"`
 	LinkedUserName  string `json:"linked_user_name"`
 	LinkedUserEmail string `json:"linked_user_email"`
 	TotalKelas      int64  `json:"total_kelas"`
-	TotalSantri   int64  `json:"total_santri"`
+	TotalSantri     int64  `json:"total_santri"`
 }
 
 type UpdateGuruDirectoryRequest struct {
@@ -76,6 +76,7 @@ type LinkableUserResponse struct {
 }
 
 type KelasGuruResponse struct {
+	LevelLabel        string `json:"level_label"`
 	ID                int64  `json:"id"`
 	GuruID            *int64 `json:"guru_id,omitempty"`
 	GuruNama          string `json:"guru_nama"`
@@ -168,10 +169,10 @@ type RiwayatMengajarItem struct {
 }
 
 type RiwayatMengajarSummary struct {
-	TotalDimulai  int64 `json:"total_dimulai"`
-	Selesai       int64 `json:"selesai"`
-	BelumSelesai  int64 `json:"belum_selesai"`
-	KelasDiajar   int64 `json:"kelas_diajar"`
+	TotalDimulai int64 `json:"total_dimulai"`
+	Selesai      int64 `json:"selesai"`
+	BelumSelesai int64 `json:"belum_selesai"`
+	KelasDiajar  int64 `json:"kelas_diajar"`
 }
 
 type JadwalPertemuanResponse struct {
@@ -231,11 +232,11 @@ type GuruDashboardResponse struct {
 }
 
 type MulaiPertemuanRequest struct {
-	JadwalID             int64  `json:"jadwal_id"`
-	JamMulai             string `json:"jam_mulai"`
-	Catatan              string `json:"catatan"`
-	BatasMateri          string `json:"batas_materi"`
-	KonfirmasiTambahan   bool   `json:"konfirmasi_tambahan"`
+	JadwalID           int64  `json:"jadwal_id"`
+	JamMulai           string `json:"jam_mulai"`
+	Catatan            string `json:"catatan"`
+	BatasMateri        string `json:"batas_materi"`
+	KonfirmasiTambahan bool   `json:"konfirmasi_tambahan"`
 }
 
 type BuatJadwalPertemuanRequest struct {

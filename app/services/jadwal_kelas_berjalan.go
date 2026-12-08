@@ -107,6 +107,10 @@ func (s *JadwalPenawaranService) kelasBerjalanSlots(ctx context.Context) (map[st
 	for _, r := range rutin {
 		perKelas[r.KelasID] = append(perKelas[r.KelasID], r)
 	}
+	komposisi, err := komposisiLevelSemua(ctx, s.querier)
+	if err != nil {
+		return nil, err
+	}
 	out := map[string]*kelasBerjalanSlot{}
 	for _, k := range rows {
 		days, jam, ok := kelasBerjalanJadwal(k.Jadwal, perKelas[k.ID])
@@ -121,7 +125,8 @@ func (s *JadwalPenawaranService) kelasBerjalanSlots(ctx context.Context) (map[st
 		}
 		slot.kelas = append(slot.kelas, models.JadwalKelasBerjalanItem{
 			KelasID: k.ID, Nama: k.NamaKelas, Level: k.Level, Terisi: k.Terisi,
-			Sisa: max(int64(kelasBerjalanMaks)-k.Terisi, 0),
+			Sisa:       max(int64(kelasBerjalanMaks)-k.Terisi, 0),
+			LevelLabel: labelLevel(k.Level, komposisi[k.ID]),
 		})
 	}
 	return out, nil

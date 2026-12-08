@@ -482,6 +482,9 @@ func (s *GuruService) GetDetailKelasForViewer(guruID *int64, kelasID int64) (*mo
 		JumlahSantri:     k.JumlahSantri,
 		MateriIndividual: k.MateriIndividual == 1,
 	}
+	if komposisi, err := komposisiLevelKelas(context.Background(), s.querier, kelasID); err == nil {
+		kelas.LevelLabel = labelLevel(k.Level, komposisi)
+	}
 	if k.PertemuanTerakhir > 0 {
 		// Before any recorded meeting the anchor is shown relative to the
 		// current level, which restarts at 1 after a level change.

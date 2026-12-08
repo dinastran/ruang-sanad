@@ -43,6 +43,9 @@ func (s *KelasService) ListAll() ([]models.KelasResponse, error) {
 	for i, k := range list {
 		result[i] = k.ToResponse()
 	}
+	if err := isiKomposisiLevel(context.Background(), s.querier, result); err != nil {
+		return nil, err
+	}
 	return result, nil
 }
 
@@ -52,6 +55,12 @@ func (s *KelasService) GetByID(id int64) (*models.KelasResponse, error) {
 		return nil, err
 	}
 	resp := k.ToResponse()
+	komposisi, err := komposisiLevelKelas(context.Background(), s.querier, id)
+	if err != nil {
+		return nil, err
+	}
+	resp.KomposisiLevel = komposisi
+	resp.LevelLabel = labelLevel(resp.Level, komposisi)
 	return &resp, nil
 }
 
