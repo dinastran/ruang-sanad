@@ -765,3 +765,30 @@ func (s *KelasPerubahanService) gantiLevelSantriTetap(ctx context.Context, tx *s
 	}
 	return kelasAsal.ID, nil
 }
+
+// TambahSantri places a santri who has no class yet into kelasID, e.g. a new
+// mahasantri joining a running Reguler class. Moving between classes stays
+// with Pindahkan.
+func (s *KelasPerubahanService) TambahSantri(kelasID, santriID int64) error {
+	ctx := context.Background()
+	tx, err := s.querier.BeginTx(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := s.querier.WithTx(tx)
+	santri, err := q.GetSantriByID(ctx, santriID)
+	if err != nil {
+		return fmt.Errorf("santri tidak ditemukan")
+	}
+	if santri.KelasID.Valid {
+		return fmt.Errorf("santri sudah punya kelas; gunakan Pindahkan")
+	}
+	if santri.Status != StatusSantriAktif {
+		return fmt.Errorf("hanya santri aktif yang bisa dimasukkan ke kelas")
+	}
+	if err := s.engine.WithQuerier(q).PindahkanSantri(ctx, santriID, kelasID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}

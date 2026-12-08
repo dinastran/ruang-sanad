@@ -128,7 +128,13 @@ func (h *KelasHandler) Show(c *fiber.Ctx) error {
 		jadwalRutin = []models.JadwalRutinResponse{}
 	}
 
+	kandidatSantri, err := h.kelasService.ListKandidatTambahSantri(id)
+	if err != nil {
+		kandidatSantri = []models.SantriResponse{}
+	}
+
 	return h.inertiaService.Render(c, "app/KelasDetail", fiber.Map{
+		"kandidat_santri":   kandidatSantri,
 		"user":              user,
 		"kelas":             kelas,
 		"santri":            santriList,
@@ -484,6 +490,29 @@ func (h *KelasHandler) GantiLevelSantri(c *fiber.Ctx) error {
 	}
 	h.store.Flash(c, "success", fmt.Sprintf("%d santri berhasil dipindahkan ke level baru", len(req.SantriIDs)))
 	return h.inertiaService.Redirect(c, kelasDetailReturnURL(c, c.Params("id")))
+}
+
+// TambahSantri places a santri without a class into this class. Used from
+// Detail Kelas and from the onboarding card's class suggestions.
+func (h *KelasHandler) TambahSantri(c *fiber.Ctx) error {
+	id, err := strconv.ParseInt(c.Params("id"), 10, 64)
+	if err != nil {
+		return h.inertiaService.Redirect(c, "/app/kelas")
+	}
+	fallback := "/app/kelas/" + c.Params("id")
+	var req struct {
+		SantriID int64 `json:"santri_id"`
+	}
+	if err := c.BodyParser(&req); err != nil || req.SantriID <= 0 {
+		h.store.Flash(c, "error", "Pilih santri yang akan dimasukkan")
+		return h.inertiaService.Back(c, fallback)
+	}
+	if err := h.kelasPerubahanService.TambahSantri(id, req.SantriID); err != nil {
+		h.store.Flash(c, "error", err.Error())
+		return h.inertiaService.Back(c, fallback)
+	}
+	h.store.Flash(c, "success", "Santri dimasukkan ke kelas")
+	return h.inertiaService.Back(c, fallback)
 }
 
 func (h *KelasHandler) Delete(c *fiber.Ctx) error {

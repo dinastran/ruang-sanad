@@ -281,3 +281,30 @@ func TestGantiLevelSantri_PindahTidakAktifkanMateriIndividual(t *testing.T) {
 	require.NoError(t, err)
 	require.EqualValues(t, 0, f.materiIndividual(t, tujuan))
 }
+
+func TestListKandidatTambahSantri(t *testing.T) {
+	f := setupLevelCampur(t)
+	kelasID := f.kelas(t, "Reguler", "R1X", "II", 1, "II")
+	baru := f.santriBaru(t, "I")
+	_, err := f.db.Exec(`INSERT INTO santri (nama, jenis_kelamin, level, status) VALUES ('Akhwat', 'P', 'I', 'aktif'), ('Cuti', 'L', 'I', 'cuti')`)
+	require.NoError(t, err)
+
+	list, err := NewKelasService(f.querier).ListKandidatTambahSantri(kelasID)
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	require.Equal(t, baru, list[0].ID)
+}
+
+func TestTambahSantriKeKelas(t *testing.T) {
+	f := setupLevelCampur(t)
+	kelasID := f.kelas(t, "Reguler", "R1X", "II", 1, "II")
+	baru := f.santriBaru(t, "I")
+	require.NoError(t, f.perubahan().TambahSantri(kelasID, baru))
+	s := f.santriRow(t, baru)
+	require.Equal(t, kelasID, s.KelasID.Int64)
+	require.Equal(t, "I", s.Level)
+
+	lain := f.kelas(t, "Reguler", "R2X", "II", 0, "II")
+	err := f.perubahan().TambahSantri(lain, baru)
+	require.ErrorContains(t, err, "sudah punya kelas")
+}

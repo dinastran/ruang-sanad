@@ -170,3 +170,9 @@ SELECT id_mahasantri FROM santri
 WHERE id_mahasantri != ''
 GROUP BY id_mahasantri
 HAVING COUNT(*) > 1;
+
+-- name: ListSantriTanpaKelasByGender :many
+-- Kandidat "Tambah santri" di Detail Kelas: aktif, belum punya kelas, gender sama.
+SELECT * FROM santri
+WHERE status = 'aktif' AND kelas_id IS NULL AND jenis_kelamin = ?
+ORDER BY nama;
