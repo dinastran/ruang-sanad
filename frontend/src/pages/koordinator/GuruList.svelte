@@ -4,7 +4,7 @@
 	import AppLayout from "@layouts/AppLayout.svelte";
 	import HapusGuruDialog from "@components/HapusGuruDialog.svelte";
 	import type { GuruDirectory, User } from "@lib/types";
-	import { Search, Users, ArrowRight, BookOpen, UserRoundCheck, Plus, X, Trash2 } from "lucide-svelte";
+	import { Search, Users, ArrowRight, BookOpen, UserRoundCheck, Plus, X, Trash2, FileSpreadsheet } from "lucide-svelte";
 
 	interface Props {
 		user?: User;
@@ -51,10 +51,13 @@
 					<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white tracking-tight">Data Guru</h1>
 					<p class="mt-2 text-neutral-600 dark:text-neutral-400">Profil, status penugasan, dan beban mengajar seluruh guru.</p>
 				</div>
-				<div class="flex items-center gap-3">
+				<div class="flex flex-wrap items-center gap-3">
 					<div class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-brand-400/10 text-brand-700 dark:text-brand-300 text-sm font-semibold">
 						<Users class="w-4 h-4" /> {gurus.length} guru
 					</div>
+					<a href="/app/koordinator-guru/guru/impor-profil" use:inertia class="inline-flex items-center gap-2 px-4 py-2 min-h-11 rounded-xl border border-neutral-300 dark:border-neutral-700 text-sm font-semibold text-neutral-800 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-white/5">
+						<FileSpreadsheet class="w-4 h-4" /> Impor profil dari form
+					</a>
 					<button onclick={openCreate} class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 hover:bg-brand-800 text-white text-sm font-semibold">
 						<Plus class="w-4 h-4" /> Tambah Guru
 					</button>

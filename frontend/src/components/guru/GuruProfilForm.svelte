@@ -1,0 +1,153 @@
+<script lang="ts">
+	import { router } from "@inertiajs/svelte";
+	import type { GuruBahasa, GuruProfil } from "@lib/types";
+	import { IdCard, Plus, Save, X } from "lucide-svelte";
+
+	interface Props {
+		profil: GuruProfil;
+		/** PUT endpoint that saves the whole profile. */
+		action: string;
+		title?: string;
+		hint?: string;
+	}
+	let { profil, action, title = "Profil Lengkap", hint = "" }: Props = $props();
+
+	// The form keeps its own copy; the page reloads it after saving.
+	let form = $state({
+		tempat_lahir: profil.tempat_lahir ?? "",
+		tanggal_lahir: profil.tanggal_lahir ?? "",
+		status_nikah: profil.status_nikah ?? "",
+		domisili: profil.domisili ?? "",
+		ringkasan: profil.ringkasan ?? "",
+		pengalaman_mengajar: profil.pengalaman_mengajar ?? "",
+		riwayat_pendidikan: profil.riwayat_pendidikan ?? "",
+		sanad: profil.sanad ?? "",
+		hafalan: profil.hafalan_juz == null ? "" : String(profil.hafalan_juz),
+		bahasa: (profil.bahasa ?? []).map((b) => ({ ...b })) as GuruBahasa[],
+	});
+	let saving = $state(false);
+	let localError = $state("");
+	const today = new Date().toISOString().slice(0, 10);
+
+	const inputBase =
+		"px-3.5 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700 text-sm text-neutral-900 dark:text-white outline-none focus:border-gold-500";
+	const inputClass =
+		"w-full px-3.5 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700 text-sm text-neutral-900 dark:text-white outline-none focus:border-gold-500";
+	const labelClass = "block text-sm font-medium text-neutral-700 dark:text-neutral-300";
+
+	function tambahBahasa() {
+		form.bahasa = [...form.bahasa, { bahasa: "", tingkat: "pasif" }];
+	}
+	function hapusBahasa(i: number) {
+		form.bahasa = form.bahasa.filter((_, j) => j !== i);
+	}
+
+	function save() {
+		localError = "";
+		let hafalan: number | null = null;
+		if (form.hafalan.trim() !== "") {
+			hafalan = Number(form.hafalan.replace(",", "."));
+			if (!Number.isFinite(hafalan) || hafalan < 0 || hafalan > 30 || (hafalan * 2) % 1 !== 0) {
+				localError = "Hafalan diisi 0–30 juz (kelipatan 0,5).";
+				return;
+			}
+		}
+		saving = true;
+		const { hafalan: _h, ...rest } = form;
+		router.put(
+			action,
+			{
+				...rest,
+				hafalan_juz: hafalan,
+				bahasa: form.bahasa.filter((b) => b.bahasa.trim() !== "").map((b): Record<string, string> => ({ bahasa: b.bahasa, tingkat: b.tingkat })),
+			},
+			{ preserveScroll: true, onFinish: () => (saving = false) },
+		);
+	}
+
+	const sumberLabel = $derived(profil.sumber === "impor_form" ? "diimpor dari Google Form" : profil.sumber ? "diisi manual" : "");
+</script>
+
+<form
+	onsubmit={(e) => {
+		e.preventDefault();
+		save();
+	}}
+	class="rounded-2xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 p-5 sm:p-6 space-y-5"
+>
+	<div class="flex flex-wrap items-start justify-between gap-2">
+		<div class="flex items-center gap-2">
+			<IdCard class="w-5 h-5 text-brand-600 dark:text-brand-300" />
+			<h2 class="font-semibold text-neutral-900 dark:text-white">{title}</h2>
+		</div>
+		{#if profil.updated_at}
+			<p class="text-xs text-neutral-500">Terakhir diperbarui {profil.updated_at}{sumberLabel ? ` · ${sumberLabel}` : ""}</p>
+		{/if}
+	</div>
+	{#if hint}<p class="text-sm text-neutral-600 dark:text-neutral-400">{hint}</p>{/if}
+
+	<div class="grid sm:grid-cols-2 gap-4">
+		<label class={labelClass}>Tempat lahir<input bind:value={form.tempat_lahir} maxlength="100" class={`${inputClass} mt-1.5`} /></label>
+		<label class={labelClass}>Tanggal lahir<input bind:value={form.tanggal_lahir} type="date" min="1930-01-01" max={today} class={`${inputClass} mt-1.5`} /></label>
+		<label class={labelClass}
+			>Status pernikahan<select bind:value={form.status_nikah} class={`${inputClass} mt-1.5`}>
+				<option value="">Belum diisi</option>
+				<option value="lajang">Lajang</option>
+				<option value="menikah">Menikah</option>
+				<option value="cerai">Cerai (janda/duda)</option>
+			</select></label
+		>
+		<label class={labelClass}>Domisili<input bind:value={form.domisili} maxlength="200" placeholder="Kota / provinsi" class={`${inputClass} mt-1.5`} /></label>
+		<label class={labelClass}
+			>Hafalan Al-Qur'an (juz)<input bind:value={form.hafalan} inputmode="decimal" placeholder="mis. 5 atau 2,5" class={`${inputClass} mt-1.5`} /></label
+		>
+	</div>
+
+	<fieldset class="space-y-2 min-w-0">
+		<legend class={labelClass}>Bahasa</legend>
+		{#each form.bahasa as b, i (i)}
+			<div class="flex gap-2">
+				<input bind:value={b.bahasa} maxlength="30" placeholder="Arab, Inggris, ..." aria-label="Bahasa" class="{inputBase} min-w-0 flex-1" />
+				<select bind:value={b.tingkat} aria-label="Tingkat" class="{inputBase} w-28 shrink-0">
+					<option value="pasif">Pasif</option>
+					<option value="aktif">Aktif</option>
+				</select>
+				<button
+					type="button"
+					onclick={() => hapusBahasa(i)}
+					aria-label="Hapus bahasa"
+					class="shrink-0 inline-flex items-center justify-center w-11 rounded-xl text-neutral-500 hover:bg-red-500/10 hover:text-red-600"><X class="w-4 h-4" /></button
+				>
+			</div>
+		{/each}
+		<button type="button" onclick={tambahBahasa} class="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 dark:text-brand-300 hover:underline min-h-11"
+			><Plus class="w-4 h-4" /> Tambah bahasa</button
+		>
+	</fieldset>
+
+	<label class={labelClass}
+		>Profil profesional singkat<textarea bind:value={form.ringkasan} rows="4" maxlength="2000" class={`${inputClass} mt-1.5 resize-y`}></textarea></label
+	>
+	<label class={labelClass}
+		>Pengalaman mengajar<textarea bind:value={form.pengalaman_mengajar} rows="4" maxlength="4000" placeholder="Satu baris per pengalaman" class={`${inputClass} mt-1.5 resize-y`}
+		></textarea></label
+	>
+	<label class={labelClass}
+		>Riwayat pendidikan<textarea bind:value={form.riwayat_pendidikan} rows="4" maxlength="4000" placeholder="Formal dan non formal" class={`${inputClass} mt-1.5 resize-y`}
+		></textarea></label
+	>
+	<label class={labelClass}
+		>Sanad dan riwayat Al-Qur'an<textarea bind:value={form.sanad} rows="3" maxlength="4000" placeholder="Riwayat, thariq, dan guru sanad" class={`${inputClass} mt-1.5 resize-y`}
+		></textarea></label
+	>
+
+	{#if localError}<p class="text-sm font-medium text-red-600 dark:text-red-400" role="alert">{localError}</p>{/if}
+	<div class="pt-4 border-t border-neutral-200/80 dark:border-white/[0.04] flex justify-end">
+		<button
+			type="submit"
+			disabled={saving}
+			class="inline-flex items-center gap-2 px-5 py-2.5 min-h-11 rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 hover:bg-brand-800 text-white text-sm font-semibold disabled:opacity-50"
+			><Save class="w-4 h-4" /> {saving ? "Menyimpan..." : "Simpan profil"}</button
+		>
+	</div>
+</form>

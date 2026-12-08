@@ -37,6 +37,7 @@ type Handlers struct {
 	RiayahTindakLanjut          *handlers.RiayahTindakLanjutHandler
 	KoordinatorGuru             *handlers.KoordinatorGuruHandler
 	KoordinatorGuruDirectory    *handlers.KoordinatorGuruDirectoryHandler
+	GuruProfil                  *handlers.GuruProfilHandler
 	KoordinatorMonitoring       *handlers.KoordinatorMonitoringHandler
 	KoordinatorFeatures         *handlers.KoordinatorFeaturesHandler
 	Kunjungan                   *handlers.KunjunganHandler
@@ -500,6 +501,12 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 	protected.Get("/guru", guruWorkflowRole, h.Guru.Dashboard)
 	protected.Get("/guru/riwayat-mengajar", guruWorkflowRole, h.Guru.RiwayatMengajar)
 	protected.Get("/guru/kelas", guruWorkflowRole, h.Guru.KelasSaya)
+	protected.Get("/guru/profil", guruWorkflowRole, h.GuruProfil.Saya)
+	protected.Put("/guru/profil", guruWorkflowRole, h.GuruProfil.SimpanSaya)
+	protected.Post("/guru/profil/foto", guruWorkflowRole, h.GuruProfil.FotoSaya)
+	protected.Post("/guru/profil/dokumen", guruWorkflowRole, h.GuruProfil.UnggahDokumenSaya)
+	protected.Get("/guru/profil/dokumen/:did", guruWorkflowRole, h.GuruProfil.BukaDokumenSaya)
+	protected.Delete("/guru/profil/dokumen/:did", guruWorkflowRole, h.GuruProfil.HapusDokumenSaya)
 	protected.Get("/guru/kelas/:id", guruWorkflowRole, h.Guru.DetailKelas)
 	protected.Get("/guru/kelas/:id/pertemuan/mulai", guruWorkflowRole, h.Pertemuan.FormMulai)
 	protected.Post("/guru/kelas/:id/pertemuan/mulai", guruWorkflowRole, h.Pertemuan.Mulai)
@@ -552,6 +559,15 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 	protected.Get("/koordinator-guru", koordinatorRole, h.KoordinatorGuru.Dashboard)
 	protected.Get("/koordinator-guru/guru", koordinatorRole, h.KoordinatorGuruDirectory.List)
 	protected.Post("/koordinator-guru/guru", koordinatorRole, h.KoordinatorGuruDirectory.Create)
+	// Profil lengkap guru: impor jawaban form (sebelum :id), foto, dokumen privat.
+	protected.Get("/koordinator-guru/guru/impor-profil", koordinatorRole, h.GuruProfil.Impor)
+	protected.Post("/koordinator-guru/guru/impor-profil/pratinjau", koordinatorRole, h.GuruProfil.ImporPratinjau)
+	protected.Post("/koordinator-guru/guru/impor-profil/terapkan", koordinatorRole, h.GuruProfil.ImporTerapkan)
+	protected.Put("/koordinator-guru/guru/:id/profil", koordinatorRole, h.GuruProfil.Simpan)
+	protected.Post("/koordinator-guru/guru/:id/foto", koordinatorRole, h.GuruProfil.Foto)
+	protected.Post("/koordinator-guru/guru/:id/dokumen", koordinatorRole, h.GuruProfil.UnggahDokumen)
+	protected.Get("/koordinator-guru/guru/:id/dokumen/:did", koordinatorRole, h.GuruProfil.BukaDokumen)
+	protected.Delete("/koordinator-guru/guru/:id/dokumen/:did", koordinatorRole, h.GuruProfil.HapusDokumen)
 	protected.Get("/koordinator-guru/guru/:id", koordinatorRole, h.KoordinatorGuruDirectory.Detail)
 	protected.Put("/koordinator-guru/guru/:id", koordinatorRole, h.KoordinatorGuruDirectory.Update)
 	protected.Delete("/koordinator-guru/guru/:id", koordinatorRole, h.KoordinatorGuruDirectory.Delete)

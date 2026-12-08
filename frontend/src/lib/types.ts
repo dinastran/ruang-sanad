@@ -177,6 +177,37 @@ export interface GuruDirectory {
 	total_santri: number;
 }
 
+export interface GuruBahasa {
+	bahasa: string;
+	tingkat: "aktif" | "pasif";
+}
+
+export interface GuruProfil {
+	tempat_lahir: string;
+	tanggal_lahir: string;
+	status_nikah: string;
+	domisili: string;
+	ringkasan: string;
+	pengalaman_mengajar: string;
+	riwayat_pendidikan: string;
+	sanad: string;
+	hafalan_juz: number | null;
+	bahasa: GuruBahasa[];
+	sumber?: string;
+	updated_at?: string;
+}
+
+export interface GuruDokumen {
+	id: number;
+	jenis: string;
+	nama_file: string;
+	mime: string;
+	ukuran: number;
+	keterangan: string;
+	uploader: string;
+	created_at: string;
+}
+
 export interface LinkableUser {
 	id: number;
 	name: string;
