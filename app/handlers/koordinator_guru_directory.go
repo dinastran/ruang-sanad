@@ -18,6 +18,7 @@ type KoordinatorGuruDirectoryHandler struct {
 	riayahService      *services.RiayahService
 	availability       *services.GuruAvailabilityService
 	teachingLevels     *services.GuruTeachingLevelsService
+	profil             *services.GuruProfilService
 	store              *session.Store
 	inertiaService     *services.InertiaService
 }
@@ -33,6 +34,11 @@ func (h *KoordinatorGuruDirectoryHandler) WithAvailability(s *services.GuruAvail
 
 func (h *KoordinatorGuruDirectoryHandler) WithTeachingLevels(s *services.GuruTeachingLevelsService) *KoordinatorGuruDirectoryHandler {
 	h.teachingLevels = s
+	return h
+}
+
+func (h *KoordinatorGuruDirectoryHandler) WithProfil(s *services.GuruProfilService) *KoordinatorGuruDirectoryHandler {
+	h.profil = s
 	return h
 }
 
@@ -80,7 +86,20 @@ func (h *KoordinatorGuruDirectoryHandler) Detail(c *fiber.Ctx) error {
 			return h.inertiaService.Redirect(c, "/app/koordinator-guru/guru")
 		}
 	}
+	var profil models.GuruProfil
+	dokumen := []models.GuruDokumen{}
+	if h.profil != nil {
+		if profil, err = h.profil.Get(c.UserContext(), id); err == nil {
+			dokumen, err = h.profil.ListDokumen(c.UserContext(), id)
+		}
+		if err != nil {
+			h.store.Flash(c, "error", "Gagal memuat profil lengkap guru")
+			return h.inertiaService.Redirect(c, "/app/koordinator-guru/guru")
+		}
+	}
 	return h.inertiaService.Render(c, "koordinator/GuruDetail", fiber.Map{
+		"profil":         profil,
+		"dokumen":        dokumen,
 		"user":           user,
 		"guru":           guru,
 		"linkableUsers":  linkableUsers,

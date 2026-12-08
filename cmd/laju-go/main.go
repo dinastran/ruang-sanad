@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -246,7 +247,8 @@ func main() {
 	tasbihHandler := handlers.NewTasbihHandler(services.NewTasbihService(querier), sessionStore, inertiaService)
 	riayahTindakLanjutHandler := handlers.NewRiayahTindakLanjutHandler(riayahSantriService, sessionStore, inertiaService)
 	koordinatorGuruHandler := handlers.NewKoordinatorGuruHandler(koordinatorService, koordinatorMonitoringService, pertemuanService, sessionStore, inertiaService)
-	koordinatorGuruDirectoryHandler := handlers.NewKoordinatorGuruDirectoryHandler(guruService, koordinatorService, riayahService, sessionStore, inertiaService).WithAvailability(services.NewGuruAvailabilityService(querier)).WithTeachingLevels(services.NewGuruTeachingLevelsService(querier))
+	guruProfilService := services.NewGuruProfilService(querier, filepath.Join("storage", "guru-foto"), filepath.Join(filepath.Dir(cfg.DBPath), "guru-dokumen"))
+	koordinatorGuruDirectoryHandler := handlers.NewKoordinatorGuruDirectoryHandler(guruService, koordinatorService, riayahService, sessionStore, inertiaService).WithAvailability(services.NewGuruAvailabilityService(querier)).WithTeachingLevels(services.NewGuruTeachingLevelsService(querier)).WithProfil(guruProfilService)
 	koordinatorMonitoringHandler := handlers.NewKoordinatorMonitoringHandler(koordinatorMonitoringService, koordinatorService, pertemuanService, sessionStore, inertiaService)
 	koordinatorFeaturesHandler := handlers.NewKoordinatorFeaturesHandler(koordinatorService, guruService, riayahService, sessionStore, inertiaService)
 	kunjunganHandler := handlers.NewKunjunganHandler(services.NewKunjunganService(querier), koordinatorService, guruService, sessionStore, inertiaService)
@@ -283,6 +285,7 @@ func main() {
 		RiayahTindakLanjut:          riayahTindakLanjutHandler,
 		KoordinatorGuru:             koordinatorGuruHandler,
 		KoordinatorGuruDirectory:    koordinatorGuruDirectoryHandler,
+		GuruProfil:                  handlers.NewGuruProfilHandler(guruProfilService, guruService, sessionStore, inertiaService),
 		KoordinatorMonitoring:       koordinatorMonitoringHandler,
 		KoordinatorFeatures:         koordinatorFeaturesHandler,
 		Kunjungan:                   kunjunganHandler,

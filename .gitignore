@@ -12,6 +12,7 @@ data/*.db-wal
 data/*.db-shm
 data/voice-notes/
 data/payment_proofs/
+data/guru-dokumen/
 
 # User uploads
 storage/*

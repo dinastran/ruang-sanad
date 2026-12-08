@@ -281,6 +281,19 @@ type GuruAvailability struct {
 	UpdatedAt     time.Time
 }
 
+type GuruDokuman struct {
+	ID         int64
+	GuruID     int64
+	Jenis      string
+	NamaFile   string
+	Path       string
+	Mime       string
+	Ukuran     int64
+	Keterangan string
+	UploadedBy sql.NullInt64
+	CreatedAt  string
+}
+
 type GuruKompetensi struct {
 	GuruID           int64
 	HafalanQuran     int64
@@ -292,6 +305,23 @@ type GuruKompetensi struct {
 	BahasaArabPasif  int64
 	BahasaArabAktif  int64
 	UpdatedAt        time.Time
+}
+
+type GuruProfil struct {
+	GuruID             int64
+	TempatLahir        string
+	TanggalLahir       string
+	StatusNikah        string
+	Domisili           string
+	Ringkasan          string
+	PengalamanMengajar string
+	RiwayatPendidikan  string
+	Sanad              string
+	HafalanJuz         sql.NullFloat64
+	Bahasa             string
+	Sumber             string
+	UpdatedBy          sql.NullInt64
+	UpdatedAt          string
 }
 
 type GuruTeachingLevel struct {
