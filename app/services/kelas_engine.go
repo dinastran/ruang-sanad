@@ -318,6 +318,21 @@ func (s *KelasEngineService) PindahkanSantri(ctx context.Context, santriID, kela
 		return fmt.Errorf("kelas tujuan sudah penuh (kapasitas %d)", kelasTujuan.Kapasitas)
 	}
 
+	sudahDiKelas := santri.KelasID.Valid && santri.KelasID.Int64 == kelasTujuanID
+	levelSantri := kelasTujuan.Level
+	if santri.Level != kelasTujuan.Level && bisaLevelCampur(kelasTujuan.Tipe, kelasTujuan.Level, santri.Level) {
+		levelSantri = santri.Level
+		if !sudahDiKelas {
+			terisi, err := s.querier.CountSantriAktifCutiKelas(ctx, sql.NullInt64{Int64: kelasTujuanID, Valid: true})
+			if err != nil {
+				return err
+			}
+			if terisi >= kelasBerjalanMaks {
+				return fmt.Errorf("kelas campur level sudah maksimal %d santri", kelasBerjalanMaks)
+			}
+		}
+	}
+
 	kelasKode := santri.KelasKode
 	if strings.Contains(kelasTujuan.KunciKelas, " | ") {
 		kelasKode = kelasKodeDariKunci(kelasTujuan.KunciKelas, kelasTujuan.JenisKelamin)
@@ -327,15 +342,18 @@ func (s *KelasEngineService) PindahkanSantri(ctx context.Context, santriID, kela
 		KelasID:       sql.NullInt64{Int64: kelasTujuanID, Valid: true},
 		AngkatanKelas: kelasTujuan.Angkatan,
 		KelasKode:     kelasKode,
-		Level:         kelasTujuan.Level,
+		Level:         levelSantri,
 		Jadwal:        kelasTujuan.Jadwal,
 		Tipe:          kelasTujuan.Tipe,
 		Frekuensi:     kelasTujuan.Frekuensi,
 		UpdatedAt:     now,
 		ID:            santriID,
 	}
-	if santri.KelasID.Valid && santri.KelasID.Int64 == kelasTujuanID {
+	if sudahDiKelas {
 		if err := s.querier.UpdateSantriKelas(ctx, updateTarget); err != nil {
+			return err
+		}
+		if err := sinkronMateriIndividual(ctx, s.querier, kelasTujuanID); err != nil {
 			return err
 		}
 		if s.billing != nil && santri.Frekuensi != kelasTujuan.Frekuensi {
@@ -377,6 +395,9 @@ func (s *KelasEngineService) PindahkanSantri(ctx context.Context, santriID, kela
 		anchor = next
 	}
 	if err := s.querier.UpdateSantriPertemuanAwal(ctx, queries.UpdateSantriPertemuanAwalParams{PertemuanAwal: anchor, UpdatedAt: now, ID: santriID}); err != nil {
+		return err
+	}
+	if err := sinkronMateriIndividual(ctx, s.querier, kelasTujuanID); err != nil {
 		return err
 	}
 

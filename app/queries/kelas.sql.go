@@ -70,6 +70,30 @@ func (q *Queries) CountKelasTotal(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countLevelBerbedaKelas = `-- name: CountLevelBerbedaKelas :one
+SELECT COUNT(DISTINCT level) FROM santri
+WHERE kelas_id = ? AND status IN ('aktif', 'cuti') AND level != ''
+`
+
+// Jumlah level berbeda di antara santri aktif/cuti sebuah kelas (kelas campur > 1).
+func (q *Queries) CountLevelBerbedaKelas(ctx context.Context, kelasID sql.NullInt64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countLevelBerbedaKelas, kelasID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countSantriAktifCutiKelas = `-- name: CountSantriAktifCutiKelas :one
+SELECT COUNT(*) FROM santri WHERE kelas_id = ? AND status IN ('aktif', 'cuti')
+`
+
+func (q *Queries) CountSantriAktifCutiKelas(ctx context.Context, kelasID sql.NullInt64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countSantriAktifCutiKelas, kelasID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createKelas = `-- name: CreateKelas :execresult
 INSERT INTO kelas (
     kunci_kelas, angkatan, tipe, jenis_kelamin, level, frekuensi,

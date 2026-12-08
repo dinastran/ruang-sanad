@@ -1,0 +1,156 @@
+package services
+
+import (
+	"context"
+	"database/sql"
+	"path/filepath"
+	"testing"
+
+	"github.com/maulanashalihin/laju-go/app/queries"
+	"github.com/pressly/goose/v3"
+	"github.com/stretchr/testify/require"
+	_ "modernc.org/sqlite"
+)
+
+const campurJadwal = "Senin, jam 20.30 WIB"
+
+type campurFixture struct {
+	db      *sql.DB
+	querier *queries.Querier
+	engine  *KelasEngineService
+	guruID  int64
+	adminID int64
+}
+
+func setupLevelCampur(t *testing.T) campurFixture {
+	t.Helper()
+	db, err := sql.Open("sqlite", ":memory:")
+	require.NoError(t, err)
+	db.SetMaxOpenConns(1)
+	t.Cleanup(func() { _ = db.Close() })
+	_, err = db.Exec(`PRAGMA foreign_keys = ON`)
+	require.NoError(t, err)
+	require.NoError(t, goose.SetDialect("sqlite"))
+	require.NoError(t, goose.Up(db, filepath.Join("..", "..", "migrations")))
+	_, err = db.Exec(`INSERT INTO level (kode, nama, urutan) VALUES ('I', 'PT', 1), ('II', 'TQ', 2), ('III', 'TALAQQI', 3)`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO jadwal (nama) VALUES (?), ('Rabu, jam 19.00 WIB')`, campurJadwal)
+	require.NoError(t, err)
+	guruUser := insertTestUser(t, db, "guru-campur@example.com", "Guru Campur")
+	guruID := insertTestGuru(t, db, "Guru Campur", guruUser)
+	adminID := insertTestUser(t, db, "admin-campur@example.com", "Admin Campur")
+	querier := queries.NewQuerier(db)
+	return campurFixture{db: db, querier: querier, engine: NewKelasEngineService(querier), guruID: guruID, adminID: adminID}
+}
+
+// kelas creates an active class with the given tipe/level and n aktif santri
+// of santriLevel already in it.
+func (f campurFixture) kelas(t *testing.T, tipe, kode, level string, n int, santriLevel string) int64 {
+	t.Helper()
+	kunci := f.engine.BuatKunciKelas(kode, "L", level, "1x/pekan", campurJadwal, "40")
+	nama := namaKelas("L", kode, level, "1x/pekan", campurJadwal, "40")
+	_, err := f.db.Exec(`INSERT INTO kelas (kunci_kelas, angkatan, tipe, jenis_kelamin, level, frekuensi, jadwal, sub_index, nama_kelas, guru_id, kapasitas, jumlah_santri, is_aktif)
+		VALUES (?, '40', ?, 'L', ?, '1x/pekan', ?, (SELECT COUNT(*)+1 FROM kelas WHERE kunci_kelas = ?), ?, ?, 15, ?, 1)`,
+		kunci, tipe, level, campurJadwal, kunci, nama, f.guruID, n)
+	require.NoError(t, err)
+	id, err := lastID(f.db)
+	require.NoError(t, err)
+	for i := 0; i < n; i++ {
+		f.santri(t, santriLevel, sql.NullInt64{Int64: id, Valid: true}, kode)
+	}
+	return id
+}
+
+func (f campurFixture) santri(t *testing.T, level string, kelasID sql.NullInt64, kode string) int64 {
+	t.Helper()
+	tipe := "Reguler"
+	if kode == "P1X" {
+		tipe = "Private"
+	}
+	_, err := f.db.Exec(`INSERT INTO santri (nama, jenis_kelamin, kelas_kode, angkatan_kelas, level, jadwal, tipe, frekuensi, kelas_id, status, is_lengkap)
+		VALUES ('Santri', 'L', ?, '40', ?, ?, ?, '1x/pekan', ?, 'aktif', 1)`, kode, level, campurJadwal, tipe, kelasID)
+	require.NoError(t, err)
+	id, err := lastID(f.db)
+	require.NoError(t, err)
+	return id
+}
+
+func (f campurFixture) santriBaru(t *testing.T, level string) int64 {
+	t.Helper()
+	_, err := f.db.Exec(`INSERT INTO santri (nama, jenis_kelamin, kelas_kode, angkatan_kelas, level, jadwal, tipe, frekuensi, status, is_lengkap)
+		VALUES ('Baru', 'L', 'R1X', '41', ?, 'Rabu, jam 19.00 WIB', 'Reguler', '1x/pekan', 'aktif', 1)`, level)
+	require.NoError(t, err)
+	id, err := lastID(f.db)
+	require.NoError(t, err)
+	return id
+}
+
+func (f campurFixture) pindah(t *testing.T, santriID, kelasID int64) error {
+	t.Helper()
+	return NewSantriService(f.querier, f.engine).PindahkanKelas(santriID, kelasID)
+}
+
+func (f campurFixture) santriRow(t *testing.T, id int64) queries.Santri {
+	t.Helper()
+	s, err := f.querier.GetSantriByID(context.Background(), id)
+	require.NoError(t, err)
+	return s
+}
+
+func (f campurFixture) materiIndividual(t *testing.T, kelasID int64) int64 {
+	t.Helper()
+	var v int64
+	require.NoError(t, f.db.QueryRow(`SELECT materi_individual FROM kelas WHERE id = ?`, kelasID).Scan(&v))
+	return v
+}
+
+func TestPindahkanSantri_LevelCampurMempertahankanLevel(t *testing.T) {
+	f := setupLevelCampur(t)
+	kelasID := f.kelas(t, "Reguler", "R1X", "II", 3, "II")
+	sid := f.santriBaru(t, "I")
+
+	require.NoError(t, f.pindah(t, sid, kelasID))
+
+	s := f.santriRow(t, sid)
+	require.Equal(t, "I", s.Level)
+	require.Equal(t, kelasID, s.KelasID.Int64)
+	require.Equal(t, campurJadwal, s.Jadwal)
+	require.EqualValues(t, 1, f.materiIndividual(t, kelasID))
+}
+
+func TestPindahkanSantri_LevelTigaTetapIkutKelas(t *testing.T) {
+	f := setupLevelCampur(t)
+	kelasID := f.kelas(t, "Reguler", "R1X", "II", 3, "II")
+	sid := f.santriBaru(t, "III")
+
+	require.NoError(t, f.pindah(t, sid, kelasID))
+	require.Equal(t, "II", f.santriRow(t, sid).Level)
+}
+
+func TestPindahkanSantri_PrivateTidakCampur(t *testing.T) {
+	f := setupLevelCampur(t)
+	kelasID := f.kelas(t, "Private", "P1X", "I", 1, "I")
+	sid := f.santriBaru(t, "II")
+
+	require.NoError(t, f.pindah(t, sid, kelasID))
+	require.Equal(t, "I", f.santriRow(t, sid).Level)
+}
+
+func TestPindahkanSantri_LevelCampurPenuhSepuluh(t *testing.T) {
+	f := setupLevelCampur(t)
+	kelasID := f.kelas(t, "Reguler", "R1X", "II", 10, "II")
+	sid := f.santriBaru(t, "I")
+
+	err := f.pindah(t, sid, kelasID)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "maksimal 10")
+}
+
+func TestPindahkanSantri_LevelSamaTidakAktifkanMateriIndividual(t *testing.T) {
+	f := setupLevelCampur(t)
+	kelasID := f.kelas(t, "Reguler", "R1X", "II", 3, "II")
+	sid := f.santriBaru(t, "II")
+
+	require.NoError(t, f.pindah(t, sid, kelasID))
+	require.EqualValues(t, 0, f.materiIndividual(t, kelasID))
+}
