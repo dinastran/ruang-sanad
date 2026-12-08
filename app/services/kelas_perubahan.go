@@ -285,6 +285,9 @@ func (s *KelasPerubahanService) GantiLevelSantri(kelasAsalID int64, req models.G
 			return 0, fmt.Errorf("santri tidak terdaftar di kelas ini")
 		}
 	}
+	if req.TetapDiKelas {
+		return s.gantiLevelSantriTetap(ctx, tx, q, kelasAsal, req, userID)
+	}
 
 	var kelasTujuanID int64
 	if req.BuatKelasBaru {
@@ -319,6 +322,11 @@ func (s *KelasPerubahanService) GantiLevelSantri(kelasAsalID int64, req models.G
 	for _, santriID := range req.SantriIDs {
 		santri, err := q.GetSantriByID(ctx, santriID)
 		if err != nil {
+			return 0, err
+		}
+		// Naik level: take the destination's level before moving so the move
+		// is not treated as a mixed-level placement.
+		if err := q.UpdateSantriLevel(ctx, queries.UpdateSantriLevelParams{Level: kelasTujuan.Level, UpdatedAt: time.Now(), ID: santriID}); err != nil {
 			return 0, err
 		}
 		if err := engine.PindahkanSantri(ctx, santriID, kelasTujuanID); err != nil {
@@ -543,11 +551,23 @@ func (s *KelasPerubahanService) updateIdentitas(ctx context.Context, q *queries.
 	}); err != nil {
 		return err
 	}
-	return q.SyncSantriLevelJadwalByKelas(ctx, queries.SyncSantriLevelJadwalByKelasParams{
-		Level:     levelKode,
-		Jadwal:    jadwal,
-		UpdatedAt: time.Now(),
-		KelasID:   sql.NullInt64{Int64: kelas.ID, Valid: true},
+	kelasNull := sql.NullInt64{Int64: kelas.ID, Valid: true}
+	now := time.Now()
+	// A Reguler level I/II class may hold santri of several levels: only those
+	// on the old base level follow the new one. Other classes keep one level.
+	if !isTipeReguler(kelas.Tipe) || !levelCampurDiizinkan[kelas.Level] {
+		return q.SyncSantriLevelJadwalByKelas(ctx, queries.SyncSantriLevelJadwalByKelasParams{
+			Level: levelKode, Jadwal: jadwal, UpdatedAt: now, KelasID: kelasNull,
+		})
+	}
+	if err := q.SyncSantriJadwalByKelas(ctx, queries.SyncSantriJadwalByKelasParams{Jadwal: jadwal, UpdatedAt: now, KelasID: kelasNull}); err != nil {
+		return err
+	}
+	if levelKode == kelas.Level {
+		return nil
+	}
+	return q.SyncSantriLevelByKelasLevel(ctx, queries.SyncSantriLevelByKelasLevelParams{
+		LevelBaru: levelKode, UpdatedAt: now, KelasID: kelasNull, LevelLama: kelas.Level,
 	})
 }
 
@@ -690,4 +710,58 @@ func notifyGuruKelas(ctx context.Context, q *queries.Querier, guruID sql.NullInt
 
 func nullUserID(userID int64) sql.NullInt64 {
 	return sql.NullInt64{Int64: userID, Valid: userID > 0}
+}
+
+// gantiLevelSantriTetap changes the level of santri in a Reguler level I/II
+// class without moving them: the class may hold both levels.
+func (s *KelasPerubahanService) gantiLevelSantriTetap(ctx context.Context, tx *sql.Tx, q *queries.Querier, kelasAsal queries.GetKelasByIDRow, req models.GantiLevelSantriRequest, userID int64) (int64, error) {
+	levelKode := strings.TrimSpace(req.Level)
+	if !bisaLevelCampur(kelasAsal.Tipe, kelasAsal.Level, levelKode) {
+		return 0, fmt.Errorf("tetap di kelas hanya untuk kelas Reguler level I/II dengan level tujuan I atau II")
+	}
+	if _, err := q.GetLevelByKode(ctx, levelKode); err != nil {
+		return 0, fmt.Errorf("level tidak ditemukan di master data")
+	}
+	engine := s.engine.WithQuerier(q)
+	levelBaru := engine.resolveLevelNama(ctx, levelKode)
+	now := time.Now()
+	nama := make([]string, 0, len(req.SantriIDs))
+	for _, santriID := range req.SantriIDs {
+		santri, err := q.GetSantriByID(ctx, santriID)
+		if err != nil {
+			return 0, err
+		}
+		if santri.Level == levelKode {
+			continue
+		}
+		if err := q.UpdateSantriLevel(ctx, queries.UpdateSantriLevelParams{Level: levelKode, UpdatedAt: now, ID: santriID}); err != nil {
+			return 0, err
+		}
+		if err := q.CreateKelasPerubahan(ctx, queries.CreateKelasPerubahanParams{
+			KelasID:       sql.NullInt64{Int64: kelasAsal.ID, Valid: true},
+			SantriID:      sql.NullInt64{Int64: santriID, Valid: true},
+			KelasTujuanID: sql.NullInt64{Int64: kelasAsal.ID, Valid: true},
+			Jenis:         PerubahanLevelSantri,
+			NilaiLama:     engine.resolveLevelNama(ctx, santri.Level),
+			NilaiBaru:     levelBaru,
+			DibuatOleh:    nullUserID(userID),
+		}); err != nil {
+			return 0, err
+		}
+		nama = append(nama, santri.Nama)
+	}
+	if len(nama) == 0 {
+		return 0, fmt.Errorf("santri terpilih sudah berada di level %s", levelBaru)
+	}
+	if err := sinkronMateriIndividual(ctx, q, kelasAsal.ID); err != nil {
+		return 0, err
+	}
+	if err := notifyGuruKelas(ctx, q, kelasAsal.GuruID, kelasAsal.ID, userID, "Santri naik level",
+		fmt.Sprintf("%s kini level %s dan tetap di kelas %s.", strings.Join(nama, ", "), levelBaru, kelasAsal.NamaKelas)); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return kelasAsal.ID, nil
 }

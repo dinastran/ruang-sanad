@@ -125,6 +125,9 @@ type GantiLevelSantriRequest struct {
 	KelasTujuanID int64   `json:"kelas_tujuan_id"`
 	BuatKelasBaru bool    `json:"buat_kelas_baru"`
 	Level         string  `json:"level"`
+	// TetapDiKelas changes only the santri's level and keeps them in the
+	// origin class (Reguler level I/II mixed classes).
+	TetapDiKelas bool `json:"tetap_di_kelas"`
 }
 
 type KelasPerubahanResponse struct {

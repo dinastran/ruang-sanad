@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/maulanashalihin/laju-go/app/models"
 	"github.com/maulanashalihin/laju-go/app/queries"
 	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/require"
@@ -191,4 +192,92 @@ func TestProcessSantri_KelasCampurJadwalBedaDipindah(t *testing.T) {
 	require.NoError(t, f.engine.ProcessSantri(context.Background(), &s))
 
 	require.NotEqual(t, kelasID, f.santriRow(t, sid).KelasID.Int64)
+}
+
+func (f campurFixture) perubahan() *KelasPerubahanService {
+	return NewKelasPerubahanService(f.querier, f.engine)
+}
+
+func TestGantiLevelSantri_TetapDiKelas(t *testing.T) {
+	f := setupLevelCampur(t)
+	kelasID := f.kelas(t, "Reguler", "R1X", "II", 2, "II")
+	sid := f.santri(t, "I", sql.NullInt64{Int64: kelasID, Valid: true}, "R1X")
+
+	tujuan, err := f.perubahan().GantiLevelSantri(kelasID, models.GantiLevelSantriRequest{SantriIDs: []int64{sid}, Level: "II", TetapDiKelas: true}, f.adminID)
+	require.NoError(t, err)
+	require.Equal(t, kelasID, tujuan)
+
+	s := f.santriRow(t, sid)
+	require.Equal(t, "II", s.Level)
+	require.Equal(t, kelasID, s.KelasID.Int64)
+	var n int64
+	require.NoError(t, f.db.QueryRow(`SELECT COUNT(*) FROM kelas_perubahan WHERE jenis = 'level_santri' AND santri_id = ? AND kelas_tujuan_id = ?`, sid, kelasID).Scan(&n))
+	require.EqualValues(t, 1, n)
+}
+
+func TestGantiLevelSantri_TetapDiKelasDitolakDiLuarAturan(t *testing.T) {
+	f := setupLevelCampur(t)
+	kelasID := f.kelas(t, "Reguler", "R1X", "II", 1, "II")
+	sid := f.santri(t, "II", sql.NullInt64{Int64: kelasID, Valid: true}, "R1X")
+
+	_, err := f.perubahan().GantiLevelSantri(kelasID, models.GantiLevelSantriRequest{SantriIDs: []int64{sid}, Level: "III", TetapDiKelas: true}, f.adminID)
+	require.Error(t, err)
+	require.Equal(t, "II", f.santriRow(t, sid).Level)
+}
+
+func TestGantiJadwalKelas_KelasCampurLevelTidakBerubah(t *testing.T) {
+	f := setupLevelCampur(t)
+	kelasID := f.kelas(t, "Reguler", "R1X", "II", 0, "II")
+	s1 := f.santri(t, "I", sql.NullInt64{Int64: kelasID, Valid: true}, "R1X")
+	s2 := f.santri(t, "II", sql.NullInt64{Int64: kelasID, Valid: true}, "R1X")
+
+	_, err := f.perubahan().GantiJadwalKelas(kelasID, []string{"Rabu, jam 19.00 WIB"}, f.adminID)
+	require.NoError(t, err)
+
+	a, b := f.santriRow(t, s1), f.santriRow(t, s2)
+	require.Equal(t, "Rabu, jam 19.00 WIB", a.Jadwal)
+	require.Equal(t, "Rabu, jam 19.00 WIB", b.Jadwal)
+	require.Equal(t, "I", a.Level)
+	require.Equal(t, "II", b.Level)
+}
+
+func TestGantiLevelKelas_KelasCampurHanyaLevelDasar(t *testing.T) {
+	f := setupLevelCampur(t)
+	k1 := f.kelas(t, "Reguler", "R1X", "I", 0, "I")
+	a1 := f.santri(t, "I", sql.NullInt64{Int64: k1, Valid: true}, "R1X")
+	a2 := f.santri(t, "II", sql.NullInt64{Int64: k1, Valid: true}, "R1X")
+	require.NoError(t, f.perubahan().GantiLevelKelas(k1, "II", f.adminID))
+	require.Equal(t, "II", f.santriRow(t, a1).Level)
+	require.Equal(t, "II", f.santriRow(t, a2).Level)
+
+	k2 := f.kelas(t, "Reguler", "R2X", "II", 0, "II")
+	b1 := f.santri(t, "I", sql.NullInt64{Int64: k2, Valid: true}, "R2X")
+	b2 := f.santri(t, "II", sql.NullInt64{Int64: k2, Valid: true}, "R2X")
+	require.NoError(t, f.perubahan().GantiLevelKelas(k2, "III", f.adminID))
+	require.Equal(t, "I", f.santriRow(t, b1).Level)
+	require.Equal(t, "III", f.santriRow(t, b2).Level)
+}
+
+func TestGantiLevelSantri_PindahKeKelasRegulerIkutLevelTujuan(t *testing.T) {
+	f := setupLevelCampur(t)
+	asal := f.kelas(t, "Reguler", "R1X", "I", 0, "I")
+	sid := f.santri(t, "I", sql.NullInt64{Int64: asal, Valid: true}, "R1X")
+	tujuan := f.kelas(t, "Reguler", "R2X", "II", 2, "II")
+
+	_, err := f.perubahan().GantiLevelSantri(asal, models.GantiLevelSantriRequest{SantriIDs: []int64{sid}, KelasTujuanID: tujuan}, f.adminID)
+	require.NoError(t, err)
+	s := f.santriRow(t, sid)
+	require.Equal(t, tujuan, s.KelasID.Int64)
+	require.Equal(t, "II", s.Level)
+}
+
+func TestGantiLevelSantri_PindahTidakAktifkanMateriIndividual(t *testing.T) {
+	f := setupLevelCampur(t)
+	asal := f.kelas(t, "Reguler", "R1X", "I", 0, "I")
+	sid := f.santri(t, "I", sql.NullInt64{Int64: asal, Valid: true}, "R1X")
+	tujuan := f.kelas(t, "Reguler", "R2X", "II", 10, "II")
+
+	_, err := f.perubahan().GantiLevelSantri(asal, models.GantiLevelSantriRequest{SantriIDs: []int64{sid}, KelasTujuanID: tujuan}, f.adminID)
+	require.NoError(t, err)
+	require.EqualValues(t, 0, f.materiIndividual(t, tujuan))
 }
