@@ -98,6 +98,7 @@ type SantriGuruResponse struct {
 	ID                   int64   `json:"id"`
 	IDMahasantri         string  `json:"id_mahasantri"`
 	Nama                 string  `json:"nama"`
+	Level                string  `json:"level"`
 	Usia                 *int64  `json:"usia,omitempty"`
 	Domisili             string  `json:"domisili"`
 	NoWa                 string  `json:"no_wa"`

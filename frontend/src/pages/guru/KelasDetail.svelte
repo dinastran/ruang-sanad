@@ -25,6 +25,8 @@
 	}
 
 	let { user, kelas, santri = [], active_pertemuan, last_pertemuan, last_absensi = [], success, error, flash }: Props = $props();
+	// Kelas campur level I & II: tampilkan level tiap santri.
+	let kelasCampur = $derived(new Set(santri.map((s) => s.level).filter(Boolean)).size > 1);
 	let canEdit = $derived(user?.role === "guru" || user?.role === "admin_kelas" || user?.role === "super_admin");
 	// G-01: catatan riayah ditulis Admin Kelas; guru hanya membaca.
 	let canWriteRiayah = $derived(user?.role === "admin_kelas" || user?.role === "super_admin");
@@ -135,7 +137,7 @@
 							<GenderBadge gender={kelas.jenis_kelamin} />
 						</div>
 						<p class="text-neutral-600 dark:text-neutral-400">
-							{kelas.level} &middot; {kelas.tipe} &middot; {kelas.frekuensi} &middot; {kelas.jadwal}
+							{kelas.level_label || kelas.level} &middot; {kelas.tipe} &middot; {kelas.frekuensi} &middot; {kelas.jadwal}
 						</p>
 					</div>
 				</div>
@@ -229,6 +231,7 @@
 									<td class="px-4 py-3 text-sm text-neutral-500 dark:text-neutral-400 tabular-nums lining-nums">{i + 1}</td>
 									<td class="px-4 py-3">
 										<span class="text-sm font-medium text-neutral-900 dark:text-white">{s.nama}</span>
+										{#if kelasCampur && s.level}<span class="ml-1.5 rounded bg-neutral-100 px-1.5 py-0.5 text-xs font-medium text-neutral-600 dark:bg-white/10 dark:text-neutral-300">L-{s.level}</span>{/if}
 									</td>
 									<td class="px-4 py-3 text-xs font-mono text-neutral-500">{s.id_mahasantri}</td>
 									<td class="px-4 py-3 text-sm text-neutral-600 dark:text-neutral-400">{s.domisili}</td>
@@ -295,7 +298,7 @@
 										{s.nama.charAt(0).toUpperCase()}
 									</div>
 									<div class="min-w-0">
-										<p class="text-sm font-medium text-neutral-900 dark:text-white truncate">{s.nama}</p>
+										<p class="text-sm font-medium text-neutral-900 dark:text-white truncate">{s.nama}{#if kelasCampur && s.level}<span class="ml-1.5 rounded bg-neutral-100 px-1.5 py-0.5 text-xs font-medium text-neutral-600 dark:bg-white/10 dark:text-neutral-300">L-{s.level}</span>{/if}</p>
 										<p class="text-xs text-neutral-500 font-mono">{s.id_mahasantri}</p>
 									</div>
 								</div>

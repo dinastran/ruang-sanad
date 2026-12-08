@@ -125,6 +125,22 @@
         // If the API rejects the update, restore the server-confirmed PIC.
         if(!saved) select.value=String(card.pic_user_id);
     }
+    // Masukkan santri ke kelas berjalan yang disarankan. Level santri tetap
+    // (kelas Reguler level I & II boleh campur); tahap kartu diatur terpisah.
+    function masukkanKeKelas(card:Case,k:{kelas_id:number;nama:string}) {
+        if(busy) return;
+        if(!confirm(`Masukkan ${card.nama} ke ${k.nama}?`)) return;
+        busy=true; errorMessage="";
+        router.post(`/app/kelas/${k.kelas_id}/santri`,{santri_id:card.santri_id},{
+            preserveScroll:true,
+            onSuccess:(p)=>{
+                const f=(p.props as {flash?:Flash}).flash;
+                if(f?.error) errorMessage=f.error;
+                else feedback=`${card.nama} dimasukkan ke ${k.nama}. Pindahkan kartu ke tahap berikutnya bila sudah siap.`;
+            },
+            onFinish:()=>{busy=false;},
+        });
+    }
     function saveMove() {
         if(!pending) return;
         if(needsPIC(pending.card,pending.target)) {
@@ -243,10 +259,16 @@
                     <p class="font-medium text-neutral-800 dark:text-neutral-200">Saran kelas berjalan</p>
                     <ul class="mt-1 space-y-0.5">
                       {#each card.saran_kelas as k (k.kelas_id)}
-                        <li class="flex justify-between gap-2"><a href={`/app/kelas/${k.kelas_id}`} use:inertia class="truncate text-brand-700 hover:underline dark:text-brand-300">{k.nama}</a><span class="shrink-0 tabular-nums text-neutral-500">L{k.level} · {k.terisi}/10</span></li>
+                        <li class="rounded border border-transparent py-0.5">
+                          <div class="flex justify-between gap-2"><a href={`/app/kelas/${k.kelas_id}`} use:inertia class="truncate text-brand-700 hover:underline dark:text-brand-300">{k.nama}</a><span class="shrink-0 tabular-nums text-neutral-500">{k.terisi}/10</span></div>
+                          <div class="mt-0.5 flex items-center justify-between gap-2">
+                            <span class="truncate text-neutral-500">{k.level_label || `Level ${k.level}`}</span>
+                            <button type="button" class="shrink-0 rounded border border-brand-400/40 px-1.5 py-0.5 font-medium text-brand-700 hover:bg-brand-400/10 disabled:opacity-50 dark:text-brand-300" disabled={busy} onclick={()=>masukkanKeKelas(card,k)}>Masukkan</button>
+                          </div>
+                        </li>
                       {/each}
                     </ul>
-                    <p class="mt-1 text-neutral-500">Tetapkan kelas di data santri.</p>
+                    <p class="mt-1 text-neutral-500">Level santri tetap; kelas Reguler level I & II boleh campur.</p>
                   </div>
                 {/if}
                 <div class="mt-2 flex flex-wrap gap-1.5 text-xs">

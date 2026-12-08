@@ -574,6 +574,7 @@ func (s *GuruService) GetDetailKelasForViewer(guruID *int64, kelasID int64) (*mo
 			ID:                   sant.ID,
 			IDMahasantri:         sant.IDMahasantri,
 			Nama:                 sant.Nama,
+			Level:                sant.Level,
 			Usia:                 usia,
 			Domisili:             sant.Domisili,
 			NoWa:                 sant.NoWa,
