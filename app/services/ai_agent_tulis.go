@@ -120,6 +120,7 @@ func (s *AIAgentService) tulisTools() []AITool {
 				"nama":        aiProp("string", "Nama sumber, unik, mis. \"LP Tahsin Ramadhan\"."),
 				"url":         aiProp("string", "URL landing page lengkap (https://...), opsional. Dipakai Meta CAPI sebagai event_source_url."),
 				"keterangan":  aiProp("string", "Catatan singkat, opsional."),
+				"jenis":       aiEnumProp("Kanal untuk aturan edukasi CS AI: ctwa = iklan Click-to-WhatsApp, lpwa = landing page → WhatsApp, lainnya = organik/kanal lain. Default lainnya.", "ctwa", "lpwa", "lainnya"),
 				"aktif":       aiProp("boolean", "Default true."),
 				"teks_pemicu": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Maks 10 kalimat khas pesan pertama dari tombol WA di LP/iklan, mis. \"Assalamualaikum saya mau daftar Tahsin Ramadhan\"."},
 			}, "nama"),
@@ -130,13 +131,14 @@ func (s *AIAgentService) tulisTools() []AITool {
 		{
 			Name:  "ubah_sumber_lead",
 			Title: "Ubah sumber lead",
-			Description: "TULIS. Ubah nama, URL, keterangan, atau status aktif sumber lead. Field yang tidak diisi tetap. " +
+			Description: "TULIS. Ubah nama, URL, keterangan, jenis (ctwa/lpwa/lainnya), atau status aktif sumber lead. Field yang tidak diisi tetap. " +
 				"Untuk menghentikan sumber, set aktif=false (nonaktifkan); sumber tidak dihapus agar laporan tetap terbaca.",
 			InputSchema: aiSchema(map[string]any{
 				"sumber_id":  aiIntProp("id dari daftar_sumber_lead.", 1, math.MaxInt64),
 				"nama":       aiProp("string", "Nama baru."),
 				"url":        aiProp("string", "URL baru; string kosong = hapus URL."),
 				"keterangan": aiProp("string", "Keterangan baru."),
+				"jenis":      aiEnumProp("Kanal untuk aturan edukasi CS AI: ctwa, lpwa, atau lainnya.", "ctwa", "lpwa", "lainnya"),
 				"aktif":      aiProp("boolean", "false = nonaktifkan, true = aktifkan."),
 			}, "sumber_id"),
 			Roles:       aiRolesSumberLead,
@@ -377,7 +379,7 @@ func (s *AIAgentService) toolBuatSumberLead(ctx context.Context, p *models.AIPri
 	if a.ada("aktif") {
 		aktif = a.bool("aktif")
 	}
-	id, err := s.leads.CreateSource(ctx, models.LeadSourceRequest{Nama: nama, URL: a.str("url"), Keterangan: a.str("keterangan"), IsAktif: aktif})
+	id, err := s.leads.CreateSource(ctx, models.LeadSourceRequest{Nama: nama, URL: a.str("url"), Keterangan: a.str("keterangan"), Jenis: a.str("jenis"), IsAktif: aktif})
 	if err != nil {
 		return nil, aiErrLayanan(err)
 	}
@@ -414,15 +416,16 @@ func (s *AIAgentService) toolUbahSumberLead(ctx context.Context, p *models.AIPri
 		return nil, err
 	}
 	req := models.LeadSourceRequest{
-		Nama: a.strOr("nama", src.Nama), URL: a.strOr("url", src.URL), Keterangan: a.strOr("keterangan", src.Keterangan), IsAktif: a.boolOr("aktif", src.IsAktif),
+		Nama: a.strOr("nama", src.Nama), URL: a.strOr("url", src.URL), Keterangan: a.strOr("keterangan", src.Keterangan),
+		Jenis: a.strOr("jenis", src.Jenis), IsAktif: a.boolOr("aktif", src.IsAktif),
 	}
 	if err := s.leads.UpdateSource(ctx, id, req); err != nil {
 		return nil, aiErrLayanan(err)
 	}
 	return map[string]any{
 		"ok": true, "sumber_id": id,
-		"sebelum": map[string]any{"nama": src.Nama, "url": src.URL, "keterangan": src.Keterangan, "aktif": src.IsAktif},
-		"sesudah": map[string]any{"nama": req.Nama, "url": req.URL, "keterangan": req.Keterangan, "aktif": req.IsAktif},
+		"sebelum": map[string]any{"nama": src.Nama, "url": src.URL, "keterangan": src.Keterangan, "jenis": leadSourceJenisLabel(src.Jenis), "aktif": src.IsAktif},
+		"sesudah": map[string]any{"nama": req.Nama, "url": req.URL, "keterangan": req.Keterangan, "jenis": leadSourceJenisLabel(strings.ToLower(strings.TrimSpace(req.Jenis))), "aktif": req.IsAktif},
 		"link":    aiLink(p, "/app/leads/sumber"),
 	}, nil
 }

@@ -156,7 +156,7 @@ func (s *AIAgentService) crmMenuTools() []AITool {
 		{
 			Name:        "daftar_sumber_lead",
 			Title:       "Sumber lead",
-			Description: "Katalog sumber lead (landing page / iklan): id, nama, URL, status aktif, teks pemicu pesan pertama (dengan pola_id), dan total lead. Pakai sumber_id untuk filter daftar_lead, set_sumber_lead, atau ubah_sumber_lead.",
+			Description: "Katalog sumber lead (landing page / iklan): id, nama, URL, jenis kanal (ctwa/lpwa/lainnya, dipakai aturan edukasi CS AI), status aktif, teks pemicu pesan pertama (dengan pola_id), dan total lead. Pakai sumber_id untuk filter daftar_lead, set_sumber_lead, atau ubah_sumber_lead.",
 			InputSchema: aiSchema(map[string]any{}),
 			Roles:       aiRolesCRM,
 			run:         s.toolDaftarSumberLead,
@@ -406,7 +406,7 @@ func (s *AIAgentService) toolDaftarSumberLead(ctx context.Context, p *models.AIP
 			pemicu = append(pemicu, map[string]any{"pola_id": pt.ID, "teks": pt.Teks})
 		}
 		out = append(out, map[string]any{
-			"sumber_id": src.ID, "nama": src.Nama, "keterangan": src.Keterangan, "url": src.URL,
+			"sumber_id": src.ID, "nama": src.Nama, "keterangan": src.Keterangan, "url": src.URL, "jenis": leadSourceJenisLabel(src.Jenis),
 			"aktif": src.IsAktif, "teks_pemicu": pemicu, "total_lead": src.TotalLeads,
 		})
 	}

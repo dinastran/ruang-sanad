@@ -29,6 +29,9 @@ const (
 	LeadSourceByForm = "form"
 	// minPatternRunes keeps triggers specific: "halo" would match every lead.
 	minPatternRunes = 12
+
+	LeadSourceJenisCTWA = "ctwa"
+	LeadSourceJenisLPWA = "lpwa"
 )
 
 var ErrLeadSourceNotFound = errors.New("sumber lead tidak ditemukan")
@@ -124,8 +127,22 @@ func (s *LeadService) Sources(ctx context.Context) ([]models.LeadSourceResponse,
 			p = []models.LeadSourcePatternResponse{}
 		}
 		out = append(out, models.LeadSourceResponse{
-			ID: r.ID, Nama: r.Nama, Keterangan: r.Keterangan, URL: r.Url, IsAktif: r.IsAktif == 1, Patterns: p, TotalLeads: total[r.ID],
+			ID: r.ID, Nama: r.Nama, Keterangan: r.Keterangan, URL: r.Url, Jenis: r.Jenis, IsAktif: r.IsAktif == 1, Patterns: p, TotalLeads: total[r.ID],
 		})
+	}
+	return out, nil
+}
+
+// CSAITriggers lists the trigger texts of active CTWA/LPWA sources for the CS
+// AI bridge, which applies the education rule of each channel.
+func (s *LeadService) CSAITriggers(ctx context.Context) ([]models.CSAILeadSourceTrigger, error) {
+	rows, err := s.querier.ListCSAILeadSourceTriggers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]models.CSAILeadSourceTrigger, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, models.CSAILeadSourceTrigger{Jenis: r.Jenis, Teks: r.Teks, TeksNormal: r.TeksNormal})
 	}
 	return out, nil
 }
@@ -143,12 +160,31 @@ func (s *LeadService) SourceOptions(ctx context.Context) ([]models.LeadSourceOpt
 	return out, nil
 }
 
+// leadSourceJenisLabel names a stored jenis for display; "" is "lainnya".
+func leadSourceJenisLabel(j string) string {
+	switch j {
+	case LeadSourceJenisCTWA, LeadSourceJenisLPWA:
+		return j
+	case "lainnya", "organik":
+		return "lainnya"
+	}
+	return "lainnya"
+}
+
 func normalizeLeadSourceRequest(req *models.LeadSourceRequest) error {
 	req.Nama = strings.Join(strings.Fields(req.Nama), " ")
 	if n := len([]rune(req.Nama)); n < 2 || n > 80 {
 		return errors.New("nama sumber 2–80 karakter")
 	}
 	req.Keterangan = truncateRunes(strings.TrimSpace(req.Keterangan), 300)
+	req.Jenis = strings.ToLower(strings.TrimSpace(req.Jenis))
+	switch req.Jenis {
+	case "", LeadSourceJenisCTWA, LeadSourceJenisLPWA:
+	case "lainnya", "organik":
+		req.Jenis = ""
+	default:
+		return errors.New("jenis sumber harus ctwa, lpwa, atau kosong (lainnya)")
+	}
 	req.URL = strings.TrimSpace(req.URL)
 	if req.URL != "" {
 		u, err := url.Parse(req.URL)
@@ -172,7 +208,7 @@ func (s *LeadService) CreateSource(ctx context.Context, req models.LeadSourceReq
 	}
 	now := s.nowUTC()
 	row, err := s.querier.CreateLeadSource(ctx, queries.CreateLeadSourceParams{
-		Nama: req.Nama, Keterangan: req.Keterangan, Url: req.URL, IsAktif: boolInt(req.IsAktif), CreatedAt: now, UpdatedAt: now,
+		Nama: req.Nama, Keterangan: req.Keterangan, Url: req.URL, Jenis: req.Jenis, IsAktif: boolInt(req.IsAktif), CreatedAt: now, UpdatedAt: now,
 	})
 	return row.ID, duplicateNameErr(err, req.Nama)
 }
@@ -185,7 +221,7 @@ func (s *LeadService) UpdateSource(ctx context.Context, id int64, req models.Lea
 		return err
 	}
 	return duplicateNameErr(s.querier.UpdateLeadSource(ctx, queries.UpdateLeadSourceParams{
-		Nama: req.Nama, Keterangan: req.Keterangan, Url: req.URL, IsAktif: boolInt(req.IsAktif), UpdatedAt: s.nowUTC(), ID: id,
+		Nama: req.Nama, Keterangan: req.Keterangan, Url: req.URL, Jenis: req.Jenis, IsAktif: boolInt(req.IsAktif), UpdatedAt: s.nowUTC(), ID: id,
 	}), req.Nama)
 }
 

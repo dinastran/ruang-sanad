@@ -6,17 +6,25 @@
 	import { ArrowLeft, Info, Plus, RefreshCw, X } from "lucide-svelte";
 
 	interface Pattern { id: number; teks: string }
-	interface Source { id: number; nama: string; keterangan: string; url: string; is_aktif: boolean; patterns: Pattern[]; total_leads: number }
+	type Jenis = "" | "ctwa" | "lpwa";
+	interface Source { id: number; nama: string; keterangan: string; url: string; jenis: Jenis; is_aktif: boolean; patterns: Pattern[]; total_leads: number }
 	interface Props { user?: User; sources: Source[]; flash?: Flash }
+
+	const jenisOptions: { value: Jenis; label: string }[] = [
+		{ value: "ctwa", label: "Iklan CTWA" },
+		{ value: "lpwa", label: "LP → WhatsApp (LPWA)" },
+		{ value: "", label: "Lainnya / organik" },
+	];
+	const jenisBadge: Record<string, string> = { ctwa: "CTWA", lpwa: "LPWA" };
 
 	let props: Props = $props();
 	let canEdit = $derived(props.user?.role === "cs" || props.user?.role === "super_admin");
 	let sources = $derived(props.sources ?? []);
 
 	let busy = $state(false);
-	let newSource = $state({ nama: "", keterangan: "", url: "" });
+	let newSource = $state({ nama: "", keterangan: "", url: "", jenis: "ctwa" as Jenis });
 	let editingId = $state<number | null>(null);
-	let editForm = $state({ nama: "", keterangan: "", url: "", is_aktif: true });
+	let editForm = $state({ nama: "", keterangan: "", url: "", jenis: "" as Jenis, is_aktif: true });
 	// One draft trigger text per source card.
 	let drafts = $state<Record<number, string>>({});
 
@@ -24,10 +32,10 @@
 	function addSource(e: Event) {
 		e.preventDefault();
 		busy = true;
-		router.post("/app/leads/sumber", { ...newSource, is_aktif: true }, opts(() => (newSource = { nama: "", keterangan: "", url: "" })));
+		router.post("/app/leads/sumber", { ...newSource, is_aktif: true }, opts(() => (newSource = { nama: "", keterangan: "", url: "", jenis: "ctwa" })));
 	}
 	function startEdit(s: Source) {
-		editForm = { nama: s.nama, keterangan: s.keterangan, url: s.url, is_aktif: s.is_aktif };
+		editForm = { nama: s.nama, keterangan: s.keterangan, url: s.url, jenis: s.jenis ?? "", is_aktif: s.is_aktif };
 		editingId = s.id;
 	}
 	function saveEdit(e: Event, s: Source) {
@@ -37,7 +45,7 @@
 	}
 	function toggleAktif(s: Source) {
 		busy = true;
-		router.put(`/app/leads/sumber/${s.id}`, { nama: s.nama, keterangan: s.keterangan, url: s.url, is_aktif: !s.is_aktif }, opts());
+		router.put(`/app/leads/sumber/${s.id}`, { nama: s.nama, keterangan: s.keterangan, url: s.url, jenis: s.jenis ?? "", is_aktif: !s.is_aktif }, opts());
 	}
 	function hapus(s: Source) {
 		if (!confirm(`Hapus sumber "${s.nama}" beserta teks pemicunya?`)) return;
@@ -91,13 +99,15 @@
 				<li>Hanya <strong>pesan pertama</strong> lead yang dicocokkan. Huruf besar/kecil, tanda baca, dan salam di depan diabaikan; cukup isi bagian khas dari teks LP, mis. <em>kelas reguler tahsin ruang sanad</em>.</li>
 				<li>Bila beberapa teks cocok, teks yang paling panjang (paling spesifik) yang dipakai.</li>
 				<li>Sumber tersimpan permanen di lead. Mengubah atau menghapus teks pemicu tidak mengubah lead lama; gunakan <strong>Cocokkan lead tanpa sumber</strong> untuk mengisi lead yang belum punya sumber.</li>
+				<li><strong>Jenis</strong> dipakai CS AI: teks pemicu sumber berjenis <em>Iklan CTWA</em> atau <em>LPWA</em> dikirim ke CS AI (diperbarui tiap 2 menit), sehingga aturan edukasi per sumber di pengaturan CS AI tetap berlaku walau WhatsApp tidak melampirkan data iklan. CS AI juga tidak menganggap teks bawaan itu (mis. “saya mau daftar…”) sebagai niat daftar dari lead.</li>
 				<li>Teks bawaan iklan Meta (“Bisakah saya mendapatkan info selengkapnya tentang ini?”) sama untuk semua iklan. Agar tiap iklan/LP bisa dibedakan, isi teks pembuka yang unik di setiap iklan.</li>
 			</ul>
 		</details>
 
 		{#if canEdit}
-			<form class={panel + " grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_1.2fr_1.2fr_auto] lg:items-end sm:p-5"} onsubmit={addSource}>
+			<form class={panel + " grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_auto_1.2fr_1.2fr_auto] lg:items-end sm:p-5"} onsubmit={addSource}>
 				<label class={lbl}>Nama sumber baru<input class={field + " mt-1"} bind:value={newSource.nama} maxlength="80" placeholder="mis. LP Tahsin Anak" required /></label>
+				<label class={lbl}>Jenis<select class={field + " mt-1"} bind:value={newSource.jenis}>{#each jenisOptions as o (o.value)}<option value={o.value}>{o.label}</option>{/each}</select></label>
 				<label class={lbl}>URL LP (untuk Meta CAPI)<input type="url" class={field + " mt-1"} bind:value={newSource.url} maxlength="500" placeholder="https://ruangsanad.com/tahsin-anak" /></label>
 				<label class={lbl}>Keterangan (opsional)<input class={field + " mt-1"} bind:value={newSource.keterangan} maxlength="300" placeholder="mis. iklan Meta kampanye Oktober" /></label>
 				<button type="submit" class={btnPrimary} disabled={busy || newSource.nama.trim().length < 2}><Plus size={15} /> Tambah</button>
@@ -115,6 +125,7 @@
 						<form class="grid gap-3 sm:grid-cols-[1fr_1.4fr]" onsubmit={(e) => saveEdit(e, s)}>
 							<label class={lbl}>Nama<input class={field + " mt-1"} bind:value={editForm.nama} maxlength="80" required /></label>
 							<label class={lbl}>Keterangan<input class={field + " mt-1"} bind:value={editForm.keterangan} maxlength="300" /></label>
+							<label class={lbl + " sm:col-span-2"}>Jenis (dipakai aturan edukasi CS AI)<select class={field + " mt-1"} bind:value={editForm.jenis}>{#each jenisOptions as o (o.value)}<option value={o.value}>{o.label}</option>{/each}</select></label>
 							<label class={lbl + " sm:col-span-2"}>URL LP (dikirim ke Meta CAPI sebagai event_source_url)<input type="url" class={field + " mt-1"} bind:value={editForm.url} maxlength="500" placeholder="https://ruangsanad.com/tahsin" /></label>
 							<div class="flex justify-end gap-2 sm:col-span-2">
 								<button type="button" class={btnGhost} onclick={() => (editingId = null)}>Batal</button>
@@ -126,6 +137,7 @@
 							<div class="min-w-0">
 								<div class="flex flex-wrap items-center gap-2">
 									<h2 class="text-base font-semibold text-neutral-950 dark:text-white">{s.nama}</h2>
+									{#if jenisBadge[s.jenis]}<span class="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-800 dark:bg-brand-500/15 dark:text-brand-300">{jenisBadge[s.jenis]}</span>{:else}<span class="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-600 dark:bg-white/[0.06] dark:text-neutral-400">Lainnya</span>{/if}
 									{#if !s.is_aktif}<span class="rounded-full bg-neutral-200 px-2 py-0.5 text-[11px] font-medium text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400">Nonaktif</span>{/if}
 								</div>
 								{#if s.keterangan}<p class="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">{s.keterangan}</p>{/if}

@@ -5,7 +5,9 @@ type LeadSourceRequest struct {
 	Nama       string `json:"nama"`
 	Keterangan string `json:"keterangan"`
 	// URL is the landing page; sent to Meta CAPI as event_source_url.
-	URL     string `json:"url"`
+	URL string `json:"url"`
+	// Jenis is the channel for the CS AI rules: "ctwa", "lpwa" or "" (lainnya).
+	Jenis   string `json:"jenis"`
 	IsAktif bool   `json:"is_aktif"`
 }
 
@@ -25,6 +27,7 @@ type LeadSourceResponse struct {
 	Nama       string                      `json:"nama"`
 	Keterangan string                      `json:"keterangan"`
 	URL        string                      `json:"url"`
+	Jenis      string                      `json:"jenis"`
 	IsAktif    bool                        `json:"is_aktif"`
 	Patterns   []LeadSourcePatternResponse `json:"patterns"`
 	TotalLeads int64                       `json:"total_leads"`
@@ -50,4 +53,12 @@ type LeadSourceStat struct {
 // LeadSourceSetRequest sets a lead's source by hand; 0 = tanpa sumber.
 type LeadSourceSetRequest struct {
 	SourceID int64 `json:"source_id"`
+}
+
+// CSAILeadSourceTrigger is one trigger text the CS AI bridge uses to tell a
+// CTWA or LPWA lead from its first message.
+type CSAILeadSourceTrigger struct {
+	Jenis      string `json:"jenis"`
+	Teks       string `json:"teks"`
+	TeksNormal string `json:"teks_normal"`
 }
