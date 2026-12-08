@@ -1568,7 +1568,7 @@
 			<select id="level-baru" bind:value={levelBaru} class="w-full px-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm">
 				<option value="" disabled>Pilih level</option>
 				{#each sortedLevels as lv}
-					<option value={lv.kode} disabled={lv.kode === kelas.level}>{lv.nama}{lv.kode === kelas.level ? " (saat ini)" : ""}</option>
+					<option value={lv.kode} disabled={lv.kode === kelas.level || (kelasCampur && !LEVEL_CAMPUR.includes(lv.kode))}>{lv.nama}{lv.kode === kelas.level ? " (saat ini)" : kelasCampur && !LEVEL_CAMPUR.includes(lv.kode) ? " (kelas campur: samakan level santri dulu)" : ""}</option>
 				{/each}
 			</select>
 			<ul class="mt-4 space-y-1.5 rounded-xl bg-brand-400/5 border border-brand-400/15 p-3 text-xs text-neutral-600 dark:text-neutral-400">

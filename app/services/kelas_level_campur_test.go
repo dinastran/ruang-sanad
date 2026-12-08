@@ -253,9 +253,9 @@ func TestGantiLevelKelas_KelasCampurHanyaLevelDasar(t *testing.T) {
 	k2 := f.kelas(t, "Reguler", "R2X", "II", 0, "II")
 	b1 := f.santri(t, "I", sql.NullInt64{Int64: k2, Valid: true}, "R2X")
 	b2 := f.santri(t, "II", sql.NullInt64{Int64: k2, Valid: true}, "R2X")
-	require.NoError(t, f.perubahan().GantiLevelKelas(k2, "III", f.adminID))
+	require.NoError(t, f.perubahan().GantiLevelKelas(k2, "I", f.adminID))
 	require.Equal(t, "I", f.santriRow(t, b1).Level)
-	require.Equal(t, "III", f.santriRow(t, b2).Level)
+	require.Equal(t, "I", f.santriRow(t, b2).Level)
 }
 
 func TestGantiLevelSantri_PindahKeKelasRegulerIkutLevelTujuan(t *testing.T) {
@@ -307,4 +307,57 @@ func TestTambahSantriKeKelas(t *testing.T) {
 	lain := f.kelas(t, "Reguler", "R2X", "II", 0, "II")
 	err := f.perubahan().TambahSantri(lain, baru)
 	require.ErrorContains(t, err, "sudah punya kelas")
+}
+
+func TestProcessSantri_EditLevelAktifkanMateriIndividual(t *testing.T) {
+	f := setupLevelCampur(t)
+	kelasID := f.kelas(t, "Reguler", "R1X", "I", 2, "I")
+	sid := f.santri(t, "I", sql.NullInt64{Int64: kelasID, Valid: true}, "R1X")
+	_, err := f.db.Exec(`UPDATE santri SET level = 'II' WHERE id = ?`, sid)
+	require.NoError(t, err)
+
+	s := f.santriRow(t, sid)
+	require.NoError(t, f.engine.ProcessSantri(context.Background(), &s))
+	require.Equal(t, kelasID, f.santriRow(t, sid).KelasID.Int64)
+	require.EqualValues(t, 1, f.materiIndividual(t, kelasID))
+}
+
+func TestGantiLevelKelas_KelasCampurKeLevelLuarDitolak(t *testing.T) {
+	f := setupLevelCampur(t)
+	kelasID := f.kelas(t, "Reguler", "R1X", "I", 0, "I")
+	f.santri(t, "I", sql.NullInt64{Int64: kelasID, Valid: true}, "R1X")
+	f.santri(t, "II", sql.NullInt64{Int64: kelasID, Valid: true}, "R1X")
+
+	err := f.perubahan().GantiLevelKelas(kelasID, "III", f.adminID)
+	require.ErrorContains(t, err, "level campur")
+	var level string
+	require.NoError(t, f.db.QueryRow(`SELECT level FROM kelas WHERE id = ?`, kelasID).Scan(&level))
+	require.Equal(t, "I", level)
+}
+
+func TestPindahkanSantri_KelasCampurSepuluhTolakLevelSama(t *testing.T) {
+	f := setupLevelCampur(t)
+	kelasID := f.kelas(t, "Reguler", "R1X", "II", 5, "II")
+	for i := 0; i < 5; i++ {
+		f.santri(t, "I", sql.NullInt64{Int64: kelasID, Valid: true}, "R1X")
+	}
+	sid := f.santriBaru(t, "II")
+	require.ErrorContains(t, f.pindah(t, sid, kelasID), "maksimal 10")
+}
+
+func TestRiayah_LevelSantriBukanLevelKelas(t *testing.T) {
+	f := setupLevelCampur(t)
+	kelasID := f.kelas(t, "Reguler", "R1X", "II", 1, "II")
+	sid := f.santri(t, "I", sql.NullInt64{Int64: kelasID, Valid: true}, "R1X")
+
+	rows, err := f.querier.ListSantriRiayahScope(context.Background(), nil)
+	require.NoError(t, err)
+	found := false
+	for _, r := range rows {
+		if r.ID == sid {
+			found = true
+			require.Equal(t, "I", r.Level)
+		}
+	}
+	require.True(t, found)
 }

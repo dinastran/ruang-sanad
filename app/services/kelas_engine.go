@@ -149,10 +149,13 @@ func (s *KelasEngineService) ProcessSantriDenganGuru(ctx context.Context, santri
 				(guruID > 0 && (!class.GuruID.Valid || class.GuruID.Int64 != guruID)) {
 				return errors.New("perubahan penempatan kelas planning harus melalui tindakan pindah kelas yang eksplisit")
 			}
-			return s.querier.UpdateSantriEngine(ctx, queries.UpdateSantriEngineParams{
+			if err := s.querier.UpdateSantriEngine(ctx, queries.UpdateSantriEngineParams{
 				Tipe: tipe, Frekuensi: frekuensi, IsLengkap: 1,
 				KelasID: santri.KelasID, UpdatedAt: time.Now(), ID: santri.ID,
-			})
+			}); err != nil {
+				return err
+			}
+			return sinkronMateriIndividual(ctx, s.querier, santri.KelasID.Int64)
 		}
 	}
 
@@ -224,6 +227,11 @@ func (s *KelasEngineService) ProcessSantriDenganGuru(ctx context.Context, santri
 		ID:        santri.ID,
 	}); err != nil {
 		return err
+	}
+	if kelasID.Valid {
+		if err := sinkronMateriIndividual(ctx, s.querier, kelasID.Int64); err != nil {
+			return err
+		}
 	}
 	if s.billing != nil && santri.Frekuensi != frekuensi {
 		if err := s.billing.ReconcileFrequencyChangeWithQuerier(s.querier, santri.ID, santri.Frekuensi, frekuensi, now); err != nil {
@@ -328,16 +336,25 @@ func (s *KelasEngineService) PindahkanSantri(ctx context.Context, santriID, kela
 
 	sudahDiKelas := santri.KelasID.Valid && santri.KelasID.Int64 == kelasTujuanID
 	levelSantri := kelasTujuan.Level
-	if santri.Level != kelasTujuan.Level && bisaLevelCampur(kelasTujuan.Tipe, kelasTujuan.Level, santri.Level) {
+	campur := bisaLevelCampur(kelasTujuan.Tipe, kelasTujuan.Level, santri.Level)
+	if santri.Level != kelasTujuan.Level && campur {
 		levelSantri = santri.Level
-		if !sudahDiKelas {
-			terisi, err := s.querier.CountSantriAktifCutiKelas(ctx, sql.NullInt64{Int64: kelasTujuanID, Valid: true})
-			if err != nil {
-				return err
-			}
-			if terisi >= kelasBerjalanMaks {
-				return fmt.Errorf("kelas campur level sudah maksimal %d santri", kelasBerjalanMaks)
-			}
+	}
+	// A class holding (or about to hold) more than one level is capped at
+	// kelasBerjalanMaks, whatever the joining santri's level.
+	if campur && !sudahDiKelas {
+		komposisi, err := komposisiLevelKelas(ctx, s.querier, kelasTujuanID)
+		if err != nil {
+			return err
+		}
+		levelSetelah := map[string]bool{levelSantri: true}
+		var terisi int64
+		for _, k := range komposisi {
+			levelSetelah[k.Level] = true
+			terisi += k.Jumlah
+		}
+		if len(levelSetelah) > 1 && terisi >= kelasBerjalanMaks {
+			return fmt.Errorf("kelas campur level sudah maksimal %d santri", kelasBerjalanMaks)
 		}
 	}
 

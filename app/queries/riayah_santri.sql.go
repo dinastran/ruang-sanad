@@ -438,7 +438,7 @@ const listSantriRiayahScope = `-- name: ListSantriRiayahScope :many
 SELECT s.id, s.nama, s.id_mahasantri, s.no_wa, s.jenis_kelamin,
     s.mulai_belajar, s.tanggal_daftar,
     COALESCE(k.id, 0) AS kelas_id, COALESCE(k.nama_kelas, '') AS nama_kelas,
-    COALESCE(k.level, '') AS level, COALESCE(k.jadwal, '') AS jadwal,
+    s.level AS level, COALESCE(k.jadwal, '') AS jadwal,
     COALESCE(g.nama, '') AS guru_nama
 FROM santri s
 LEFT JOIN kelas k ON k.id = s.kelas_id

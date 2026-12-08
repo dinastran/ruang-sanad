@@ -60,6 +60,15 @@ func (s *KelasPerubahanService) GantiLevelKelas(kelasID int64, levelKode string,
 	if kelas.Level == levelBaru.Kode {
 		return fmt.Errorf("level baru sama dengan level kelas saat ini")
 	}
+	if isTipeReguler(kelas.Tipe) && !levelCampurDiizinkan[levelBaru.Kode] {
+		n, err := q.CountLevelBerbedaKelas(ctx, sql.NullInt64{Int64: kelasID, Valid: true})
+		if err != nil {
+			return err
+		}
+		if n > 1 {
+			return fmt.Errorf("kelas ini berisi santri level campur (I & II); samakan level santri atau pindahkan sebagian dulu sebelum ganti ke level %s", levelBaru.Kode)
+		}
+	}
 	if _, err := q.GetActivePertemuanByKelas(ctx, kelasID); err == nil {
 		return fmt.Errorf("masih ada pertemuan yang berlangsung; selesaikan dulu sebelum ganti level")
 	} else if !errors.Is(err, sql.ErrNoRows) {
