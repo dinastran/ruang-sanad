@@ -68,6 +68,19 @@ func (h *CsAiIngestHandler) Jadwal(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"jadwal": list})
 }
 
+// LeadSourceTriggers lists the trigger texts of active CTWA/LPWA lead sources
+// (GET /integrations/cs-ai/sumber-lead), so the bridge can tell the channel of
+// a lead whose message carries no ad data. Guard runs first.
+func (h *CsAiIngestHandler) LeadSourceTriggers(c *fiber.Ctx) error {
+	list, err := h.leads.CSAITriggers(c.UserContext())
+	if err != nil {
+		slog.Error("cs-ai sumber lead gagal", "error", err)
+		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": "gagal membaca sumber lead"})
+	}
+	c.Set(fiber.HeaderCacheControl, "no-store")
+	return c.JSON(fiber.Map{"pemicu": list})
+}
+
 func (h *CsAiIngestHandler) ipAllowed(ip net.IP) bool {
 	for _, network := range h.allowed {
 		if network.Contains(ip) {

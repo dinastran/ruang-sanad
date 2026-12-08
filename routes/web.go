@@ -148,6 +148,7 @@ func setupIntegrationRoutes(app *fiber.App, csAi *handlers.CsAiIngestHandler) {
 	}
 	app.Post("/integrations/cs-ai/events", csAi.Guard, middlewares.CSAIIngestRateLimit.Limit(), csAi.Events)
 	app.Get("/integrations/cs-ai/jadwal", csAi.Guard, csAi.Jadwal)
+	app.Get("/integrations/cs-ai/sumber-lead", csAi.Guard, csAi.LeadSourceTriggers)
 }
 
 // setupMCPRoutes exposes the read-only AI agent endpoint. It sits outside

@@ -728,6 +728,7 @@ type LeadSource struct {
 	UpdatedAt  time.Time
 	Url        string
 	ProgramID  sql.NullInt64
+	Jenis      string
 }
 
 type LeadSourceMetaCampaign struct {

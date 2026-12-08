@@ -67,15 +67,16 @@ func (q *Queries) CountLeadsOfSource(ctx context.Context, leadSourceID sql.NullI
 }
 
 const createLeadSource = `-- name: CreateLeadSource :one
-INSERT INTO lead_sources (nama, keterangan, url, is_aktif, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?)
-RETURNING id, nama, keterangan, is_aktif, created_at, updated_at, url, program_id
+INSERT INTO lead_sources (nama, keterangan, url, jenis, is_aktif, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+RETURNING id, nama, keterangan, is_aktif, created_at, updated_at, url, program_id, jenis
 `
 
 type CreateLeadSourceParams struct {
 	Nama       string
 	Keterangan string
 	Url        string
+	Jenis      string
 	IsAktif    int64
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
@@ -86,6 +87,7 @@ func (q *Queries) CreateLeadSource(ctx context.Context, arg CreateLeadSourcePara
 		arg.Nama,
 		arg.Keterangan,
 		arg.Url,
+		arg.Jenis,
 		arg.IsAktif,
 		arg.CreatedAt,
 		arg.UpdatedAt,
@@ -100,6 +102,7 @@ func (q *Queries) CreateLeadSource(ctx context.Context, arg CreateLeadSourcePara
 		&i.UpdatedAt,
 		&i.Url,
 		&i.ProgramID,
+		&i.Jenis,
 	)
 	return i, err
 }
@@ -160,7 +163,7 @@ func (q *Queries) DeleteLeadSourcePattern(ctx context.Context, id int64) (int64,
 }
 
 const getLeadSource = `-- name: GetLeadSource :one
-SELECT id, nama, keterangan, is_aktif, created_at, updated_at, url, program_id FROM lead_sources WHERE id = ?
+SELECT id, nama, keterangan, is_aktif, created_at, updated_at, url, program_id, jenis FROM lead_sources WHERE id = ?
 `
 
 func (q *Queries) GetLeadSource(ctx context.Context, id int64) (LeadSource, error) {
@@ -175,6 +178,7 @@ func (q *Queries) GetLeadSource(ctx context.Context, id int64) (LeadSource, erro
 		&i.UpdatedAt,
 		&i.Url,
 		&i.ProgramID,
+		&i.Jenis,
 	)
 	return i, err
 }
@@ -281,6 +285,43 @@ func (q *Queries) ListActiveLeadSourcePatterns(ctx context.Context) ([]ListActiv
 	return items, nil
 }
 
+const listCSAILeadSourceTriggers = `-- name: ListCSAILeadSourceTriggers :many
+SELECT s.jenis, p.teks, p.teks_normal FROM lead_source_patterns p
+JOIN lead_sources s ON s.id = p.source_id
+WHERE s.is_aktif = 1 AND s.jenis IN ('ctwa', 'lpwa')
+ORDER BY s.jenis, p.id
+`
+
+type ListCSAILeadSourceTriggersRow struct {
+	Jenis      string
+	Teks       string
+	TeksNormal string
+}
+
+// Teks pemicu sumber aktif berjenis ctwa/lpwa, untuk bridge CS AI.
+func (q *Queries) ListCSAILeadSourceTriggers(ctx context.Context) ([]ListCSAILeadSourceTriggersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listCSAILeadSourceTriggers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCSAILeadSourceTriggersRow
+	for rows.Next() {
+		var i ListCSAILeadSourceTriggersRow
+		if err := rows.Scan(&i.Jenis, &i.Teks, &i.TeksNormal); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLeadSourcePatterns = `-- name: ListLeadSourcePatterns :many
 SELECT id, source_id, teks, teks_normal, created_at FROM lead_source_patterns ORDER BY source_id, id
 `
@@ -315,7 +356,7 @@ func (q *Queries) ListLeadSourcePatterns(ctx context.Context) ([]LeadSourcePatte
 }
 
 const listLeadSources = `-- name: ListLeadSources :many
-SELECT id, nama, keterangan, is_aktif, created_at, updated_at, url, program_id FROM lead_sources ORDER BY is_aktif DESC, nama
+SELECT id, nama, keterangan, is_aktif, created_at, updated_at, url, program_id, jenis FROM lead_sources ORDER BY is_aktif DESC, nama
 `
 
 func (q *Queries) ListLeadSources(ctx context.Context) ([]LeadSource, error) {
@@ -336,6 +377,7 @@ func (q *Queries) ListLeadSources(ctx context.Context) ([]LeadSource, error) {
 			&i.UpdatedAt,
 			&i.Url,
 			&i.ProgramID,
+			&i.Jenis,
 		); err != nil {
 			return nil, err
 		}
@@ -408,13 +450,14 @@ func (q *Queries) SetLeadSource(ctx context.Context, arg SetLeadSourceParams) er
 }
 
 const updateLeadSource = `-- name: UpdateLeadSource :exec
-UPDATE lead_sources SET nama = ?, keterangan = ?, url = ?, is_aktif = ?, updated_at = ? WHERE id = ?
+UPDATE lead_sources SET nama = ?, keterangan = ?, url = ?, jenis = ?, is_aktif = ?, updated_at = ? WHERE id = ?
 `
 
 type UpdateLeadSourceParams struct {
 	Nama       string
 	Keterangan string
 	Url        string
+	Jenis      string
 	IsAktif    int64
 	UpdatedAt  time.Time
 	ID         int64
@@ -425,6 +468,7 @@ func (q *Queries) UpdateLeadSource(ctx context.Context, arg UpdateLeadSourcePara
 		arg.Nama,
 		arg.Keterangan,
 		arg.Url,
+		arg.Jenis,
 		arg.IsAktif,
 		arg.UpdatedAt,
 		arg.ID,
