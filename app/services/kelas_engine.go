@@ -142,7 +142,8 @@ func (s *KelasEngineService) ProcessSantriDenganGuru(ctx context.Context, santri
 				return err
 			}
 			if !isLengkap || class.IsAktif != 1 || class.JenisKelamin != santri.JenisKelamin ||
-				class.Angkatan != santri.AngkatanKelas || class.Level != santri.Level ||
+				class.Angkatan != santri.AngkatanKelas ||
+				(class.Level != santri.Level && !bisaLevelCampur(class.Tipe, class.Level, santri.Level)) ||
 				class.Frekuensi != frekuensi || class.Jadwal != santri.Jadwal ||
 				!strings.EqualFold(class.Tipe, tipe) ||
 				(guruID > 0 && (!class.GuruID.Valid || class.GuruID.Int64 != guruID)) {
@@ -158,12 +159,18 @@ func (s *KelasEngineService) ProcessSantriDenganGuru(ctx context.Context, santri
 	var kelasID sql.NullInt64
 	oldClassExists := false
 	oldClassKey := ""
+	// In a mixed-level class the santri's own level differs from the class's
+	// base level; compare keys with the base level so they stay put.
+	levelKunciLama := santri.Level
 	if santri.KelasID.Valid {
 		current, err := s.querier.GetKelasByID(ctx, santri.KelasID.Int64)
 		if err == nil {
 			oldClassExists = true
 			if current.IsAktif == 1 && guruCocok(current.GuruID, guruID) {
 				oldClassKey = current.KunciKelas
+				if bisaLevelCampur(current.Tipe, current.Level, santri.Level) && strings.EqualFold(current.Tipe, tipe) {
+					levelKunciLama = current.Level
+				}
 			}
 		} else if !errors.Is(err, sql.ErrNoRows) {
 			return fmt.Errorf("get kelas saat ini: %w", err)
@@ -173,7 +180,8 @@ func (s *KelasEngineService) ProcessSantriDenganGuru(ctx context.Context, santri
 	if isLengkap {
 		levelNama := s.resolveLevelNama(ctx, santri.Level)
 		kunciKelas := s.BuatKunciKelas(santri.KelasKode, santri.JenisKelamin, santri.Level, frekuensi, santri.Jadwal, santri.AngkatanKelas)
-		if oldClassExists && oldClassKey == kunciKelas {
+		kunciLama := s.BuatKunciKelas(santri.KelasKode, santri.JenisKelamin, levelKunciLama, frekuensi, santri.Jadwal, santri.AngkatanKelas)
+		if oldClassExists && (oldClassKey == kunciKelas || oldClassKey == kunciLama) {
 			kelasID = santri.KelasID
 		}
 		if !kelasID.Valid {

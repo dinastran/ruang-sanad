@@ -154,3 +154,41 @@ func TestPindahkanSantri_LevelSamaTidakAktifkanMateriIndividual(t *testing.T) {
 	require.NoError(t, f.pindah(t, sid, kelasID))
 	require.EqualValues(t, 0, f.materiIndividual(t, kelasID))
 }
+
+func (f campurFixture) jumlahSantriKelas(t *testing.T, kelasID int64) (int64, int64) {
+	t.Helper()
+	var jumlah, total int64
+	require.NoError(t, f.db.QueryRow(`SELECT jumlah_santri FROM kelas WHERE id = ?`, kelasID).Scan(&jumlah))
+	require.NoError(t, f.db.QueryRow(`SELECT COUNT(*) FROM kelas`).Scan(&total))
+	return jumlah, total
+}
+
+func TestProcessSantri_KelasCampurTidakDipindah(t *testing.T) {
+	f := setupLevelCampur(t)
+	kelasID := f.kelas(t, "Reguler", "R1X", "II", 3, "II")
+	sid := f.santri(t, "I", sql.NullInt64{Int64: kelasID, Valid: true}, "R1X")
+	_, err := f.db.Exec(`UPDATE kelas SET jumlah_santri = 4 WHERE id = ?`, kelasID)
+	require.NoError(t, err)
+
+	s := f.santriRow(t, sid)
+	require.NoError(t, f.engine.ProcessSantri(context.Background(), &s))
+
+	after := f.santriRow(t, sid)
+	require.Equal(t, kelasID, after.KelasID.Int64)
+	require.Equal(t, "I", after.Level)
+	jumlah, total := f.jumlahSantriKelas(t, kelasID)
+	require.EqualValues(t, 4, jumlah)
+	require.EqualValues(t, 1, total)
+}
+
+func TestProcessSantri_KelasCampurJadwalBedaDipindah(t *testing.T) {
+	f := setupLevelCampur(t)
+	kelasID := f.kelas(t, "Reguler", "R1X", "II", 3, "II")
+	sid := f.santri(t, "I", sql.NullInt64{Int64: kelasID, Valid: true}, "R1X")
+
+	s := f.santriRow(t, sid)
+	s.Jadwal = "Rabu, jam 19.00 WIB"
+	require.NoError(t, f.engine.ProcessSantri(context.Background(), &s))
+
+	require.NotEqual(t, kelasID, f.santriRow(t, sid).KelasID.Int64)
+}
