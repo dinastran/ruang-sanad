@@ -142,28 +142,38 @@ func (s *KelasEngineService) ProcessSantriDenganGuru(ctx context.Context, santri
 				return err
 			}
 			if !isLengkap || class.IsAktif != 1 || class.JenisKelamin != santri.JenisKelamin ||
-				class.Angkatan != santri.AngkatanKelas || class.Level != santri.Level ||
+				class.Angkatan != santri.AngkatanKelas ||
+				(class.Level != santri.Level && !bisaLevelCampur(class.Tipe, class.Level, santri.Level)) ||
 				class.Frekuensi != frekuensi || class.Jadwal != santri.Jadwal ||
 				!strings.EqualFold(class.Tipe, tipe) ||
 				(guruID > 0 && (!class.GuruID.Valid || class.GuruID.Int64 != guruID)) {
 				return errors.New("perubahan penempatan kelas planning harus melalui tindakan pindah kelas yang eksplisit")
 			}
-			return s.querier.UpdateSantriEngine(ctx, queries.UpdateSantriEngineParams{
+			if err := s.querier.UpdateSantriEngine(ctx, queries.UpdateSantriEngineParams{
 				Tipe: tipe, Frekuensi: frekuensi, IsLengkap: 1,
 				KelasID: santri.KelasID, UpdatedAt: time.Now(), ID: santri.ID,
-			})
+			}); err != nil {
+				return err
+			}
+			return sinkronMateriIndividual(ctx, s.querier, santri.KelasID.Int64)
 		}
 	}
 
 	var kelasID sql.NullInt64
 	oldClassExists := false
 	oldClassKey := ""
+	// In a mixed-level class the santri's own level differs from the class's
+	// base level; compare keys with the base level so they stay put.
+	levelKunciLama := santri.Level
 	if santri.KelasID.Valid {
 		current, err := s.querier.GetKelasByID(ctx, santri.KelasID.Int64)
 		if err == nil {
 			oldClassExists = true
 			if current.IsAktif == 1 && guruCocok(current.GuruID, guruID) {
 				oldClassKey = current.KunciKelas
+				if bisaLevelCampur(current.Tipe, current.Level, santri.Level) && strings.EqualFold(current.Tipe, tipe) {
+					levelKunciLama = current.Level
+				}
 			}
 		} else if !errors.Is(err, sql.ErrNoRows) {
 			return fmt.Errorf("get kelas saat ini: %w", err)
@@ -173,7 +183,8 @@ func (s *KelasEngineService) ProcessSantriDenganGuru(ctx context.Context, santri
 	if isLengkap {
 		levelNama := s.resolveLevelNama(ctx, santri.Level)
 		kunciKelas := s.BuatKunciKelas(santri.KelasKode, santri.JenisKelamin, santri.Level, frekuensi, santri.Jadwal, santri.AngkatanKelas)
-		if oldClassExists && oldClassKey == kunciKelas {
+		kunciLama := s.BuatKunciKelas(santri.KelasKode, santri.JenisKelamin, levelKunciLama, frekuensi, santri.Jadwal, santri.AngkatanKelas)
+		if oldClassExists && (oldClassKey == kunciKelas || oldClassKey == kunciLama) {
 			kelasID = santri.KelasID
 		}
 		if !kelasID.Valid {
@@ -216,6 +227,11 @@ func (s *KelasEngineService) ProcessSantriDenganGuru(ctx context.Context, santri
 		ID:        santri.ID,
 	}); err != nil {
 		return err
+	}
+	if kelasID.Valid {
+		if err := sinkronMateriIndividual(ctx, s.querier, kelasID.Int64); err != nil {
+			return err
+		}
 	}
 	if s.billing != nil && santri.Frekuensi != frekuensi {
 		if err := s.billing.ReconcileFrequencyChangeWithQuerier(s.querier, santri.ID, santri.Frekuensi, frekuensi, now); err != nil {
@@ -318,6 +334,30 @@ func (s *KelasEngineService) PindahkanSantri(ctx context.Context, santriID, kela
 		return fmt.Errorf("kelas tujuan sudah penuh (kapasitas %d)", kelasTujuan.Kapasitas)
 	}
 
+	sudahDiKelas := santri.KelasID.Valid && santri.KelasID.Int64 == kelasTujuanID
+	levelSantri := kelasTujuan.Level
+	campur := bisaLevelCampur(kelasTujuan.Tipe, kelasTujuan.Level, santri.Level)
+	if santri.Level != kelasTujuan.Level && campur {
+		levelSantri = santri.Level
+	}
+	// A class holding (or about to hold) more than one level is capped at
+	// kelasBerjalanMaks, whatever the joining santri's level.
+	if campur && !sudahDiKelas {
+		komposisi, err := komposisiLevelKelas(ctx, s.querier, kelasTujuanID)
+		if err != nil {
+			return err
+		}
+		levelSetelah := map[string]bool{levelSantri: true}
+		var terisi int64
+		for _, k := range komposisi {
+			levelSetelah[k.Level] = true
+			terisi += k.Jumlah
+		}
+		if len(levelSetelah) > 1 && terisi >= kelasBerjalanMaks {
+			return fmt.Errorf("kelas campur level sudah maksimal %d santri", kelasBerjalanMaks)
+		}
+	}
+
 	kelasKode := santri.KelasKode
 	if strings.Contains(kelasTujuan.KunciKelas, " | ") {
 		kelasKode = kelasKodeDariKunci(kelasTujuan.KunciKelas, kelasTujuan.JenisKelamin)
@@ -327,15 +367,18 @@ func (s *KelasEngineService) PindahkanSantri(ctx context.Context, santriID, kela
 		KelasID:       sql.NullInt64{Int64: kelasTujuanID, Valid: true},
 		AngkatanKelas: kelasTujuan.Angkatan,
 		KelasKode:     kelasKode,
-		Level:         kelasTujuan.Level,
+		Level:         levelSantri,
 		Jadwal:        kelasTujuan.Jadwal,
 		Tipe:          kelasTujuan.Tipe,
 		Frekuensi:     kelasTujuan.Frekuensi,
 		UpdatedAt:     now,
 		ID:            santriID,
 	}
-	if santri.KelasID.Valid && santri.KelasID.Int64 == kelasTujuanID {
+	if sudahDiKelas {
 		if err := s.querier.UpdateSantriKelas(ctx, updateTarget); err != nil {
+			return err
+		}
+		if err := sinkronMateriIndividual(ctx, s.querier, kelasTujuanID); err != nil {
 			return err
 		}
 		if s.billing != nil && santri.Frekuensi != kelasTujuan.Frekuensi {
@@ -377,6 +420,9 @@ func (s *KelasEngineService) PindahkanSantri(ctx context.Context, santriID, kela
 		anchor = next
 	}
 	if err := s.querier.UpdateSantriPertemuanAwal(ctx, queries.UpdateSantriPertemuanAwalParams{PertemuanAwal: anchor, UpdatedAt: now, ID: santriID}); err != nil {
+		return err
+	}
+	if err := sinkronMateriIndividual(ctx, s.querier, kelasTujuanID); err != nil {
 		return err
 	}
 

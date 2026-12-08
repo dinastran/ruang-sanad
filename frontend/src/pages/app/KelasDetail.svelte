@@ -35,6 +35,8 @@
 		created_at: string;
 		link_zoom: string;
 		pengingat_pilot: boolean;
+		level_label?: string;
+		komposisi_level?: { level: string; jumlah: number }[];
 	}
 
 	interface SantriResponse {
@@ -46,6 +48,7 @@
 		cuti_mulai: string;
 		cuti_selesai: string;
 		jenis_kelamin: string;
+		level: string;
 		kelas_id?: number;
 		total_hadir: number;
 		total_izin: number;
@@ -150,12 +153,13 @@
 		riwayat_perubahan?: KelasPerubahan[];
 		riwayat_status?: SantriStatusLog[];
 		return_to?: string;
+		kandidat_santri?: SantriResponse[];
 		flash?: Flash;
 		success?: string;
 		error?: string;
 	}
 
-	let { user, kelas, santri = [], gurus = [], kelas_lain = [], has_pertemuan = false, koreksi_pertemuan, koreksi_level = null, levels = [], jadwals = [], jadwal_rutin = [], riwayat_perubahan = [], riwayat_status = [], return_to = "/app/kelas", flash, success, error }: Props = $props();
+	let { user, kelas, santri = [], gurus = [], kelas_lain = [], has_pertemuan = false, koreksi_pertemuan, koreksi_level = null, levels = [], jadwals = [], jadwal_rutin = [], riwayat_perubahan = [], riwayat_status = [], return_to = "/app/kelas", kandidat_santri = [], flash, success, error }: Props = $props();
 
 	// Kelas handlers report results via the session flash (props.flash); a failed
 	// action still redirects, so Inertia calls onSuccess and we must inspect it.
@@ -252,6 +256,13 @@
 
 	let sortedLevels = $derived([...levels].sort((a, b) => a.urutan - b.urutan));
 	let levelKelasNama = $derived(namaLevel(kelas.level));
+	// Reguler level I/II classes may mix santri of level I and II (same gender
+	// and jadwal); each santri keeps their own level.
+	const LEVEL_CAMPUR = ["I", "II"];
+	function bisaLevelCampur(tipe: string, levelKelas: string, levelSantri: string): boolean {
+		return ["reguler", "regular"].includes(tipe.trim().toLowerCase()) && LEVEL_CAMPUR.includes(levelKelas) && LEVEL_CAMPUR.includes(levelSantri);
+	}
+	let kelasCampur = $derived((kelas.komposisi_level?.length ?? 0) > 1);
 
 	function namaLevel(kode: string): string {
 		return levels.find((l) => l.kode === kode)?.nama || kode;
@@ -398,7 +409,7 @@
 	let selectedSantri = $state<number[]>([]);
 	let levelSantriModal = $state<{ open: boolean; santriIds: number[] }>({ open: false, santriIds: [] });
 	let levelSantriTujuan = $state("");
-	let levelSantriMode = $state<"kelas" | "baru">("kelas");
+	let levelSantriMode = $state<"kelas" | "baru" | "tetap">("kelas");
 	let levelSantriKelasId = $state<number | null>(null);
 	let isLevelSantriLoading = $state(false);
 
@@ -419,25 +430,31 @@
 
 	function openLevelSantriModal(ids: number[]) {
 		levelSantriModal = { open: true, santriIds: ids };
-		levelSantriTujuan = levelBerikutnya();
-		levelSantriKelasId = null;
-		levelSantriMode = "kelas";
+		pilihLevelSantri(levelBerikutnya());
+	}
+
+	// Kelas Reguler level I/II: santri bisa naik/turun level I↔II tanpa pindah kelas.
+	function bisaTetapDiKelas(kode: string): boolean {
+		return bisaLevelCampur(kelas.tipe, kelas.level, kode);
 	}
 
 	function pilihLevelSantri(kode: string) {
 		levelSantriTujuan = kode;
 		levelSantriKelasId = null;
-		levelSantriMode = kelas_lain.some((k) => k.level === kode && k.jenis_kelamin === kelas.jenis_kelamin) ? "kelas" : "baru";
+		if (bisaTetapDiKelas(kode)) levelSantriMode = "tetap";
+		else levelSantriMode = kelas_lain.some((k) => k.level === kode && k.jenis_kelamin === kelas.jenis_kelamin) ? "kelas" : "baru";
 	}
 
 	function submitLevelSantri() {
 		const buatBaru = levelSantriMode === "baru";
-		if (!levelSantriTujuan || (!buatBaru && !levelSantriKelasId)) return;
+		const tetap = levelSantriMode === "tetap";
+		if (!levelSantriTujuan || (!buatBaru && !tetap && !levelSantriKelasId)) return;
 		isLevelSantriLoading = true;
 		router.post(withReturnTo(`/app/kelas/${kelas.id}/ganti-level-santri`), {
 			santri_ids: levelSantriModal.santriIds,
-			kelas_tujuan_id: buatBaru ? 0 : levelSantriKelasId,
+			kelas_tujuan_id: buatBaru || tetap ? 0 : levelSantriKelasId,
 			buat_kelas_baru: buatBaru,
+			tetap_di_kelas: tetap,
 			level: levelSantriTujuan,
 		}, {
 			preserveScroll: true,
@@ -642,6 +659,30 @@
 		});
 	}
 
+	// --- Tambah santri tanpa kelas ---
+	let tambahSantriOpen = $state(false);
+	let tambahSantriId = $state<number | null>(null);
+	let isTambahSantriLoading = $state(false);
+	let kandidatTerpilih = $derived(kandidat_santri.find((k) => k.id === tambahSantriId));
+
+	function submitTambahSantri() {
+		if (!tambahSantriId) return;
+		isTambahSantriLoading = true;
+		router.post(`/app/kelas/${kelas.id}/santri`, { santri_id: tambahSantriId }, {
+			preserveScroll: true,
+			onSuccess: (p) => {
+				const err = flashError(p);
+				if (err) { Toast(err, "error"); return; }
+				tambahSantriOpen = false;
+				tambahSantriId = null;
+			},
+			onFinish: () => { isTambahSantriLoading = false; },
+		});
+	}
+
+	let pindahSantri = $derived(santri.find((x) => x.id === pindahModal.santriId));
+	let pindahTujuan = $derived(kelas_lain.find((k) => k.id === pindahKelasId));
+
 	function openPindahModal(s: SantriResponse) {
 		pindahModal = { open: true, santriId: s.id, santriNama: s.nama };
 		pindahKelasId = null;
@@ -779,6 +820,9 @@
 							</button>
 						</div>
 						<p class="text-lg font-semibold text-neutral-900 dark:text-white mt-1">{levelKelasNama}</p>
+						{#if kelasCampur}
+							<p class="mt-1 text-xs font-medium text-brand-700 dark:text-brand-300">Kelas campur · {kelas.level_label}</p>
+						{/if}
 					</div>
 					<div>
 						<span class="text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">Frekuensi</span>
@@ -1071,12 +1115,20 @@
 					<h3 class="text-base font-semibold text-neutral-900 dark:text-white">Daftar Santri</h3>
 					<span class="text-sm font-normal text-neutral-500">({santriAktif.length} aktif{santriCuti.length > 0 ? `, ${santriCuti.length} cuti` : ""})</span>
 				</div>
+				<div class="flex flex-wrap items-center gap-2">
+				{#if kelas.is_aktif}
+					<button onclick={() => { tambahSantriOpen = true; tambahSantriId = null; }} class="inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 px-3.5 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700/80 dark:text-neutral-200 dark:hover:bg-neutral-800">
+						<Plus class="w-4 h-4" />
+						Tambah santri
+					</button>
+				{/if}
 				{#if selectedSantri.length > 0}
 					<button onclick={() => openLevelSantriModal(selectedSantri)} class="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-800 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400">
 						<ArrowUpCircle class="w-4 h-4" />
 						Ganti level ({selectedSantri.length} santri)
 					</button>
 				{/if}
+				</div>
 			</div>
 
 			{#if santriRoster.length > 0}
@@ -1109,6 +1161,9 @@
 										<a href={"/app/santri/" + s.id} use:inertia class="text-sm font-medium text-neutral-900 dark:text-white hover:text-brand-600 dark:hover:text-brand-400 transition-colors">
 											{s.nama}
 										</a>
+										{#if kelasCampur && s.level}
+											<span class="ml-1.5 rounded bg-neutral-100 px-1.5 py-0.5 text-xs font-medium text-neutral-600 dark:bg-white/10 dark:text-neutral-300">L-{s.level}</span>
+										{/if}
 									</td>
 									<td class="px-6 py-3.5">
 										<StatusBadge status={s.status} />
@@ -1414,6 +1469,42 @@
 	/>
 {/if}
 
+{#if tambahSantriOpen}
+	<div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+		<button class="absolute inset-0 w-full h-full bg-neutral-900/50 backdrop-blur-sm" aria-label="Tutup modal" onclick={() => (tambahSantriOpen = false)}></button>
+		<div class="relative w-full max-w-md bg-white dark:bg-neutral-925 rounded-2xl shadow-xl border border-neutral-200/80 dark:border-white/[0.06] p-6" in:fly={{ y: 20, duration: 200 }}>
+			<h3 class="text-lg font-bold text-neutral-900 dark:text-white mb-1">Tambah Santri</h3>
+			<p class="text-sm text-neutral-600 dark:text-neutral-400 mb-4">Santri aktif yang belum punya kelas, jenis kelamin sama. Jadwal santri ikut jadwal kelas ini.</p>
+			{#if kandidat_santri.length === 0}
+				<p class="rounded-xl bg-neutral-100 p-3 text-sm text-neutral-600 dark:bg-white/5 dark:text-neutral-300">Tidak ada santri aktif tanpa kelas untuk jenis kelamin ini.</p>
+			{:else}
+				<label for="tambah-santri" class="block text-xs font-medium uppercase tracking-wider text-neutral-500 mb-1.5">Santri</label>
+				<select id="tambah-santri" bind:value={tambahSantriId} class="w-full px-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm">
+					<option value={null} disabled>Pilih santri</option>
+					{#each kandidat_santri as k (k.id)}
+						<option value={k.id}>{k.nama}{k.id_mahasantri ? ` · ${k.id_mahasantri}` : ""} · {k.level ? namaLevel(k.level) : "Level belum diisi"}</option>
+					{/each}
+				</select>
+				{#if kandidatTerpilih && kandidatTerpilih.level && kandidatTerpilih.level !== kelas.level}
+					<p class="mt-2 text-xs text-neutral-600 dark:text-neutral-400">
+						{#if bisaLevelCampur(kelas.tipe, kelas.level, kandidatTerpilih.level)}
+							Level santri tetap {namaLevel(kandidatTerpilih.level)} (kelas campur level I & II, maks 10 santri).
+						{:else}
+							Level santri akan ikut kelas: {levelKelasNama}.
+						{/if}
+					</p>
+				{/if}
+			{/if}
+			<div class="mt-5 flex items-center gap-3">
+				<button onclick={() => (tambahSantriOpen = false)} class="flex-1 px-4 py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700/80 text-sm font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors">Batal</button>
+				<button onclick={submitTambahSantri} disabled={!tambahSantriId || isTambahSantriLoading} class="flex-1 px-4 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-semibold transition-all dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 disabled:opacity-50 disabled:cursor-not-allowed text-sm">
+					{isTambahSantriLoading ? "Memproses..." : "Masukkan ke kelas"}
+				</button>
+			</div>
+		</div>
+	</div>
+{/if}
+
 {#if pindahModal.open}
 	<div class="fixed inset-0 z-50 flex items-center justify-center p-4">
 		<button class="absolute inset-0 w-full h-full bg-neutral-900/50 backdrop-blur-sm" aria-label="Tutup modal" onclick={() => (pindahModal = { open: false, santriId: 0, santriNama: "" })}></button>
@@ -1430,6 +1521,15 @@
 					<option value={kl.id}>Angkatan {kl.angkatan} · {kl.nama_kelas} - {namaLevel(kl.level)} ({kl.jadwal})</option>
 				{/each}
 			</select>
+			{#if pindahSantri && pindahTujuan && pindahSantri.level !== pindahTujuan.level}
+				<p class="-mt-2 mb-4 text-xs text-neutral-600 dark:text-neutral-400">
+					{#if bisaLevelCampur(pindahTujuan.tipe, pindahTujuan.level, pindahSantri.level)}
+						Level santri tetap {namaLevel(pindahSantri.level)}: kelas Reguler level I & II boleh campur (maks 10 santri).
+					{:else}
+						Level santri ikut kelas tujuan: {namaLevel(pindahTujuan.level)}.
+					{/if}
+				</p>
+			{/if}
 
 			<div class="flex items-center gap-3">
 				<button
@@ -1463,12 +1563,12 @@
 		<button class="absolute inset-0 w-full h-full bg-neutral-900/50 backdrop-blur-sm" aria-label="Tutup modal" onclick={() => (levelModalOpen = false)}></button>
 		<div class="relative w-full max-w-md bg-white dark:bg-neutral-925 rounded-2xl shadow-xl border border-neutral-200/80 dark:border-white/[0.06] p-6" in:fly={{ y: 20, duration: 200 }}>
 			<h3 class="text-lg font-bold text-neutral-900 dark:text-white mb-1">Ganti Level Kelas</h3>
-			<p class="text-sm text-neutral-600 dark:text-neutral-400 mb-4">Seluruh kelas (guru dan {santriRoster.length} santri) pindah dari level <strong>{levelKelasNama}</strong> ke level baru.</p>
+			<p class="text-sm text-neutral-600 dark:text-neutral-400 mb-4">{#if kelasCampur}Level dasar kelas pindah dari <strong>{levelKelasNama}</strong> ke level baru. Hanya santri level {levelKelasNama} yang ikut berubah; santri level lain tetap.{:else}Seluruh kelas (guru dan {santriRoster.length} santri) pindah dari level <strong>{levelKelasNama}</strong> ke level baru.{/if}</p>
 			<label for="level-baru" class="block text-xs font-medium uppercase tracking-wider text-neutral-500 mb-1.5">Level baru</label>
 			<select id="level-baru" bind:value={levelBaru} class="w-full px-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm">
 				<option value="" disabled>Pilih level</option>
 				{#each sortedLevels as lv}
-					<option value={lv.kode} disabled={lv.kode === kelas.level}>{lv.nama}{lv.kode === kelas.level ? " (saat ini)" : ""}</option>
+					<option value={lv.kode} disabled={lv.kode === kelas.level || (kelasCampur && !LEVEL_CAMPUR.includes(lv.kode))}>{lv.nama}{lv.kode === kelas.level ? " (saat ini)" : kelasCampur && !LEVEL_CAMPUR.includes(lv.kode) ? " (kelas campur: samakan level santri dulu)" : ""}</option>
 				{/each}
 			</select>
 			<ul class="mt-4 space-y-1.5 rounded-xl bg-brand-400/5 border border-brand-400/15 p-3 text-xs text-neutral-600 dark:text-neutral-400">
@@ -1568,19 +1668,28 @@
 		<button class="absolute inset-0 w-full h-full bg-neutral-900/50 backdrop-blur-sm" aria-label="Tutup modal" onclick={() => (levelSantriModal = { open: false, santriIds: [] })}></button>
 		<div class="relative w-full max-w-lg bg-white dark:bg-neutral-925 rounded-2xl shadow-xl border border-neutral-200/80 dark:border-white/[0.06] p-6" in:fly={{ y: 20, duration: 200 }}>
 			<h3 class="text-lg font-bold text-neutral-900 dark:text-white mb-1">Ganti Level Santri</h3>
-			<p class="text-sm text-neutral-600 dark:text-neutral-400 mb-4">Pindahkan <strong>{namaSantriTerpilih}</strong> dari level {levelKelasNama} ke kelas level lain. Santri lain tetap di kelas ini.</p>
+			<p class="text-sm text-neutral-600 dark:text-neutral-400 mb-4">Ganti level <strong>{namaSantriTerpilih}</strong>. Santri lain tidak berubah.</p>
 
 			<label for="level-santri" class="block text-xs font-medium uppercase tracking-wider text-neutral-500 mb-1.5">Level tujuan</label>
 			<select id="level-santri" value={levelSantriTujuan} onchange={(e) => pilihLevelSantri(e.currentTarget.value)} class="w-full px-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm">
 				<option value="" disabled>Pilih level</option>
 				{#each sortedLevels as lv}
-					<option value={lv.kode} disabled={lv.kode === kelas.level}>{lv.nama}{lv.kode === kelas.level ? " (saat ini)" : ""}</option>
+					<option value={lv.kode} disabled={lv.kode === kelas.level && !bisaTetapDiKelas(lv.kode)}>{lv.nama}{lv.kode === kelas.level ? " (level dasar kelas)" : ""}</option>
 				{/each}
 			</select>
 
 			{#if levelSantriTujuan}
 				<p class="mt-4 mb-2 text-xs font-medium uppercase tracking-wider text-neutral-500">Kelas tujuan</p>
 				<div class="max-h-60 space-y-2 overflow-y-auto">
+					{#if bisaTetapDiKelas(levelSantriTujuan)}
+						<label class="flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm transition-colors {levelSantriMode === 'tetap' ? 'border-brand-400 bg-brand-400/5' : 'border-neutral-200 dark:border-neutral-700/80'}">
+							<input type="radio" name="kelas-tujuan" checked={levelSantriMode === "tetap"} onchange={() => { levelSantriMode = "tetap"; levelSantriKelasId = null; }} class="mt-0.5 text-brand-600 focus:ring-gold-500" />
+							<span class="min-w-0">
+								<span class="block font-medium text-neutral-900 dark:text-white">Tetap di kelas ini</span>
+								<span class="block text-xs text-neutral-500">Kelas Reguler level I & II boleh campur. Hanya level santri yang berubah; guru mencatat batas materi per santri.</span>
+							</span>
+						</label>
+					{/if}
 					{#each kelasTujuanLevel as kl (kl.id)}
 						{@const sisa = kl.kapasitas - kl.jumlah_santri}
 						<label class="flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm transition-colors {levelSantriMode === 'kelas' && levelSantriKelasId === kl.id ? 'border-brand-400 bg-brand-400/5' : 'border-neutral-200 dark:border-neutral-700/80'} {sisa < levelSantriModal.santriIds.length ? 'opacity-50' : ''}">

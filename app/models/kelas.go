@@ -23,6 +23,15 @@ type KelasResponse struct {
 	CreatedAt                string `json:"created_at"`
 	LinkZoom                 string `json:"link_zoom"`
 	PengingatPilot           bool   `json:"pengingat_pilot"`
+	// KomposisiLevel counts aktif/cuti santri per level; LevelLabel shows it,
+	// e.g. "Level I & II · 6 L-I · 3 L-II" for a mixed class.
+	KomposisiLevel []LevelJumlah `json:"komposisi_level"`
+	LevelLabel     string        `json:"level_label"`
+}
+
+type LevelJumlah struct {
+	Level  string `json:"level"`
+	Jumlah int64  `json:"jumlah"`
 }
 
 type SetPertemuanTerakhirRequest struct {
@@ -125,6 +134,9 @@ type GantiLevelSantriRequest struct {
 	KelasTujuanID int64   `json:"kelas_tujuan_id"`
 	BuatKelasBaru bool    `json:"buat_kelas_baru"`
 	Level         string  `json:"level"`
+	// TetapDiKelas changes only the santri's level and keeps them in the
+	// origin class (Reguler level I/II mixed classes).
+	TetapDiKelas bool `json:"tetap_di_kelas"`
 }
 
 type KelasPerubahanResponse struct {

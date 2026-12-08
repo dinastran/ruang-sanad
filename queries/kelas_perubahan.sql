@@ -12,6 +12,18 @@ WHERE id = ?;
 -- name: SyncSantriLevelJadwalByKelas :exec
 UPDATE santri SET level = ?, jadwal = ?, updated_at = ? WHERE kelas_id = ?;
 
+-- name: SyncSantriJadwalByKelas :exec
+UPDATE santri SET jadwal = ?, updated_at = ? WHERE kelas_id = ?;
+
+-- name: SyncSantriLevelByKelasLevel :exec
+-- Kelas campur: hanya santri yang levelnya sama dengan level dasar lama ikut
+-- level baru; santri level lain tetap.
+UPDATE santri SET level = sqlc.arg(level_baru), updated_at = sqlc.arg(updated_at)
+WHERE kelas_id = sqlc.arg(kelas_id) AND level = sqlc.arg(level_lama);
+
+-- name: UpdateSantriLevel :exec
+UPDATE santri SET level = ?, updated_at = ? WHERE id = ?;
+
 -- name: CreateKelasPerubahan :exec
 INSERT INTO kelas_perubahan (
     kelas_id, santri_id, kelas_tujuan_id, jenis, nilai_lama, nilai_baru, pertemuan_ke, alasan, dibuat_oleh

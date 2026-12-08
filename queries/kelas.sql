@@ -86,3 +86,28 @@ ORDER BY angkatan;
 
 -- name: CountKelasTotal :one
 SELECT COUNT(*) FROM kelas;
+
+-- name: CountLevelBerbedaKelas :one
+-- Jumlah level berbeda di antara santri aktif/cuti sebuah kelas (kelas campur > 1).
+SELECT COUNT(DISTINCT level) FROM santri
+WHERE kelas_id = ? AND status IN ('aktif', 'cuti') AND level != '';
+
+-- name: CountSantriAktifCutiKelas :one
+SELECT COUNT(*) FROM santri WHERE kelas_id = ? AND status IN ('aktif', 'cuti');
+
+-- name: ListKomposisiLevelKelas :many
+-- Jumlah santri aktif/cuti per level per kelas, urut sesuai master level.
+SELECT s.kelas_id, s.level, COUNT(*) AS jumlah
+FROM santri s
+LEFT JOIN level lv ON lv.kode = s.level
+WHERE s.kelas_id IS NOT NULL AND s.status IN ('aktif', 'cuti') AND s.level != ''
+GROUP BY s.kelas_id, s.level
+ORDER BY s.kelas_id, MIN(COALESCE(lv.urutan, 999)), s.level;
+
+-- name: ListKomposisiLevelByKelas :many
+SELECT s.level, COUNT(*) AS jumlah
+FROM santri s
+LEFT JOIN level lv ON lv.kode = s.level
+WHERE s.kelas_id = ? AND s.status IN ('aktif', 'cuti') AND s.level != ''
+GROUP BY s.level
+ORDER BY MIN(COALESCE(lv.urutan, 999)), s.level;

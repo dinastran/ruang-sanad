@@ -65,6 +65,8 @@ type JadwalKelasBerjalanItem struct {
 	Level   string `json:"level"`
 	Terisi  int64  `json:"terisi"`
 	Sisa    int64  `json:"sisa"`
+	// LevelLabel shows the class's level mix, e.g. "Level I & II · 6 L-I · 3 L-II".
+	LevelLabel string `json:"level_label"`
 }
 
 // JadwalUsulanResponse is a new class time proposed by the CS AI because

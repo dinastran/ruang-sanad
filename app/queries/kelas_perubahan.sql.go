@@ -492,6 +492,45 @@ func (q *Queries) ShiftSantriPertemuanAwalByKelas(ctx context.Context, arg Shift
 	return err
 }
 
+const syncSantriJadwalByKelas = `-- name: SyncSantriJadwalByKelas :exec
+UPDATE santri SET jadwal = ?, updated_at = ? WHERE kelas_id = ?
+`
+
+type SyncSantriJadwalByKelasParams struct {
+	Jadwal    string
+	UpdatedAt time.Time
+	KelasID   sql.NullInt64
+}
+
+func (q *Queries) SyncSantriJadwalByKelas(ctx context.Context, arg SyncSantriJadwalByKelasParams) error {
+	_, err := q.db.ExecContext(ctx, syncSantriJadwalByKelas, arg.Jadwal, arg.UpdatedAt, arg.KelasID)
+	return err
+}
+
+const syncSantriLevelByKelasLevel = `-- name: SyncSantriLevelByKelasLevel :exec
+UPDATE santri SET level = ?1, updated_at = ?2
+WHERE kelas_id = ?3 AND level = ?4
+`
+
+type SyncSantriLevelByKelasLevelParams struct {
+	LevelBaru string
+	UpdatedAt time.Time
+	KelasID   sql.NullInt64
+	LevelLama string
+}
+
+// Kelas campur: hanya santri yang levelnya sama dengan level dasar lama ikut
+// level baru; santri level lain tetap.
+func (q *Queries) SyncSantriLevelByKelasLevel(ctx context.Context, arg SyncSantriLevelByKelasLevelParams) error {
+	_, err := q.db.ExecContext(ctx, syncSantriLevelByKelasLevel,
+		arg.LevelBaru,
+		arg.UpdatedAt,
+		arg.KelasID,
+		arg.LevelLama,
+	)
+	return err
+}
+
 const syncSantriLevelJadwalByKelas = `-- name: SyncSantriLevelJadwalByKelas :exec
 UPDATE santri SET level = ?, jadwal = ?, updated_at = ? WHERE kelas_id = ?
 `
@@ -562,5 +601,20 @@ func (q *Queries) UpdateKelasIdentitas(ctx context.Context, arg UpdateKelasIdent
 		arg.LevelPertemuanAwal,
 		arg.ID,
 	)
+	return err
+}
+
+const updateSantriLevel = `-- name: UpdateSantriLevel :exec
+UPDATE santri SET level = ?, updated_at = ? WHERE id = ?
+`
+
+type UpdateSantriLevelParams struct {
+	Level     string
+	UpdatedAt time.Time
+	ID        int64
+}
+
+func (q *Queries) UpdateSantriLevel(ctx context.Context, arg UpdateSantriLevelParams) error {
+	_, err := q.db.ExecContext(ctx, updateSantriLevel, arg.Level, arg.UpdatedAt, arg.ID)
 	return err
 }

@@ -563,7 +563,7 @@ func (s *RiayahSantriService) santriItemDasar(ctx context.Context, santri querie
 		if kelas, err := s.querier.GetKelasByID(ctx, santri.KelasID.Int64); err == nil {
 			item.KelasID = kelas.ID
 			item.NamaKelas = kelas.NamaKelas
-			item.Level = kelas.Level
+			item.Level = santri.Level
 			item.Jadwal = kelas.Jadwal
 			if kelas.GuruID.Valid {
 				kelasGuruID = &kelas.GuruID.Int64

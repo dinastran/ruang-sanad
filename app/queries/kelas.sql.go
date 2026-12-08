@@ -70,6 +70,30 @@ func (q *Queries) CountKelasTotal(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countLevelBerbedaKelas = `-- name: CountLevelBerbedaKelas :one
+SELECT COUNT(DISTINCT level) FROM santri
+WHERE kelas_id = ? AND status IN ('aktif', 'cuti') AND level != ''
+`
+
+// Jumlah level berbeda di antara santri aktif/cuti sebuah kelas (kelas campur > 1).
+func (q *Queries) CountLevelBerbedaKelas(ctx context.Context, kelasID sql.NullInt64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countLevelBerbedaKelas, kelasID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countSantriAktifCutiKelas = `-- name: CountSantriAktifCutiKelas :one
+SELECT COUNT(*) FROM santri WHERE kelas_id = ? AND status IN ('aktif', 'cuti')
+`
+
+func (q *Queries) CountSantriAktifCutiKelas(ctx context.Context, kelasID sql.NullInt64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countSantriAktifCutiKelas, kelasID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createKelas = `-- name: CreateKelas :execresult
 INSERT INTO kelas (
     kunci_kelas, angkatan, tipe, jenis_kelamin, level, frekuensi,
@@ -409,6 +433,82 @@ func (q *Queries) ListKelasByAngkatan(ctx context.Context, angkatan interface{})
 			&i.CreatedAt,
 			&i.IsAktif,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listKomposisiLevelByKelas = `-- name: ListKomposisiLevelByKelas :many
+SELECT s.level, COUNT(*) AS jumlah
+FROM santri s
+LEFT JOIN level lv ON lv.kode = s.level
+WHERE s.kelas_id = ? AND s.status IN ('aktif', 'cuti') AND s.level != ''
+GROUP BY s.level
+ORDER BY MIN(COALESCE(lv.urutan, 999)), s.level
+`
+
+type ListKomposisiLevelByKelasRow struct {
+	Level  string
+	Jumlah int64
+}
+
+func (q *Queries) ListKomposisiLevelByKelas(ctx context.Context, kelasID sql.NullInt64) ([]ListKomposisiLevelByKelasRow, error) {
+	rows, err := q.db.QueryContext(ctx, listKomposisiLevelByKelas, kelasID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListKomposisiLevelByKelasRow
+	for rows.Next() {
+		var i ListKomposisiLevelByKelasRow
+		if err := rows.Scan(&i.Level, &i.Jumlah); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listKomposisiLevelKelas = `-- name: ListKomposisiLevelKelas :many
+SELECT s.kelas_id, s.level, COUNT(*) AS jumlah
+FROM santri s
+LEFT JOIN level lv ON lv.kode = s.level
+WHERE s.kelas_id IS NOT NULL AND s.status IN ('aktif', 'cuti') AND s.level != ''
+GROUP BY s.kelas_id, s.level
+ORDER BY s.kelas_id, MIN(COALESCE(lv.urutan, 999)), s.level
+`
+
+type ListKomposisiLevelKelasRow struct {
+	KelasID sql.NullInt64
+	Level   string
+	Jumlah  int64
+}
+
+// Jumlah santri aktif/cuti per level per kelas, urut sesuai master level.
+func (q *Queries) ListKomposisiLevelKelas(ctx context.Context) ([]ListKomposisiLevelKelasRow, error) {
+	rows, err := q.db.QueryContext(ctx, listKomposisiLevelKelas)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListKomposisiLevelKelasRow
+	for rows.Next() {
+		var i ListKomposisiLevelKelasRow
+		if err := rows.Scan(&i.KelasID, &i.Level, &i.Jumlah); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -7,7 +7,7 @@
     angkatan: string; level: string; tipe: string; frekuensi: string; jenis_kelamin: string; domisili: string;
     jadwal_kode?: string;
     /** Kelas berjalan dengan kursi kosong di jadwal yang dipilih santri (belum ditempatkan). */
-    saran_kelas?: { kelas_id: number; nama: string; level: string; terisi: number; sisa: number }[];
+    saran_kelas?: { kelas_id: number; nama: string; level: string; level_label?: string; terisi: number; sisa: number }[];
   }
   export type OnboardingSortKey = "nama" | "angkatan" | "registered" | "stage" | "deadline";
 </script>

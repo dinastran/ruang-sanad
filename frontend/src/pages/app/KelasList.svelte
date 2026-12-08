@@ -13,6 +13,8 @@
 		tipe: string;
 		jenis_kelamin: string;
 		level: string;
+		level_label?: string;
+		komposisi_level?: { level: string; jumlah: number }[];
 		frekuensi: string;
 		jadwal: string;
 		sub_index: number;
@@ -389,7 +391,7 @@
 							<div class="space-y-1.5 mb-3">
 								<div class="flex items-center gap-2 text-xs text-neutral-600 dark:text-neutral-400">
 									<Clock class="w-3.5 h-3.5 shrink-0" />
-									<span class="font-medium">{k.level}</span>
+									<span class="font-medium">{k.level_label || k.level}</span>
 									<span class="text-neutral-500">·</span>
 									<span>{k.frekuensi}</span>
 								</div>

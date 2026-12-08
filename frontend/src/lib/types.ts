@@ -20,6 +20,7 @@ export interface User {
  */
 export interface GuruKelas {
 	id: number;
+	level_label?: string;
 	guru_id?: number;
 	guru_nama: string;
 	nama_kelas: string;
@@ -40,6 +41,7 @@ export interface SantriGuru {
 	id: number;
 	id_mahasantri: string;
 	nama: string;
+	level?: string;
 	usia?: number;
 	domisili: string;
 	no_wa: string;

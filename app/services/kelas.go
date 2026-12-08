@@ -43,6 +43,9 @@ func (s *KelasService) ListAll() ([]models.KelasResponse, error) {
 	for i, k := range list {
 		result[i] = k.ToResponse()
 	}
+	if err := isiKomposisiLevel(context.Background(), s.querier, result); err != nil {
+		return nil, err
+	}
 	return result, nil
 }
 
@@ -52,6 +55,12 @@ func (s *KelasService) GetByID(id int64) (*models.KelasResponse, error) {
 		return nil, err
 	}
 	resp := k.ToResponse()
+	komposisi, err := komposisiLevelKelas(context.Background(), s.querier, id)
+	if err != nil {
+		return nil, err
+	}
+	resp.KomposisiLevel = komposisi
+	resp.LevelLabel = labelLevel(resp.Level, komposisi)
 	return &resp, nil
 }
 
@@ -452,4 +461,23 @@ func (s *KelasService) CountTotal() (int64, error) {
 
 func (s *KelasService) CountByAngkatan() ([]queries.CountKelasByAngkatanRow, error) {
 	return s.querier.CountKelasByAngkatan(context.Background())
+}
+
+// ListKandidatTambahSantri lists aktif santri without a class whose gender
+// matches the class, for the "Tambah santri" action on Detail Kelas.
+func (s *KelasService) ListKandidatTambahSantri(kelasID int64) ([]models.SantriResponse, error) {
+	ctx := context.Background()
+	kelas, err := s.querier.GetKelasByID(ctx, kelasID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.querier.ListSantriTanpaKelasByGender(ctx, kelas.JenisKelamin)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]models.SantriResponse, len(rows))
+	for i, r := range rows {
+		out[i] = r.ToResponse()
+	}
+	return out, nil
 }

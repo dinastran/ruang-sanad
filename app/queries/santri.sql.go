@@ -724,6 +724,79 @@ func (q *Queries) ListSantri(ctx context.Context, arg ListSantriParams) ([]Santr
 	return items, nil
 }
 
+const listSantriTanpaKelasByGender = `-- name: ListSantriTanpaKelasByGender :many
+SELECT id, id_mahasantri, kelas_kode, nama, jenis_kelamin, nominal, tanggal_daftar, angkatan, usia, domisili, fu, tanggal_vn, hasil_vn, masuk_grup, mulai_belajar, jumlah, level, jadwal, guru, jadwal_catatan, infaq_terakhir, keterangan_tidak_lanjut, tipe, frekuensi, is_lengkap, kelas_id, status, created_by, created_at, updated_at, no_wa, voice_note_url, keterangan_vn, email, pertemuan_awal, angkatan_kelas, status_alasan, cuti_mulai, cuti_selesai, status_alasan_kategori, rapor_opt_out, pengingat_opt_out FROM santri
+WHERE status = 'aktif' AND kelas_id IS NULL AND jenis_kelamin = ?
+ORDER BY nama
+`
+
+// Kandidat "Tambah santri" di Detail Kelas: aktif, belum punya kelas, gender sama.
+func (q *Queries) ListSantriTanpaKelasByGender(ctx context.Context, jenisKelamin string) ([]Santri, error) {
+	rows, err := q.db.QueryContext(ctx, listSantriTanpaKelasByGender, jenisKelamin)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Santri
+	for rows.Next() {
+		var i Santri
+		if err := rows.Scan(
+			&i.ID,
+			&i.IDMahasantri,
+			&i.KelasKode,
+			&i.Nama,
+			&i.JenisKelamin,
+			&i.Nominal,
+			&i.TanggalDaftar,
+			&i.Angkatan,
+			&i.Usia,
+			&i.Domisili,
+			&i.Fu,
+			&i.TanggalVn,
+			&i.HasilVn,
+			&i.MasukGrup,
+			&i.MulaiBelajar,
+			&i.Jumlah,
+			&i.Level,
+			&i.Jadwal,
+			&i.Guru,
+			&i.JadwalCatatan,
+			&i.InfaqTerakhir,
+			&i.KeteranganTidakLanjut,
+			&i.Tipe,
+			&i.Frekuensi,
+			&i.IsLengkap,
+			&i.KelasID,
+			&i.Status,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.NoWa,
+			&i.VoiceNoteUrl,
+			&i.KeteranganVn,
+			&i.Email,
+			&i.PertemuanAwal,
+			&i.AngkatanKelas,
+			&i.StatusAlasan,
+			&i.CutiMulai,
+			&i.CutiSelesai,
+			&i.StatusAlasanKategori,
+			&i.RaporOptOut,
+			&i.PengingatOptOut,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const sumNominalByAngkatan = `-- name: SumNominalByAngkatan :many
 SELECT angkatan, SUM(nominal) as total_nominal FROM santri
 WHERE status = 'aktif' AND nominal > 0
