@@ -775,6 +775,7 @@ type MahasantriProduk struct {
 	DibatalkanOleh sql.NullInt64
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+	Qty            int64
 }
 
 type MetaAdInsightsDaily struct {
