@@ -18,6 +18,10 @@ var (
 	ErrProdukSudahAda    = errors.New("produk sudah tercatat pada mahasantri")
 )
 
+// MaxMahasantriProdukQty membatasi qty satu pencatatan agar salah ketik
+// (mis. 400 alih-alih 40) tidak langsung menguras stok.
+const MaxMahasantriProdukQty int64 = 1000
+
 type ProductCRMService struct {
 	querier *queries.Querier
 }
@@ -257,6 +261,13 @@ func (s *ProductCRMService) AssignProduct(santriID int64, req models.AssignProdu
 	if !validDate(req.Tanggal) {
 		return errors.New("tanggal transaksi wajib berformat YYYY-MM-DD")
 	}
+	qty := req.Qty
+	if qty == 0 {
+		qty = 1
+	}
+	if qty < 0 || qty > MaxMahasantriProdukQty {
+		return fmt.Errorf("qty harus antara 1 dan %d", MaxMahasantriProdukQty)
+	}
 	ctx := context.Background()
 	tx, err := s.querier.BeginTx(ctx)
 	if err != nil {
@@ -298,13 +309,16 @@ func (s *ProductCRMService) AssignProduct(santriID int64, req models.AssignProdu
 		if stock <= 0 {
 			return ErrStokHabis
 		}
+		if stock < qty {
+			return fmt.Errorf("%w: %s tersedia %d, dibutuhkan %d", ErrStokOrderTidakCukup, product.Nama, stock, qty)
+		}
 	}
-	assignmentID, err := q.CreateMahasantriProduk(ctx, santriID, product.ID, batch, req.Tanggal, strings.TrimSpace(req.Catatan), userID)
+	assignmentID, err := q.CreateMahasantriProduk(ctx, santriID, product.ID, batch, qty, req.Tanggal, strings.TrimSpace(req.Catatan), userID)
 	if err != nil {
 		return err
 	}
 	if product.TrackStok {
-		if _, err := q.InsertStockMutation(ctx, product.ID, batch, "pembelian", -1, "mahasantri_produk", nullRef(assignmentID), fmt.Sprintf("Pembelian oleh %s", santri.Nama), userID); err != nil {
+		if _, err := q.InsertStockMutation(ctx, product.ID, batch, "pembelian", -qty, "mahasantri_produk", nullRef(assignmentID), fmt.Sprintf("Pembelian oleh %s", santri.Nama), userID); err != nil {
 			return err
 		}
 	}
@@ -332,7 +346,11 @@ func (s *ProductCRMService) CancelAssignment(id, userID int64) error {
 	}
 	if item.TrackStok {
 		batch := nullBatch(item.ProdukBatchID)
-		if _, err := q.InsertStockMutation(ctx, item.ProdukID, batch, "pembatalan", 1, "mahasantri_produk", nullRef(item.ID), "Pembatalan transaksi produk mahasantri", userID); err != nil {
+		qty := item.Qty
+		if qty <= 0 {
+			qty = 1
+		}
+		if _, err := q.InsertStockMutation(ctx, item.ProdukID, batch, "pembatalan", qty, "mahasantri_produk", nullRef(item.ID), "Pembatalan transaksi produk mahasantri", userID); err != nil {
 			return err
 		}
 	}

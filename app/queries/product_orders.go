@@ -3,6 +3,7 @@ package queries
 import (
 	"context"
 	"database/sql"
+	"strings"
 
 	"github.com/maulanashalihin/laju-go/app/models"
 )
@@ -74,10 +75,47 @@ func (q *Queries) GetProductOrder(ctx context.Context, id int64) (models.Product
 		WHERE po.id = ?`, id))
 }
 
-func (q *Queries) ListProductOrders(ctx context.Context, limit int64) ([]models.ProductOrder, error) {
+// ProductOrderSearch is a pre-normalized search for manual orders. Text is
+// matched against buyer name, order number, phone and product/batch names;
+// PhoneDigits (digits only, without leading 0/62) against the phone number;
+// OrderID against the numeric order id.
+type ProductOrderSearch struct {
+	Text        string
+	PhoneDigits string
+	OrderID     int64
+}
+
+func (q *Queries) ListProductOrders(ctx context.Context, search ProductOrderSearch, limit int64) ([]models.ProductOrder, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
+	where := ""
+	args := make([]interface{}, 0, 8)
+	if search.Text != "" {
+		like := "%" + escapeLike(search.Text) + "%"
+		clauses := []string{
+			"po.nama_pembeli LIKE ? ESCAPE '\\'",
+			"COALESCE(po.order_no, '') LIKE ? ESCAPE '\\'",
+			"po.no_wa LIKE ? ESCAPE '\\'",
+			`EXISTS (
+				SELECT 1 FROM product_order_items poi
+				JOIN produk p ON p.id = poi.produk_id
+				LEFT JOIN produk_batch pb ON pb.id = poi.produk_batch_id
+				WHERE poi.order_id = po.id
+				  AND (p.nama LIKE ? ESCAPE '\' OR COALESCE(pb.nama, '') LIKE ? ESCAPE '\'))`,
+		}
+		args = append(args, like, like, like, like, like)
+		if search.PhoneDigits != "" {
+			clauses = append(clauses, "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(po.no_wa, ' ', ''), '-', ''), '+', ''), '.', ''), '(', ''), ')', '') LIKE ?")
+			args = append(args, "%"+search.PhoneDigits+"%")
+		}
+		if search.OrderID > 0 {
+			clauses = append(clauses, "po.id = ?")
+			args = append(args, search.OrderID)
+		}
+		where = " WHERE (" + strings.Join(clauses, " OR ") + ")"
+	}
+	args = append(args, limit)
 	rows, err := q.db.QueryContext(ctx, `
 		SELECT po.id, COALESCE(po.order_no, ''), strftime('%Y-%m-%d', po.tanggal),
 		       po.nama_pembeli, po.no_wa, po.sumber, po.status, po.catatan,
@@ -85,9 +123,9 @@ func (q *Queries) ListProductOrders(ctx context.Context, limit int64) ([]models.
 		       strftime('%Y-%m-%d %H:%M', po.created_at)
 		FROM product_orders po
 		LEFT JOIN users creator ON creator.id = po.dicatat_oleh
-		LEFT JOIN users canceller ON canceller.id = po.dibatalkan_oleh
+		LEFT JOIN users canceller ON canceller.id = po.dibatalkan_oleh`+where+`
 		ORDER BY po.tanggal DESC, po.id DESC
-		LIMIT ?`, limit)
+		LIMIT ?`, args...)
 	if err != nil {
 		return nil, err
 	}

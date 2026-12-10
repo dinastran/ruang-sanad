@@ -286,9 +286,9 @@ func (q *Queries) AIProdukPenjualan(ctx context.Context, dariBulan string) ([]mo
 	 WHERE o.status = 'aktif' AND substr(o.tanggal, 1, 7) >= ? GROUP BY 1, 2 ORDER BY 2, 1`, dariBulan)
 }
 
-// AIProdukPenugasan counts products assigned to mahasantri per month.
+// AIProdukPenugasan sums product units (qty) assigned to mahasantri per month.
 func (q *Queries) AIProdukPenugasan(ctx context.Context, dariBulan string) ([]models.AIProgramBulan, error) {
-	return q.aiProgramMonthly(ctx, `SELECT pr.nama, substr(mp.tanggal, 1, 7) AS bulan, COUNT(*), 0
+	return q.aiProgramMonthly(ctx, `SELECT pr.nama, substr(mp.tanggal, 1, 7) AS bulan, COALESCE(SUM(mp.qty), 0), 0
 	 FROM mahasantri_produk mp JOIN produk pr ON pr.id = mp.produk_id
 	 WHERE mp.status = 'aktif' AND substr(mp.tanggal, 1, 7) >= ? GROUP BY 1, 2 ORDER BY 2, 1`, dariBulan)
 }

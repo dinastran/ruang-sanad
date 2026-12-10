@@ -258,3 +258,39 @@ func TestProductDashboardDrilldownIncludesContactAndOwnership(t *testing.T) {
 	require.NoError(t, err)
 	require.Zero(t, missing.Total)
 }
+
+func TestProductPurchaseWithQtyAdjustsStockAndDashboardUnits(t *testing.T) {
+	f := setupProductCRM(t)
+	productID := f.createBook(t, "Buku Tahsin Qty")
+	require.NoError(t, f.service.AddStock(models.StockEntryRequest{ProdukID: productID, Tipe: "stok_awal", Qty: 50}, f.adminID))
+
+	// Qty melebihi stok ditolak tanpa mengubah stok.
+	err := f.service.AssignProduct(f.santriID, models.AssignProductRequest{ProdukID: productID, Qty: 51, Tanggal: "2026-12-01"}, f.adminID)
+	require.ErrorIs(t, err, ErrStokOrderTidakCukup)
+	err = f.service.AssignProduct(f.santriID, models.AssignProductRequest{ProdukID: productID, Qty: -1, Tanggal: "2026-12-01"}, f.adminID)
+	require.Error(t, err)
+
+	require.NoError(t, f.service.AssignProduct(f.santriID, models.AssignProductRequest{ProdukID: productID, Qty: 40, Tanggal: "2026-12-01"}, f.adminID))
+	stock, err := f.querier.CurrentProdukStock(t.Context(), productID, sql.NullInt64{})
+	require.NoError(t, err)
+	require.Equal(t, int64(10), stock)
+
+	owned, err := f.service.ListMahasantriProducts(f.santriID)
+	require.NoError(t, err)
+	require.Len(t, owned, 1)
+	require.Equal(t, int64(40), owned[0].Qty)
+
+	filters := models.ProductCRMDashboardFilters{DateFrom: "2026-12-01", DateTo: "2026-12-01"}
+	units, err := f.querier.ProductDashboardPeriodAssignments(t.Context(), filters)
+	require.NoError(t, err)
+	require.Equal(t, int64(40), units)
+	top, err := f.querier.ProductDashboardTopProducts(t.Context(), filters, 5)
+	require.NoError(t, err)
+	require.Len(t, top, 1)
+	require.Equal(t, int64(40), top[0].Total)
+
+	require.NoError(t, f.service.CancelAssignment(owned[0].ID, f.adminID))
+	stock, err = f.querier.CurrentProdukStock(t.Context(), productID, sql.NullInt64{})
+	require.NoError(t, err)
+	require.Equal(t, int64(50), stock)
+}

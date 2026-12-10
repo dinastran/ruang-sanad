@@ -48,6 +48,8 @@
 		kategori: string;
 		tanggal: string;
 		catatan: string;
+		qty: number;
+		harga_produk: number;
 	}
 	interface CRMRow {
 		id: number;
@@ -124,6 +126,7 @@
 		limit?: number;
 		mutations?: Mutation[];
 		orders?: ManualOrder[];
+		order_search?: string;
 		angkatan?: Angkatan[];
 		tab?: string;
 		filters?: Filters;
@@ -184,13 +187,23 @@
 	});
 	let assignDialog = $state<HTMLDialogElement>();
 	let assignSantri = $state<CRMRow | null>(null);
-	let assignForm = $state({ produk_id: 0, produk_batch_id: 0, tanggal: todayLocal(), catatan: "" });
+	const MAX_ASSIGN_QTY = 1000;
+	const QTY_PRESETS = [1, 5, 10, 20, 40];
+	let assignForm = $state({ produk_id: 0, produk_batch_id: 0, qty: 1, tanggal: todayLocal(), catatan: "" });
+	let orderSearch = $state(props.order_search ?? "");
+	let orderSearchTimer: ReturnType<typeof setTimeout> | undefined;
 	let orderForm = $state({ tanggal: todayLocal(), nama_pembeli: "", no_wa: "", sumber: "whatsapp", catatan: "" });
 	let orderItems = $state<ManualOrderDraftItem[]>([{ produk_id: 0, produk_batch_id: 0, qty: 1, harga_satuan: 0 }]);
 
 	let stockProduct = $derived(products.find((p) => p.id === Number(stockForm.produk_id)));
 	let opnameProduct = $derived(products.find((p) => p.id === Number(opnameForm.produk_id)));
 	let assignProduct = $derived(products.find((p) => p.id === Number(assignForm.produk_id)));
+	let assignQty = $derived(Math.floor(Number(assignForm.qty) || 0));
+	let assignQtyValid = $derived(assignQty >= 1 && assignQty <= MAX_ASSIGN_QTY);
+	// Stok per batch tidak dikirim ke halaman; untuk produk ber-batch cek akhir ada di server.
+	let assignHasBatches = $derived(!!assignProduct?.batches?.some((b) => b.is_aktif));
+	let assignStockShort = $derived(!!assignProduct?.track_stok && !assignHasBatches && assignQty > (assignProduct?.stok ?? 0));
+	let assignEstimate = $derived(assignQtyValid ? assignQty * (assignProduct?.harga ?? 0) : 0);
 	let filterProduct = $derived(products.find((p) => p.id === Number(filterForm.has_product_id)));
 	let totalPages = $derived(Math.max(1, Math.ceil(total / limit)));
 	let orderDraftTotal = $derived(orderItems.reduce((sum, item) => sum + Number(item.qty || 0) * Number(item.harga_satuan || 0), 0));
@@ -350,23 +363,32 @@
 
 	function openAssign(row: CRMRow) {
 		assignSantri = row;
-		assignForm = { produk_id: 0, produk_batch_id: 0, tanggal: todayLocal(), catatan: "" };
+		assignForm = { produk_id: 0, produk_batch_id: 0, qty: 1, tanggal: todayLocal(), catatan: "" };
 		assignDialog?.showModal();
 	}
 
 	function submitAssign(e: Event) {
 		e.preventDefault();
-		if (!assignSantri) return;
+		if (!assignSantri || !assignQtyValid || assignStockShort) return;
 		loading = "assign";
-		router.post(`/app/produk-crm/mahasantri/${assignSantri.id}/produk`, assignForm, {
+		router.post(`/app/produk-crm/mahasantri/${assignSantri.id}/produk`, { ...assignForm, qty: assignQty }, {
 			preserveScroll: true,
 			onSuccess: () => assignDialog?.close(),
 			onFinish: () => { loading = null; },
 		});
 	}
 
+	function searchOrders(value: string, immediate = false) {
+		orderSearch = value;
+		clearTimeout(orderSearchTimer);
+		const run = () => router.get("/app/produk-crm/orders", value.trim() ? { search: value.trim() } : {}, { preserveState: true, preserveScroll: true, replace: true });
+		if (immediate) run();
+		else orderSearchTimer = setTimeout(run, 350);
+	}
+
 	function cancelAssignment(item: OwnedProduct) {
-		if (!confirm(`Batalkan ${item.produk_nama}${item.batch_nama ? " - " + item.batch_nama : ""}? Stok buku akan dikembalikan bila relevan.`)) return;
+		const qtyText = (item.qty ?? 1) > 1 ? ` (${item.qty} unit)` : "";
+		if (!confirm(`Batalkan ${item.produk_nama}${item.batch_nama ? " - " + item.batch_nama : ""}${qtyText}? Stok buku akan dikembalikan bila relevan.`)) return;
 		router.post(`/app/produk-crm/mahasantri-produk/${item.id}/batal`, {}, { preserveScroll: true });
 	}
 </script>
@@ -563,9 +585,25 @@
 				</form>
 
 				<div class="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/[0.06] dark:bg-neutral-925/50">
-					<div class="border-b border-neutral-200 px-5 py-4 dark:border-white/[0.05]">
-						<h2 class="font-semibold text-neutral-900 dark:text-white">Order Manual Terakhir</h2>
-						<p class="mt-1 text-xs text-neutral-500">Order ini berdiri sendiri dan tidak membuat data Mahasantri.</p>
+					<div class="space-y-3 border-b border-neutral-200 px-5 py-4 dark:border-white/[0.05]">
+						<div>
+							<h2 class="font-semibold text-neutral-900 dark:text-white">Order Manual Terakhir</h2>
+							<p class="mt-1 text-xs text-neutral-500">Order ini berdiri sendiri dan tidak membuat data Mahasantri.</p>
+						</div>
+						<div class="relative">
+							<Search size="16" class="absolute left-3 top-3 text-neutral-400" />
+							<input
+								type="search"
+								value={orderSearch}
+								oninput={(e) => searchOrders(e.currentTarget.value)}
+								onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); searchOrders(e.currentTarget.value, true); } }}
+								class="{inputCls} pl-9 pr-9"
+								placeholder="Cari nama, no. WA, ID order, atau produk/program"
+								aria-label="Cari order manual"
+							/>
+							{#if orderSearch}<button type="button" onclick={() => searchOrders("", true)} class="absolute right-2 top-2 rounded-lg p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800" aria-label="Hapus pencarian"><X size="16" /></button>{/if}
+						</div>
+						{#if props.order_search}<p class="text-xs text-neutral-500">{orders.length}{orders.length >= 100 ? "+" : ""} order cocok dengan “{props.order_search}”{orders.length >= 100 ? " (ditampilkan 100 terbaru)" : ""}</p>{/if}
 					</div>
 					<div class="divide-y divide-neutral-200 dark:divide-white/[0.05]">
 						{#each orders as order (order.id)}
@@ -592,7 +630,7 @@
 								<p class="mt-3 text-[11px] text-neutral-400">Dicatat oleh {order.dicatat_oleh || "-"} · {order.created_at}</p>
 							</div>
 						{:else}
-							<div class="p-10 text-center text-sm text-neutral-500">Belum ada Order Manual.</div>
+							<div class="p-10 text-center text-sm text-neutral-500">{props.order_search ? "Tidak ada order yang cocok dengan pencarian." : "Belum ada Order Manual."}</div>
 						{/each}
 					</div>
 				</div>
@@ -623,7 +661,7 @@
 										<div class="flex max-w-xl flex-wrap gap-2">
 											{#each row.produk as item}
 												<span class="inline-flex items-center gap-1.5 rounded-full bg-brand-500/10 px-2.5 py-1 text-xs font-medium text-brand-700 dark:text-brand-300">
-													<CheckCircle2 size="13" /> {item.produk_nama}{#if item.batch_nama} · {item.batch_nama}{/if}
+													<CheckCircle2 size="13" /> {item.produk_nama}{#if item.batch_nama} · {item.batch_nama}{/if}{#if (item.qty ?? 1) > 1}<span class="tabular-nums lining-nums font-semibold"> × {item.qty}</span>{/if}
 													<button onclick={() => cancelAssignment(item)} class="ml-1 rounded-full p-0.5 hover:bg-red-500/15 hover:text-red-500" aria-label="Batalkan"><X size="12" /></button>
 												</span>
 											{:else}<span class="text-xs text-neutral-400">Belum ada produk</span>{/each}
@@ -650,9 +688,28 @@
 			<div><h2 class="text-lg font-semibold text-neutral-900 dark:text-white">Catat Produk Mahasantri</h2><p class="mt-1 text-sm text-neutral-500">{assignSantri?.nama} · {assignSantri?.id_mahasantri}</p></div>
 			<select bind:value={assignForm.produk_id} onchange={() => assignForm.produk_batch_id = 0} required class={inputCls}><option value={0}>Pilih produk / program</option>{#each products.filter((p) => p.is_aktif) as p}<option value={p.id}>{p.nama}{p.track_stok ? ` · stok ${p.stok}` : ""}</option>{/each}</select>
 			{#if assignProduct?.batches?.filter((b) => b.is_aktif).length}<select bind:value={assignForm.produk_batch_id} required class={inputCls}><option value={0}>Pilih batch/edisi</option>{#each assignProduct.batches.filter((b) => b.is_aktif) as b}<option value={b.id}>{b.nama}</option>{/each}</select>{/if}
+			<div class="space-y-2">
+				<label class="block space-y-1.5 text-xs text-neutral-600 dark:text-neutral-400">Jumlah (qty)
+					<input type="number" min="1" max={MAX_ASSIGN_QTY} step="1" inputmode="numeric" bind:value={assignForm.qty} required class={inputCls} />
+				</label>
+				<div class="flex flex-wrap gap-1.5">
+					{#each QTY_PRESETS as preset}
+						<button type="button" onclick={() => assignForm.qty = preset} class="rounded-lg border px-2.5 py-1 text-xs font-semibold tabular-nums lining-nums transition {assignQty === preset ? 'border-brand-500 bg-brand-500/10 text-brand-700 dark:text-brand-300' : 'border-neutral-300 text-neutral-600 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800'}">{preset}</button>
+					{/each}
+				</div>
+				{#if assignProduct}
+					<div class="rounded-xl bg-neutral-50 px-3.5 py-2.5 text-xs text-neutral-600 dark:bg-neutral-900 dark:text-neutral-400">
+						<p class="flex justify-between gap-2"><span>{assignQtyValid ? assignQty : "-"} × {rupiah(assignProduct.harga)}</span><span class="tabular-nums lining-nums font-semibold text-neutral-900 dark:text-white">Estimasi {rupiah(assignEstimate)}</span></p>
+						{#if assignProduct.track_stok}<p class="mt-1">{assignHasBatches ? `Stok total semua batch ${assignProduct.stok}; stok batch dicek saat simpan.` : `Stok ${assignProduct.stok} → sisa ${assignProduct.stok - (assignQtyValid ? assignQty : 0)} setelah dicatat.`}</p>{/if}
+						<p class="mt-1 text-neutral-400">Estimasi memakai harga produk saat ini dan tidak tersimpan sebagai nominal transaksi.</p>
+					</div>
+				{/if}
+				{#if !assignQtyValid}<p class="text-xs font-medium text-red-600 dark:text-red-400">Qty harus bilangan bulat 1–{MAX_ASSIGN_QTY}.</p>{/if}
+				{#if assignStockShort}<p class="text-xs font-medium text-red-600 dark:text-red-400">Stok tidak cukup: tersedia {assignProduct?.stok}, diminta {assignQty}.</p>{/if}
+			</div>
 			<input type="date" bind:value={assignForm.tanggal} required class={inputCls} />
 			<textarea bind:value={assignForm.catatan} rows="2" placeholder="Catatan opsional" class={inputCls}></textarea>
-			<div class="flex justify-end gap-2"><button type="button" onclick={() => assignDialog?.close()} class="rounded-xl border border-neutral-300 px-4 py-2.5 text-sm font-semibold dark:border-neutral-700">Batal</button><button disabled={loading === "assign"} class="rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">Simpan</button></div>
+			<div class="flex justify-end gap-2"><button type="button" onclick={() => assignDialog?.close()} class="rounded-xl border border-neutral-300 px-4 py-2.5 text-sm font-semibold dark:border-neutral-700">Batal</button><button disabled={loading === "assign" || !assignQtyValid || assignStockShort} class="rounded-xl bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">Simpan</button></div>
 		</form>
 	</dialog>
 </AppLayout>

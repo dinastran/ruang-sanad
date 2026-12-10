@@ -227,12 +227,12 @@ func (q *Queries) HasActiveMahasantriProduk(ctx context.Context, santriID, produ
 	return total > 0, err
 }
 
-func (q *Queries) CreateMahasantriProduk(ctx context.Context, santriID, productID int64, batchID sql.NullInt64, tanggal, catatan string, userID int64) (int64, error) {
+func (q *Queries) CreateMahasantriProduk(ctx context.Context, santriID, productID int64, batchID sql.NullInt64, qty int64, tanggal, catatan string, userID int64) (int64, error) {
 	res, err := q.db.ExecContext(ctx, `
 		INSERT INTO mahasantri_produk
-			(santri_id, produk_id, produk_batch_id, tanggal, status, catatan, dicatat_oleh)
-		VALUES (?, ?, ?, ?, 'aktif', ?, ?)`,
-		santriID, productID, nullableInt64(batchID), tanggal, catatan, userID,
+			(santri_id, produk_id, produk_batch_id, qty, tanggal, status, catatan, dicatat_oleh)
+		VALUES (?, ?, ?, ?, ?, 'aktif', ?, ?)`,
+		santriID, productID, nullableInt64(batchID), qty, tanggal, catatan, userID,
 	)
 	if err != nil {
 		return 0, err
@@ -248,7 +248,7 @@ func (q *Queries) GetMahasantriProduk(ctx context.Context, id int64) (models.Mah
 		SELECT mp.id, mp.santri_id, mp.produk_id, mp.produk_batch_id,
 		       p.nama, COALESCE(pb.nama, ''), p.kategori, p.track_stok,
 		       strftime('%Y-%m-%d', mp.tanggal), mp.status, mp.catatan,
-		       COALESCE(u.name, '')
+		       COALESCE(u.name, ''), mp.qty, p.harga
 		FROM mahasantri_produk mp
 		JOIN produk p ON p.id = mp.produk_id
 		LEFT JOIN produk_batch pb ON pb.id = mp.produk_batch_id
@@ -256,6 +256,7 @@ func (q *Queries) GetMahasantriProduk(ctx context.Context, id int64) (models.Mah
 		WHERE mp.id = ?`, id).Scan(
 		&out.ID, &out.SantriID, &out.ProdukID, &batchID, &out.ProdukNama, &out.BatchNama,
 		&out.Kategori, &track, &out.Tanggal, &out.Status, &out.Catatan, &out.DicatatOleh,
+		&out.Qty, &out.HargaProduk,
 	)
 	if batchID.Valid {
 		out.ProdukBatchID = batchID.Int64
@@ -287,7 +288,7 @@ func (q *Queries) ListMahasantriProduk(ctx context.Context, santriID int64) ([]m
 		SELECT mp.id, mp.santri_id, mp.produk_id, mp.produk_batch_id,
 		       p.nama, COALESCE(pb.nama, ''), p.kategori, p.track_stok,
 		       strftime('%Y-%m-%d', mp.tanggal), mp.status, mp.catatan,
-		       COALESCE(u.name, '')
+		       COALESCE(u.name, ''), mp.qty, p.harga
 		FROM mahasantri_produk mp
 		JOIN produk p ON p.id = mp.produk_id
 		LEFT JOIN produk_batch pb ON pb.id = mp.produk_batch_id
@@ -308,6 +309,7 @@ func (q *Queries) ListMahasantriProduk(ctx context.Context, santriID int64) ([]m
 			&item.ID, &item.SantriID, &item.ProdukID, &batchID,
 			&item.ProdukNama, &item.BatchNama, &item.Kategori, &track,
 			&item.Tanggal, &item.Status, &item.Catatan, &item.DicatatOleh,
+			&item.Qty, &item.HargaProduk,
 		); err != nil {
 			return nil, err
 		}
@@ -589,7 +591,7 @@ func (q *Queries) ProductDashboardPeriodAssignments(ctx context.Context, filters
 	where, args := dashboardAssignmentWhere(filters, true)
 	var total int64
 	err := q.db.QueryRowContext(ctx, `
-		SELECT COUNT(*)
+		SELECT COALESCE(SUM(mp.qty), 0)
 		FROM mahasantri_produk mp
 		JOIN produk p ON p.id = mp.produk_id
 		JOIN santri s ON s.id = mp.santri_id`+where, args...).Scan(&total)
@@ -600,7 +602,7 @@ func (q *Queries) ProductDashboardDistributionTrend(ctx context.Context, filters
 	where, args := dashboardAssignmentWhere(filters, true)
 	expr := dashboardBucketExpr(bucket, "mp.tanggal")
 	rows, err := q.db.QueryContext(ctx, `
-		SELECT `+expr+` AS period, COUNT(*)
+		SELECT `+expr+` AS period, COALESCE(SUM(mp.qty), 0)
 		FROM mahasantri_produk mp
 		JOIN produk p ON p.id = mp.produk_id
 		JOIN santri s ON s.id = mp.santri_id`+where+`
@@ -622,12 +624,12 @@ func (q *Queries) ProductDashboardTopProducts(ctx context.Context, filters model
 	where, args := dashboardAssignmentWhere(filters, true)
 	args = append(args, limit)
 	rows, err := q.db.QueryContext(ctx, `
-		SELECT p.nama, CAST(p.id AS TEXT), COUNT(*)
+		SELECT p.nama, CAST(p.id AS TEXT), COALESCE(SUM(mp.qty), 0) AS unit
 		FROM mahasantri_produk mp
 		JOIN produk p ON p.id = mp.produk_id
 		JOIN santri s ON s.id = mp.santri_id`+where+`
 		GROUP BY p.id, p.nama
-		ORDER BY COUNT(*) DESC, p.nama ASC
+		ORDER BY unit DESC, p.nama ASC
 		LIMIT ?`, args...)
 	if err != nil { return nil, err }
 	defer rows.Close()
@@ -644,12 +646,12 @@ func (q *Queries) ProductDashboardCategoryComposition(ctx context.Context, filte
 	where, args := dashboardAssignmentWhere(filters, true)
 	rows, err := q.db.QueryContext(ctx, `
 		SELECT CASE p.kategori WHEN 'buku' THEN 'Buku' WHEN 'program' THEN 'Program' ELSE p.kategori END,
-		       p.kategori, COUNT(*)
+		       p.kategori, COALESCE(SUM(mp.qty), 0) AS unit
 		FROM mahasantri_produk mp
 		JOIN produk p ON p.id = mp.produk_id
 		JOIN santri s ON s.id = mp.santri_id`+where+`
 		GROUP BY p.kategori
-		ORDER BY COUNT(*) DESC`, args...)
+		ORDER BY unit DESC`, args...)
 	if err != nil { return nil, err }
 	defer rows.Close()
 	out := make([]models.ProductCRMDashboardPoint, 0)

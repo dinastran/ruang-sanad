@@ -2,6 +2,7 @@ package services
 
 import (
 	"database/sql"
+	"fmt"
 	"testing"
 
 	"github.com/maulanashalihin/laju-go/app/models"
@@ -32,7 +33,7 @@ func TestManualProductOrderReducesAndCancellationRestoresStock(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, int64(2), stock)
 
-	orders, err := orderService.List(10)
+	orders, err := orderService.List("", 10)
 	require.NoError(t, err)
 	require.Len(t, orders, 1)
 	require.Equal(t, "Fulan", orders[0].NamaPembeli)
@@ -49,7 +50,7 @@ func TestManualProductOrderReducesAndCancellationRestoresStock(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, int64(5), stock)
 
-	orders, err = orderService.List(10)
+	orders, err = orderService.List("", 10)
 	require.NoError(t, err)
 	require.Equal(t, "dibatalkan", orders[0].Status)
 	require.Error(t, orderService.Cancel(orderID, f.adminID))
@@ -77,7 +78,7 @@ func TestManualProductOrderRejectsInsufficientStockAtomically(t *testing.T) {
 	require.NoError(t, stockErr)
 	require.Equal(t, int64(2), stock)
 
-	orders, listErr := orderService.List(10)
+	orders, listErr := orderService.List("", 10)
 	require.NoError(t, listErr)
 	require.Empty(t, orders)
 }
@@ -112,7 +113,7 @@ func TestManualProgramOrderDoesNotChangeStock(t *testing.T) {
 	require.NoError(t, err)
 	require.Zero(t, stock)
 
-	orders, err := orderService.List(10)
+	orders, err := orderService.List("", 10)
 	require.NoError(t, err)
 	require.Len(t, orders, 1)
 	require.Equal(t, "program", orders[0].Items[0].Kategori)
@@ -147,7 +148,7 @@ func TestManualProductOrderSnapshotsHarga(t *testing.T) {
 	// Changing the product price later must not change the order's value.
 	require.NoError(t, f.service.UpdateProduct(productID, models.UpdateProductRequest{Nama: "Program Tahsin", Kategori: "program", IsAktif: true, Harga: 200000}))
 
-	orders, err := orderService.List(10)
+	orders, err := orderService.List("", 10)
 	require.NoError(t, err)
 	require.Len(t, orders[0].Items, 2)
 	require.EqualValues(t, 150000, orders[0].Items[0].HargaSatuan)
@@ -161,4 +162,69 @@ func TestManualProductOrderSnapshotsHarga(t *testing.T) {
 		Items: []models.CreateProductOrderItemRequest{{ProdukID: productID, Qty: 1, HargaSatuan: &negatif}},
 	}, f.adminID)
 	require.ErrorIs(t, err, ErrHargaProdukNegatif)
+}
+
+func TestManualProductOrderSearch(t *testing.T) {
+	f := setupProductCRM(t)
+	orderService := NewProductOrderService(f.querier)
+	bookID := f.createBook(t, "Buku Tajwid Dasar")
+	require.NoError(t, f.service.AddStock(models.StockEntryRequest{ProdukID: bookID, Tipe: "stok_awal", Qty: 50}, f.adminID))
+	require.NoError(t, f.service.CreateProduct(models.CreateProductRequest{Nama: "Kelas Bahasa Arab", Kategori: "program"}))
+	products, err := f.service.Products()
+	require.NoError(t, err)
+	var programID int64
+	for _, p := range products {
+		if p.Nama == "Kelas Bahasa Arab" {
+			programID = p.ID
+		}
+	}
+	require.NotZero(t, programID)
+
+	create := func(nama, wa string, produkID int64) int64 {
+		id, err := orderService.Create(models.CreateProductOrderRequest{
+			Tanggal: "2026-12-01", NamaPembeli: nama, NoWA: wa, Sumber: "whatsapp",
+			Items: []models.CreateProductOrderItemRequest{{ProdukID: produkID, Qty: 1}},
+		}, f.adminID)
+		require.NoError(t, err)
+		return id
+	}
+	budiID := create("Budi Santoso", "0812-3456-7890", bookID)
+	sitiID := create("Siti Aminah", "+62 857 1111 2222", programID)
+
+	ids := func(search string) []int64 {
+		orders, err := orderService.List(search, 100)
+		require.NoError(t, err)
+		out := make([]int64, 0, len(orders))
+		for _, o := range orders {
+			out = append(out, o.ID)
+		}
+		return out
+	}
+
+	require.ElementsMatch(t, []int64{budiID, sitiID}, ids(""))
+	require.Equal(t, []int64{budiID}, ids("budi"))
+	require.Equal(t, []int64{sitiID}, ids("6285711112222"))
+	require.Equal(t, []int64{sitiID}, ids("0857 1111"))
+	require.Equal(t, []int64{budiID}, ids("+62812345"))
+	require.Equal(t, []int64{budiID}, ids("tajwid"))
+	require.Equal(t, []int64{sitiID}, ids("bahasa arab"))
+	require.Equal(t, []int64{sitiID}, ids(fmt.Sprintf("ORD-%06d", sitiID)))
+	require.Equal(t, []int64{sitiID}, ids(fmt.Sprintf("ord-%d", sitiID)))
+	require.Empty(t, ids("tidak ada"))
+	require.Empty(t, ids("100%"))
+}
+
+func TestBuildProductOrderSearch(t *testing.T) {
+	s := BuildProductOrderSearch("  0812-3456 ")
+	require.Equal(t, "0812-3456", s.Text)
+	require.Equal(t, "8123456", s.PhoneDigits)
+	require.Zero(t, s.OrderID)
+
+	s = BuildProductOrderSearch("ORD-000042")
+	require.Equal(t, int64(42), s.OrderID)
+	require.Empty(t, s.PhoneDigits)
+
+	s = BuildProductOrderSearch("Buku 5")
+	require.Empty(t, s.PhoneDigits)
+	require.Zero(t, s.OrderID)
 }
