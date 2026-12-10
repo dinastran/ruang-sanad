@@ -34,6 +34,10 @@ type MahasantriProduct struct {
 	Status         string `json:"status"`
 	Catatan        string `json:"catatan"`
 	DicatatOleh    string `json:"dicatat_oleh"`
+	Qty            int64  `json:"qty"`
+	// HargaProduk adalah harga produk saat ini (bukan snapshot transaksi);
+	// dipakai untuk estimasi nilai qty × harga di UI.
+	HargaProduk int64 `json:"harga_produk"`
 }
 
 type ProductCRMRow struct {
@@ -213,6 +217,8 @@ type StockOpnameRequest struct {
 type AssignProductRequest struct {
 	ProdukID      int64  `json:"produk_id"`
 	ProdukBatchID int64  `json:"produk_batch_id"`
+	// Qty jumlah unit; 0/kosong dianggap 1 agar klien lama tetap jalan.
+	Qty           int64  `json:"qty"`
 	Tanggal       string `json:"tanggal"`
 	Catatan       string `json:"catatan"`
 }

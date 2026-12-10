@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/maulanashalihin/laju-go/app/models"
@@ -37,21 +38,24 @@ func (h *ProductOrderHandler) Index(c *fiber.Ctx) error {
 			"error": "Gagal memuat produk",
 		})
 	}
-	orders, err := h.service.List(100)
+	search := strings.TrimSpace(c.Query("search"))
+	orders, err := h.service.List(search, 100)
 	if err != nil {
 		return h.inertiaService.Render(c, "app/ProductCRM", fiber.Map{
-			"user":     user,
-			"products": products,
-			"tab":      "orders",
-			"error":    "Gagal memuat order manual: " + err.Error(),
+			"user":         user,
+			"products":     products,
+			"tab":          "orders",
+			"order_search": search,
+			"error":        "Gagal memuat order manual: " + err.Error(),
 		})
 	}
 
 	return h.inertiaService.Render(c, "app/ProductCRM", fiber.Map{
-		"user":     user,
-		"products": products,
-		"orders":   orders,
-		"tab":      "orders",
+		"user":         user,
+		"products":     products,
+		"orders":       orders,
+		"tab":          "orders",
+		"order_search": search,
 	})
 }
 

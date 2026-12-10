@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/maulanashalihin/laju-go/app/models"
@@ -179,9 +181,48 @@ func CreateProductOrderWithQuerier(ctx context.Context, q *queries.Querier, req 
 	return orderID, nil
 }
 
-func (s *ProductOrderService) List(limit int64) ([]models.ProductOrder, error) {
+// productOrderIDPattern matches "ORD-000123", "ord123" or "#123".
+var productOrderIDPattern = regexp.MustCompile(`(?i)^(?:ord-?|#)0*(\d+)$`)
+
+// BuildProductOrderSearch normalizes a free-text search into the parts the
+// order query matches: raw text (nama, no order, no WA, produk/batch), phone
+// digits without the 0/62 prefix so "0812..", "62812.." and "+62 812-.."
+// find the same order, and a numeric order id when the text looks like one.
+func BuildProductOrderSearch(raw string) queries.ProductOrderSearch {
+	text := strings.TrimSpace(raw)
+	if text == "" {
+		return queries.ProductOrderSearch{}
+	}
+	search := queries.ProductOrderSearch{Text: text}
+	if m := productOrderIDPattern.FindStringSubmatch(text); m != nil {
+		if id, err := strconv.ParseInt(m[1], 10, 64); err == nil {
+			search.OrderID = id
+		}
+	}
+	digits := strings.Map(func(r rune) rune {
+		if r >= '0' && r <= '9' {
+			return r
+		}
+		return -1
+	}, text)
+	onlyPhoneChars := strings.Trim(text, "0123456789 +-.()") == ""
+	if onlyPhoneChars && len(digits) >= 4 {
+		switch {
+		case strings.HasPrefix(digits, "62"):
+			digits = digits[2:]
+		case strings.HasPrefix(digits, "0"):
+			digits = digits[1:]
+		}
+		if len(digits) >= 3 {
+			search.PhoneDigits = digits
+		}
+	}
+	return search
+}
+
+func (s *ProductOrderService) List(search string, limit int64) ([]models.ProductOrder, error) {
 	ctx := context.Background()
-	orders, err := s.querier.ListProductOrders(ctx, limit)
+	orders, err := s.querier.ListProductOrders(ctx, BuildProductOrderSearch(search), limit)
 	if err != nil {
 		return nil, err
 	}
