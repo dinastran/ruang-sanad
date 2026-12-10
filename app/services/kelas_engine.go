@@ -311,8 +311,14 @@ func (s *KelasEngineService) assignKeKelas(ctx context.Context, kunciKelas, kela
 	if err != nil {
 		return 0, err
 	}
-
-	return result.LastInsertId()
+	id, err := result.LastInsertId()
+	if err != nil {
+		return 0, err
+	}
+	if err := aktifkanMateriIndividualLevel(ctx, s.querier, id, levelKode); err != nil {
+		return 0, err
+	}
+	return id, nil
 }
 
 func (s *KelasEngineService) PindahkanSantri(ctx context.Context, santriID, kelasTujuanID int64) error {

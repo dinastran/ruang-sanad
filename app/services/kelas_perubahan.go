@@ -560,6 +560,9 @@ func (s *KelasPerubahanService) updateIdentitas(ctx context.Context, q *queries.
 	}); err != nil {
 		return err
 	}
+	if err := aktifkanMateriIndividualLevel(ctx, q, kelas.ID, levelKode); err != nil {
+		return err
+	}
 	kelasNull := sql.NullInt64{Int64: kelas.ID, Valid: true}
 	now := time.Now()
 	// A Reguler level I/II class may hold santri of several levels: only those
@@ -639,6 +642,9 @@ func (s *KelasPerubahanService) buatKelasLevelBaru(ctx context.Context, q *queri
 		Kapasitas:          max(DefaultKapasitas, jumlahSantri),
 		ID:                 id,
 	}); err != nil {
+		return 0, err
+	}
+	if err := aktifkanMateriIndividualLevel(ctx, q, id, level.Kode); err != nil {
 		return 0, err
 	}
 	return id, nil
