@@ -36,7 +36,8 @@ type OnboardingBoardListRow struct {
 	JenisKelamin string
 	Domisili     string
 	// JadwalKode is the jadwal penawaran chosen by the lead that became this
-	// santri (leads.santri_id); empty when the santri did not come via CRM.
+	// santri (leads.santri_id), else the one picked on the manual santri form;
+	// empty when neither.
 	JadwalKode string
 }
 
@@ -161,7 +162,7 @@ func (q *Querier) ListOnboardingBoardFiltered(ctx context.Context, f OnboardingB
 
 	listQuery := `SELECT oc.id,oc.santri_id,s.nama,s.id_mahasantri,oc.stage,oc.pic_user_id,COALESCE(u.name,''),oc.registered_at,oc.deadline_at,oc.actual_started_at,s.kelas_id,COALESCE(k.nama_kelas,''),` +
 		`COALESCE(s.angkatan,''),COALESCE(s.level,''),COALESCE(s.tipe,''),COALESCE(s.frekuensi,''),COALESCE(s.jenis_kelamin,''),COALESCE(s.domisili,''),` +
-		`COALESCE((SELECT l.jadwal_kode FROM leads l WHERE l.santri_id=s.id LIMIT 1),'')` + source + where +
+		`COALESCE(NULLIF((SELECT l.jadwal_kode FROM leads l WHERE l.santri_id=s.id LIMIT 1),''),(SELECT sj.jadwal_kode FROM santri_jadwal_penawaran sj WHERE sj.santri_id=s.id),'')` + source + where +
 		onboardingBoardOrder(f) + " LIMIT ? OFFSET ?"
 	listArgs := append(append([]any{}, args...), limit, offset)
 	rows, err := q.Queries.db.QueryContext(ctx, listQuery, listArgs...)

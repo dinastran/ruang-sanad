@@ -168,6 +168,22 @@ func (s *JadwalPenawaranService) seats(ctx context.Context, rows []queries.Jadwa
 		}
 		out[l.JadwalKode][l.JenisKelamin]++
 	}
+	// Santri input manual (Form Tambah Santri) yang memilih jadwal ini.
+	manual, err := s.querier.ListSantriManualJadwalSeats(ctx)
+	if err != nil {
+		return nil, err
+	}
+	tahan := s.now().UTC().AddDate(0, 0, -kelasBerjalanTahanHari)
+	for _, m := range manual {
+		if !santriManualMenahanKursi(m, start, berjalan, tahan) {
+			continue
+		}
+		if out[m.JadwalKode] == nil {
+			out[m.JadwalKode] = map[string]int64{}
+		}
+		out[m.JadwalKode][m.JenisKelamin]++
+		out[m.JadwalKode][seatManualKey]++
+	}
 	for _, h := range holds {
 		if _, ok := start[h.JadwalKode]; !ok && !berjalan[h.JadwalKode] {
 			continue
@@ -178,6 +194,25 @@ func (s *JadwalPenawaranService) seats(ctx context.Context, rows []queries.Jadwa
 		out[h.JadwalKode][h.JenisKelamin]++
 	}
 	return out, nil
+}
+
+// seatManualKey counts, inside a jadwalSeats entry, the seats that come from
+// manually entered santri (already included in the L/P counts).
+const seatManualKey = "manual"
+
+// santriManualMenahanKursi reports whether a manually entered santri takes a
+// seat now. On a new-class slot it counts from periode_mulai while the santri
+// is aktif or cuti. On a running-class slot it counts only until the santri is
+// placed in a class (class occupancy counts them then), at most 30 days.
+func santriManualMenahanKursi(m queries.ListSantriManualJadwalSeatsRow, start map[string]time.Time, berjalan map[string]bool, tahan time.Time) bool {
+	if berjalan[m.JadwalKode] {
+		return !m.KelasID.Valid && m.Status == "aktif" && !m.CreatedAt.Before(tahan)
+	}
+	from, ok := start[m.JadwalKode]
+	if !ok || m.CreatedAt.Before(from) {
+		return false
+	}
+	return m.Status == "aktif" || m.Status == "cuti"
 }
 
 func toJadwalResponse(r queries.JadwalPenawaran, taken map[string]int64) models.JadwalPenawaranResponse {
@@ -201,7 +236,7 @@ func toJadwalResponse(r queries.JadwalPenawaran, taken map[string]int64) models.
 		Level: r.Level, Gender: r.Gender, Untuk: jadwalUntuk(r.Gender), KuotaPerGender: r.KuotaPerGender, IsBuka: r.IsBuka == 1, Urutan: r.Urutan,
 		Catatan: r.Catatan, PeriodeMulai: r.PeriodeMulai.UTC().Format(time.RFC3339),
 		TerisiIkhwan: taken["L"], TerisiAkhwat: taken["P"], SisaIkhwan: sisa("L"), SisaAkhwat: sisa("P"),
-		TanpaGender: taken[""], TidakSesuai: tidakSesuai, Sumber: r.Sumber,
+		TanpaGender: taken[""], TidakSesuai: tidakSesuai, Sumber: r.Sumber, SantriManual: taken[seatManualKey],
 	}
 }
 
@@ -225,22 +260,109 @@ func (s *JadwalPenawaranService) List(ctx context.Context) ([]models.JadwalPenaw
 	if err != nil {
 		return nil, err
 	}
+	koreksi, err := s.koreksiAktif(ctx, rows)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]models.JadwalPenawaranResponse, 0, len(rows))
 	for _, r := range rows {
-		if slot, ok := slots[r.Kode]; ok && r.Sumber == models.JadwalSumberKelasBerjalan {
-			if taken[r.Kode] == nil {
-				taken[r.Kode] = map[string]int64{}
-			}
+		if taken[r.Kode] == nil {
+			taken[r.Kode] = map[string]int64{}
+		}
+		slot, berjalan := slots[r.Kode]
+		berjalan = berjalan && r.Sumber == models.JadwalSumberKelasBerjalan
+		if berjalan {
 			for _, k := range slot.kelas {
 				taken[r.Kode][r.Gender] += min(k.Terisi, int64(kelasBerjalanMaks))
 			}
-			out = append(out, toJadwalResponse(r, taken[r.Kode]))
-			out[len(out)-1].Kelas = slot.kelas
-			continue
 		}
-		out = append(out, toJadwalResponse(r, taken[r.Kode]))
+		kr := koreksi[r.ID]
+		for _, g := range []string{"L", "P"} {
+			taken[r.Kode][g] = max(taken[r.Kode][g]+kr.delta[g], 0)
+		}
+		resp := toJadwalResponse(r, taken[r.Kode])
+		resp.KoreksiIkhwan, resp.KoreksiAkhwat = kr.delta["L"], kr.delta["P"]
+		resp.Koreksi = kr.items
+		if berjalan {
+			resp.Kelas = slot.kelas
+		}
+		out = append(out, resp)
 	}
 	return out, nil
+}
+
+type jadwalKoreksiAktif struct {
+	delta map[string]int64
+	items []models.JadwalKoreksiItem
+}
+
+// koreksiAktif sums the manual seat corrections still in force per schedule:
+// since periode_mulai on a new-class slot, the last 30 days on a running-class
+// slot (placed santri are counted by class occupancy after that).
+func (s *JadwalPenawaranService) koreksiAktif(ctx context.Context, rows []queries.JadwalPenawaran) (map[int64]jadwalKoreksiAktif, error) {
+	tahan := s.now().UTC().AddDate(0, 0, -kelasBerjalanTahanHari)
+	batas := make(map[int64]time.Time, len(rows))
+	sejak := tahan
+	for _, r := range rows {
+		b := tahan
+		if r.Sumber != models.JadwalSumberKelasBerjalan {
+			b = r.PeriodeMulai
+		}
+		batas[r.ID] = b
+		if b.Before(sejak) {
+			sejak = b
+		}
+	}
+	list, err := s.querier.ListJadwalPenawaranKoreksiSejak(ctx, sejak)
+	if err != nil {
+		return nil, err
+	}
+	out := map[int64]jadwalKoreksiAktif{}
+	for _, k := range list {
+		b, ok := batas[k.JadwalID]
+		if !ok || k.CreatedAt.Before(b) {
+			continue
+		}
+		a := out[k.JadwalID]
+		if a.delta == nil {
+			a.delta = map[string]int64{}
+		}
+		a.delta[k.Gender] += k.Delta
+		a.items = append(a.items, models.JadwalKoreksiItem{
+			ID: k.ID, Gender: k.Gender, Delta: k.Delta, Catatan: k.Catatan, Oleh: k.Oleh,
+			CreatedAt: k.CreatedAt.UTC().Format(time.RFC3339),
+		})
+		out[k.JadwalID] = a
+	}
+	return out, nil
+}
+
+// Koreksi records a manual +/- on the seats taken of one gender, e.g. santri
+// closed from another CS number. It never edits earlier rows: undo by adding
+// the opposite correction, so the history stays complete.
+func (s *JadwalPenawaranService) Koreksi(ctx context.Context, id, actorID int64, req models.JadwalKoreksiRequest) error {
+	j, err := s.get(ctx, id)
+	if err != nil {
+		return err
+	}
+	g := strings.ToUpper(strings.TrimSpace(req.Gender))
+	if g != "L" && g != "P" {
+		return errors.New("pilih ikhwan atau akhwat")
+	}
+	if j.Gender != "" && j.Gender != g {
+		return fmt.Errorf("jadwal ini khusus %s", strings.ToLower(jadwalUntuk(j.Gender)))
+	}
+	if req.Delta == 0 || req.Delta < -50 || req.Delta > 50 {
+		return errors.New("jumlah koreksi harus antara -50 dan +50, bukan 0")
+	}
+	catatan := truncateRunes(strings.TrimSpace(req.Catatan), 300)
+	if len([]rune(catatan)) < 5 {
+		return errors.New("catatan wajib diisi (mis. nama santri / nomor WA CS asal)")
+	}
+	return s.querier.CreateJadwalPenawaranKoreksi(ctx, queries.CreateJadwalPenawaranKoreksiParams{
+		JadwalID: j.ID, Gender: g, Delta: req.Delta, Catatan: catatan,
+		CreatedBy: sql.NullInt64{Int64: actorID, Valid: actorID > 0}, CreatedAt: s.now().UTC().Truncate(time.Second),
+	})
 }
 
 // Open returns the schedules the CS AI may offer: is_buka, with seat counts.
@@ -255,7 +377,8 @@ func (s *JadwalPenawaranService) Open(ctx context.Context, gender string) ([]mod
 	out := make([]models.JadwalPenawaranResponse, 0, len(all))
 	for _, j := range all {
 		if j.IsBuka && (gender == "" || j.Gender == "" || j.Gender == gender) {
-			j.Kelas = nil // class names stay internal
+			j.Kelas = nil   // class names stay internal
+			j.Koreksi = nil // correction notes stay internal
 			out = append(out, j)
 		}
 	}
@@ -409,4 +532,79 @@ func genderNama(g string) string {
 		return "akhwat"
 	}
 	return "ikhwan"
+}
+
+// setSantriJadwalPenawaran links a manually entered santri to an offered
+// schedule so its seat is counted; kode "" removes the link. A santri whose
+// verified CRM lead already has a schedule is counted from the lead, so the
+// link is ignored there.
+func setSantriJadwalPenawaran(ctx context.Context, q *queries.Querier, santriID int64, kode, gender string, actorID int64, now time.Time) error {
+	kode = strings.ToLower(strings.TrimSpace(kode))
+	if kode == "" {
+		return q.DeleteSantriJadwalPenawaran(ctx, santriID)
+	}
+	leadKode, err := q.GetLeadJadwalKodeBySantri(ctx, sql.NullInt64{Int64: santriID, Valid: true})
+	if err != nil {
+		return err
+	}
+	if leadKode != "" {
+		return q.DeleteSantriJadwalPenawaran(ctx, santriID)
+	}
+	j, err := q.GetJadwalPenawaranByKode(ctx, kode)
+	if errors.Is(err, sql.ErrNoRows) {
+		return errors.New("jadwal penawaran tidak ditemukan")
+	}
+	if err != nil {
+		return err
+	}
+	if jadwalGenderMismatch(j, gender) {
+		return fmt.Errorf("jadwal penawaran %s khusus %s", jadwalFullLabel(j), strings.ToLower(jadwalUntuk(j.Gender)))
+	}
+	return q.UpsertSantriJadwalPenawaran(ctx, queries.UpsertSantriJadwalPenawaranParams{
+		SantriID: santriID, JadwalKode: j.Kode, CreatedBy: sql.NullInt64{Int64: actorID, Valid: actorID > 0}, Now: now.UTC().Truncate(time.Second),
+	})
+}
+
+// SantriInfo returns the offered schedule linked to a santri (santri form).
+func (s *JadwalPenawaranService) SantriInfo(ctx context.Context, santriID int64) (models.SantriJadwalPenawaranInfo, error) {
+	var out models.SantriJadwalPenawaranInfo
+	leadKode, err := s.querier.GetLeadJadwalKodeBySantri(ctx, sql.NullInt64{Int64: santriID, Valid: true})
+	if err != nil {
+		return out, err
+	}
+	if leadKode != "" {
+		_, label, _, err := jadwalLabelByKode(ctx, s.querier, leadKode)
+		if err != nil {
+			return out, err
+		}
+		out.LeadKode, out.LeadLabel = leadKode, label
+		return out, nil
+	}
+	kode, err := s.querier.GetSantriJadwalPenawaran(ctx, santriID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return out, err
+	}
+	out.Kode = kode
+	return out, nil
+}
+
+// Opsi lists the schedules a santri can be linked to: open ones first, with
+// the seats left. A full schedule stays choosable: the santri already closed.
+func (s *JadwalPenawaranService) Opsi(ctx context.Context) ([]models.JadwalPenawaranOpsi, error) {
+	list, err := s.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]models.JadwalPenawaranOpsi, 0, len(list))
+	for _, j := range list {
+		label := j.Label
+		if j.Level != "" {
+			label += " (level " + j.Level + ")"
+		}
+		out = append(out, models.JadwalPenawaranOpsi{
+			Kode: j.Kode, Label: label, Gender: j.Gender, IsBuka: j.IsBuka, SisaIkhwan: j.SisaIkhwan, SisaAkhwat: j.SisaAkhwat,
+		})
+	}
+	sort.SliceStable(out, func(a, b int) bool { return out[a].IsBuka && !out[b].IsBuka })
+	return out, nil
 }

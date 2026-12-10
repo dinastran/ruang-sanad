@@ -31,7 +31,14 @@
 		/** "manual" = kelas baru; "kelas_berjalan" = otomatis dari kelas Reguler level I/II yang sudah berjalan. */
 		sumber: string;
 		kelas?: { kelas_id: number; nama: string; level: string; terisi: number; sisa: number }[];
+		/** Kursi dari santri yang diinput manual dengan jadwal ini (sudah termasuk di terisi). */
+		santri_manual: number;
+		/** Koreksi manual bersih yang masih berlaku (sudah termasuk di terisi). */
+		koreksi_ikhwan: number;
+		koreksi_akhwat: number;
+		koreksi?: Koreksi[];
 	}
+	interface Koreksi { id: number; gender: "L" | "P"; delta: number; catatan: string; oleh: string; created_at: string }
 	/** "" = ikhwan & akhwat, "L" = khusus ikhwan, "P" = khusus akhwat. */
 	type Gender = "" | "L" | "P";
 	interface Peminat {
@@ -87,6 +94,8 @@
 	let props: Props = $props();
 	let canEdit = $derived(props.user?.role === "admin_kelas" || props.user?.role === "super_admin");
 	// Lead pages are for CRM roles only; Admin Kelas sees the names without links.
+	// CS manusia juga boleh: merekalah yang tahu santri closing di luar CS AI.
+	let canKoreksi = $derived(["cs", "admin_kelas", "super_admin"].includes(props.user?.role ?? ""));
 	let canOpenLead = $derived(props.user?.role === "cs" || props.user?.role === "super_admin");
 	let usulanTerbuka = $derived((props.usulan ?? []).filter((u) => u.status === "usulan"));
 	let usulanRiwayat = $derived((props.usulan ?? []).filter((u) => u.status !== "usulan"));
@@ -178,10 +187,22 @@
 		router.put(`/app/jadwal-penawaran/${j.id}`, payload(toForm(j, { is_buka: !j.is_buka })), opts);
 	}
 	function periodeBaru(j: Jadwal) {
-		if (!confirm(`Mulai periode baru untuk ${j.label}? Hitungan kursi terisi kembali ke 0. Lakukan ini saat angkatan baru dibuka.`)) return;
+		if (!confirm(`Mulai periode baru untuk ${j.label}? Hitungan kursi terisi, termasuk santri input manual dan koreksi, kembali ke 0. Lakukan ini saat angkatan baru dibuka.`)) return;
 		busy = true;
 		router.post(`/app/jadwal-penawaran/${j.id}/periode-baru`, {}, opts);
 	}
+	let koreksiId = $state<number | null>(null);
+	let koreksiForm = $state({ gender: "L" as "L" | "P", delta: 1, catatan: "" });
+	function startKoreksi(j: Jadwal) {
+		koreksiForm = { gender: j.gender === "P" ? "P" : "L", delta: 1, catatan: "" };
+		koreksiId = j.id;
+	}
+	function simpanKoreksi(e: Event, j: Jadwal) {
+		e.preventDefault();
+		busy = true;
+		router.post(`/app/jadwal-penawaran/${j.id}/koreksi`, { ...koreksiForm, delta: Number(koreksiForm.delta) }, { ...opts, onSuccess: () => (koreksiId = null) });
+	}
+	const fmtDelta = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 	function hapus(j: Jadwal) {
 		if (!confirm(`Hapus jadwal ${j.label}?`)) return;
 		busy = true;
@@ -251,6 +272,44 @@
 	</form>
 {/snippet}
 
+{#snippet koreksiBlock(j: Jadwal)}
+	{#if j.santri_manual > 0 || j.koreksi_ikhwan !== 0 || j.koreksi_akhwat !== 0}
+		<p class="mt-2 text-xs text-neutral-600 dark:text-neutral-400">
+			Termasuk{#if j.santri_manual > 0}&nbsp;{j.santri_manual} santri input manual{/if}{#if j.santri_manual > 0 && (j.koreksi_ikhwan !== 0 || j.koreksi_akhwat !== 0)}&nbsp;·{/if}{#if j.koreksi_ikhwan !== 0}&nbsp;koreksi {fmtDelta(j.koreksi_ikhwan)} ikhwan{/if}{#if j.koreksi_akhwat !== 0}&nbsp;koreksi {fmtDelta(j.koreksi_akhwat)} akhwat{/if}
+		</p>
+	{/if}
+	{#if j.koreksi?.length}
+		<details class="mt-1 text-xs">
+			<summary class="cursor-pointer text-neutral-600 dark:text-neutral-400">Riwayat koreksi ({j.koreksi.length})</summary>
+			<ul class="mt-1.5 space-y-1">
+				{#each j.koreksi as k (k.id)}
+					<li class="text-neutral-700 dark:text-neutral-300"><span class="font-medium tabular-nums">{fmtDelta(k.delta)} {k.gender === "L" ? "ikhwan" : "akhwat"}</span> · {k.catatan} <span class="text-neutral-500">· {k.oleh || "-"}, {formatDateTime(k.created_at)}</span></li>
+				{/each}
+			</ul>
+		</details>
+	{/if}
+	{#if koreksiId === j.id}
+		<form class="mt-3 space-y-2 rounded-lg border border-neutral-200 p-3 dark:border-white/[0.08]" onsubmit={(e) => simpanKoreksi(e, j)}>
+			<p class="text-xs text-neutral-600 dark:text-neutral-400">Untuk santri closing di luar CS AI yang tidak diinput lewat Form Tambah Santri. Isi <strong>+</strong> untuk kursi yang sudah terpakai, <strong>−</strong> untuk membatalkan koreksi sebelumnya. {j.sumber === "kelas_berjalan" ? "Pada jadwal kelas berjalan, koreksi berlaku 30 hari (setelah santri masuk kelas, isi kelas yang menghitungnya)." : "Koreksi berlaku sampai Periode baru."}</p>
+			<div class="grid grid-cols-2 gap-2">
+				<label class={labelCls}>Gender
+					<select class="{field} mt-1" bind:value={koreksiForm.gender} disabled={!!j.gender}>
+						<option value="L">Ikhwan</option><option value="P">Akhwat</option>
+					</select>
+				</label>
+				<label class={labelCls}>Jumlah kursi (+/−)<input type="number" min="-50" max="50" class="{field} mt-1" bind:value={koreksiForm.delta} required /></label>
+			</div>
+			<label class={labelCls}>Catatan (wajib)
+				<input class="{field} mt-1" bind:value={koreksiForm.catatan} maxlength="300" minlength="5" required placeholder="mis. 3 santri closing dari WA CS 2: Ahmad, Budi, Rudi" />
+			</label>
+			<div class="flex justify-end gap-2">
+				<button type="button" class={btnGhost} onclick={() => (koreksiId = null)}>Batal</button>
+				<button type="submit" class={btnPrimary} disabled={busy || Number(koreksiForm.delta) === 0}>{busy ? "Menyimpan..." : "Simpan koreksi"}</button>
+			</div>
+		</form>
+	{/if}
+{/snippet}
+
 {#snippet jadwalCard(j: Jadwal)}
 	<div class="{card} {j.is_buka ? '' : 'opacity-70'}">
 		<div class="flex flex-wrap items-start justify-between gap-2">
@@ -271,6 +330,7 @@
 				<div><dt class="text-xs text-neutral-500">Akhwat</dt><dd class="font-medium tabular-nums {seatCls(j.sisa_akhwat)}">{j.terisi_akhwat}/{j.kuota_per_gender} terisi{j.sisa_akhwat === 0 ? " · penuh" : ""}</dd></div>
 			</dl>
 		{/if}
+		{@render koreksiBlock(j)}
 		{#if j.tidak_sesuai > 0}<p class="mt-2 text-xs text-warning">{j.tidak_sesuai} lead {j.gender === "L" ? "akhwat" : "ikhwan"} terverifikasi memilih jadwal ini. Tidak terhitung di kuota; pindahkan ke jadwal yang sesuai.</p>{/if}
 		{#if j.tanpa_gender > 0}<p class="mt-2 text-xs text-warning">{j.tanpa_gender} lead terverifikasi belum diisi ikhwan/akhwat, jadi belum terhitung di kuota.</p>{/if}
 		{#if j.sumber === "kelas_berjalan"}
@@ -286,16 +346,23 @@
 			{:else}
 				<p class="mt-2 text-xs text-neutral-500">Tidak ada kelas berjalan yang cocok lagi; jadwal ini tidak ditawarkan.</p>
 			{/if}
-			{#if canEdit}
+			{#if canEdit || canKoreksi}
 				<div class="mt-3 flex flex-wrap gap-2">
-					<button type="button" class={btnGhost} disabled={busy} onclick={() => toggleBuka(j)}>{j.is_buka ? "Tutup" : "Buka"}</button>
+					{#if canEdit}<button type="button" class={btnGhost} disabled={busy} onclick={() => toggleBuka(j)}>{j.is_buka ? "Tutup" : "Buka"}</button>{/if}
+					{#if canKoreksi}<button type="button" class={btnGhost} disabled={busy || koreksiId !== null} onclick={() => startKoreksi(j)}>Koreksi kursi</button>{/if}
 				</div>
 			{/if}
 		{:else}
 		<p class="mt-2 text-xs text-neutral-500">Periode sejak {formatDateTime(j.periode_mulai)}</p>
+		{#if canKoreksi && !canEdit}
+			<div class="mt-3 flex flex-wrap gap-2">
+				<button type="button" class={btnGhost} disabled={busy || koreksiId !== null} onclick={() => startKoreksi(j)}>Koreksi kursi</button>
+			</div>
+		{/if}
 		{#if canEdit}
 			<div class="mt-3 flex flex-wrap gap-2">
 				<button type="button" class={btnGhost} disabled={busy || editingId !== null} onclick={() => startEdit(j)}>Ubah</button>
+				<button type="button" class={btnGhost} disabled={busy || koreksiId !== null} onclick={() => startKoreksi(j)}>Koreksi kursi</button>
 				<button type="button" class={btnGhost} disabled={busy} onclick={() => toggleBuka(j)}>{j.is_buka ? "Tutup" : "Buka"}</button>
 				<button type="button" class={btnGhost} disabled={busy} onclick={() => periodeBaru(j)}>Periode baru</button>
 				<button type="button" class="{btnGhost} !text-error" disabled={busy} onclick={() => hapus(j)}>Hapus</button>
@@ -354,7 +421,7 @@
 	<div class="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-5">
 		<div>
 			<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white tracking-tight">Jadwal Penawaran</h1>
-			<p class="mt-1 max-w-3xl text-sm text-neutral-600 dark:text-neutral-400">Jadwal yang ditawarkan CS AI ke calon santri, terpisah untuk ikhwan dan akhwat. Kursi terhitung terisi saat pembayaran diverifikasi. Jadwal penuh atau ditutup tidak ditawarkan. Jadwal <strong>Kelas berjalan</strong> dibuat otomatis dari kelas Reguler level I/II yang sudah berjalan (maks 10 santri per kelas, level campur) dan ditawarkan lebih dulu agar santri baru bisa mulai kelas dalam H+7.</p>
+			<p class="mt-1 max-w-3xl text-sm text-neutral-600 dark:text-neutral-400">Jadwal yang ditawarkan CS AI ke calon santri, terpisah untuk ikhwan dan akhwat. Kursi terhitung terisi saat pembayaran diverifikasi, saat santri diinput manual dengan memilih jadwal ini di Form Tambah Santri, atau lewat <strong>Koreksi kursi</strong> untuk closing di luar sistem. Jadwal penuh atau ditutup tidak ditawarkan. Jadwal <strong>Kelas berjalan</strong> dibuat otomatis dari kelas Reguler level I/II yang sudah berjalan (maks 10 santri per kelas, level campur) dan ditawarkan lebih dulu agar santri baru bisa mulai kelas dalam H+7.</p>
 		</div>
 		{#if props.flash?.success}<div class="rounded-xl border border-success/20 bg-success/10 px-4 py-3 text-sm font-medium text-success">{props.flash.success}</div>{/if}
 		{#if props.flash?.error}<div class="rounded-xl border border-error/20 bg-error/10 px-4 py-3 text-sm font-medium text-error">{props.flash.error}</div>{/if}

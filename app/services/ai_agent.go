@@ -260,7 +260,7 @@ Istilah:
 - Ujroh: honor guru.
 - Onboarding: proses mahasantri yang baru closing (terdaftar) sampai masuk kelas. TARGET: kelas sudah mulai paling lambat H+7 sejak tanggal daftar (H0, WIB); kasus lama tetap H+14 sesuai batas tersimpan. Santri baru boleh masuk kelas Reguler level I/II yang sudah berjalan bila jadwal & gender sama (maks 10 santri/kelas, level campur). Tahap: onboarding_baru, matching_kelas, waiting_kuota, siap_mulai, masuk_kelas, batal. Rawan = 3 hari terakhir sebelum batas (H5–H7) belum masuk kelas; terlambat = lewat batas.
 - Kuota kelas onboarding: target kuota operasional kelas baru (minimal mulai kelas 1x/pekan: 5 ikhwan / 6 akhwat; 2x/pekan: 8); fase kelas dihitung dari kandidat pertama (Matching H0–1, Fill H2–3, Push H4–5, Resolve H6, Start H7). Kelas berjalan tidak memakai target kuota. Vacancy alert = permintaan pengisian kuota ke CS/Marketing.
-- Jadwal penawaran: slot jadwal kelas yang ditawarkan CS ke calon santri, dengan kuota per gender (ikhwan/akhwat); kursi terisi = lead terverifikasi bayar sejak periode_mulai.
+- Jadwal penawaran: slot jadwal kelas yang ditawarkan CS ke calon santri, dengan kuota per gender (ikhwan/akhwat); kursi terisi = lead terverifikasi bayar sejak periode_mulai + santri input manual yang memilih jadwal itu + koreksi manual kursi.
 - Lead: calon santri yang chat ke WhatsApp CS, diidentifikasi dengan lead_ref (L-<id>). Tahap: baru, discovery, rekomendasi, form_dikirim, data_terisi, info_bayar_dikirim, bukti_masuk, terverifikasi. Status: open, won (jadi santri), lost, do_not_contact.
 
 Aturan menjawab:

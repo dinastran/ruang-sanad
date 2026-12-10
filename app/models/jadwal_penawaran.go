@@ -51,6 +51,51 @@ type JadwalPenawaranResponse struct {
 	// Kelas lists the classes behind a kelas_berjalan slot (admin page only;
 	// never sent to the CS AI).
 	Kelas []JadwalKelasBerjalanItem `json:"kelas,omitempty"`
+	// SantriManual: seats from santri entered manually with this schedule
+	// (already inside terisi_*).
+	SantriManual int64 `json:"santri_manual"`
+	// KoreksiIkhwan/KoreksiAkhwat: net manual corrections still in force
+	// (already inside terisi_*).
+	KoreksiIkhwan int64 `json:"koreksi_ikhwan"`
+	KoreksiAkhwat int64 `json:"koreksi_akhwat"`
+	// Koreksi is the correction history in force (admin page only).
+	Koreksi []JadwalKoreksiItem `json:"koreksi,omitempty"`
+}
+
+// JadwalKoreksiRequest adds a manual +/- to the seats taken of one gender.
+type JadwalKoreksiRequest struct {
+	Gender  string `json:"gender"` // L / P
+	Delta   int64  `json:"delta"`  // +3 = 3 kursi terisi di luar sistem; -1 = batalkan
+	Catatan string `json:"catatan"`
+}
+
+type JadwalKoreksiItem struct {
+	ID        int64  `json:"id"`
+	Gender    string `json:"gender"`
+	Delta     int64  `json:"delta"`
+	Catatan   string `json:"catatan"`
+	Oleh      string `json:"oleh"`
+	CreatedAt string `json:"created_at"`
+}
+
+// SantriJadwalPenawaranInfo is the offered schedule of one santri, for the
+// santri form.
+type SantriJadwalPenawaranInfo struct {
+	Kode string `json:"kode"` // chosen manually on the santri form
+	// LeadKode/LeadLabel: schedule of the santri's verified CRM lead; its seat
+	// is already counted, so the form does not ask again.
+	LeadKode  string `json:"lead_kode"`
+	LeadLabel string `json:"lead_label"`
+}
+
+// JadwalPenawaranOpsi is one schedule a santri can be linked to.
+type JadwalPenawaranOpsi struct {
+	Kode       string `json:"kode"`
+	Label      string `json:"label"`
+	Gender     string `json:"gender"`
+	IsBuka     bool   `json:"is_buka"`
+	SisaIkhwan int64  `json:"sisa_ikhwan"`
+	SisaAkhwat int64  `json:"sisa_akhwat"`
 }
 
 const (

@@ -387,6 +387,16 @@ type JadwalPenawaran struct {
 	Sumber         string
 }
 
+type JadwalPenawaranKoreksi struct {
+	ID        int64
+	JadwalID  int64
+	Gender    string
+	Delta     int64
+	Catatan   string
+	CreatedBy sql.NullInt64
+	CreatedAt time.Time
+}
+
 type JadwalPertemuan struct {
 	ID                 int64
 	KelasID            int64
@@ -1255,6 +1265,14 @@ type SantriBillingProgress struct {
 	MeetingCount    int64
 	LastBilledMonth int64
 	UpdatedAt       time.Time
+}
+
+type SantriJadwalPenawaran struct {
+	SantriID   int64
+	JadwalKode string
+	CreatedBy  sql.NullInt64
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 type SantriScheduleAlternative struct {

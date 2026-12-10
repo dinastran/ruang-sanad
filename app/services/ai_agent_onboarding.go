@@ -110,7 +110,7 @@ func (s *AIAgentService) onboardingTools() []AITool {
 			Name:  "jadwal_penawaran",
 			Title: "Jadwal penawaran & sisa kuota",
 			Description: "Jadwal kelas yang ditawarkan CS ke calon santri: hari, jam, level, untuk ikhwan/akhwat, kuota per gender, kursi terisi, sisa, " +
-				"dan status buka/penuh. Kursi terisi = lead terverifikasi bayar sejak periode_mulai + sesi bayar online aktif. " +
+				"dan status buka/penuh. Kursi terisi = lead terverifikasi bayar sejak periode_mulai + sesi bayar online aktif + santri input manual yang memilih jadwal itu + koreksi manual (+/-) oleh admin. " +
 				"Untuk Admin, juga jumlah santri onboarding yang memilih jadwal itu dan belum masuk kelas (beserta hari tertua menuju batas H7). Jadwal bersumber kelas_berjalan (kode kb-...) = gabungan kelas Reguler level I/II yang sudah berjalan, kursi = 10 per kelas dikurangi isi. " +
 				"Juga usulan jadwal baru dari CS AI (waktu yang diminta calon santri tetapi belum ada jadwalnya) beserta jumlah peminat; Admin Kelas yang membuka atau menolaknya.",
 			InputSchema: aiSchema(map[string]any{
@@ -630,6 +630,15 @@ func (s *AIAgentService) toolJadwalPenawaran(ctx context.Context, p *models.AIPr
 		if j.TidakSesuai > 0 {
 			row["lead_gender_tidak_sesuai_tidak_terhitung"] = j.TidakSesuai
 		}
+		if j.SantriManual > 0 {
+			row["santri_manual"] = j.SantriManual
+		}
+		if j.KoreksiIkhwan != 0 {
+			row["koreksi_ikhwan"] = j.KoreksiIkhwan
+		}
+		if j.KoreksiAkhwat != 0 {
+			row["koreksi_akhwat"] = j.KoreksiAkhwat
+		}
 		if withOnboarding {
 			agg := per[j.Kode]
 			if agg == nil {
@@ -647,7 +656,7 @@ func (s *AIAgentService) toolJadwalPenawaran(ctx context.Context, p *models.AIPr
 	}
 	out := map[string]any{
 		"data_per":   aiWIB(now),
-		"keterangan": "Kursi terisi = lead dengan jadwal ini yang pembayarannya terverifikasi sejak periode_mulai (status open/won) + sesi bayar online yang masih aktif. Jadwal penuh tetap tampil agar bisa disebut penuh.",
+		"keterangan": "Kursi terisi = lead dengan jadwal ini yang pembayarannya terverifikasi sejak periode_mulai (status open/won) + sesi bayar online yang masih aktif + santri input manual (Form Tambah Santri) yang memilih jadwal ini + koreksi manual kursi (santri_manual, koreksi_ikhwan, koreksi_akhwat).  Jadwal penuh tetap tampil agar bisa disebut penuh.",
 		"ringkasan": map[string]any{
 			"jumlah_jadwal": len(rows), "jadwal_penuh": penuh,
 			"kuota_total": kuotaTotal, "terisi_total": terisiTotal, "sisa_total": sisaTotal,
