@@ -76,3 +76,50 @@ WHERE l.verified_at IS NOT NULL AND l.verified_at >= sqlc.arg(sejak) AND l.statu
 
 -- name: SetJadwalPenawaranBuka :exec
 UPDATE jadwal_penawaran SET is_buka = ?, urutan = ?, updated_at = ? WHERE id = ?;
+
+-- name: CreateJadwalPenawaranKoreksi :exec
+INSERT INTO jadwal_penawaran_koreksi (jadwal_id, gender, delta, catatan, created_by, created_at)
+VALUES (?, ?, ?, ?, ?, ?);
+
+-- name: ListJadwalPenawaranKoreksiSejak :many
+-- Koreksi yang mungkin masih berlaku; batas per jadwal dicek di service.
+SELECT k.id, k.jadwal_id, k.gender, k.delta, k.catatan, k.created_at,
+       CAST(COALESCE(u.name, '') AS TEXT) AS oleh
+FROM jadwal_penawaran_koreksi k
+LEFT JOIN users u ON u.id = k.created_by
+WHERE k.created_at >= sqlc.arg(sejak)
+ORDER BY k.created_at DESC, k.id DESC;
+
+-- name: ListSantriManualJadwalSeats :many
+-- Santri input manual yang memilih jadwal penawaran. Santri yang sudah punya
+-- lead terverifikasi berjadwal tidak dihitung lagi (sudah terhitung dari lead).
+SELECT sj.jadwal_kode, s.jenis_kelamin, s.status, s.kelas_id, sj.created_at
+FROM santri_jadwal_penawaran sj
+JOIN santri s ON s.id = sj.santri_id
+WHERE NOT EXISTS (
+    SELECT 1 FROM leads l
+    WHERE l.santri_id = s.id AND l.jadwal_kode != '' AND l.verified_at IS NOT NULL AND l.status IN ('open', 'won')
+);
+
+-- name: GetSantriJadwalPenawaran :one
+SELECT jadwal_kode FROM santri_jadwal_penawaran WHERE santri_id = ?;
+
+-- name: GetLeadJadwalKodeBySantri :one
+-- Jadwal dari lead CRM terverifikasi milik santri ini ('' bila tidak ada).
+SELECT CAST(COALESCE((
+    SELECT l.jadwal_kode FROM leads l
+    WHERE l.santri_id = sqlc.arg(santri_id) AND l.jadwal_kode != '' AND l.verified_at IS NOT NULL AND l.status IN ('open', 'won')
+    ORDER BY l.verified_at DESC LIMIT 1
+), '') AS TEXT) AS jadwal_kode;
+
+-- name: UpsertSantriJadwalPenawaran :exec
+INSERT INTO santri_jadwal_penawaran (santri_id, jadwal_kode, created_by, created_at, updated_at)
+VALUES (sqlc.arg(santri_id), sqlc.arg(jadwal_kode), sqlc.arg(created_by), sqlc.arg(now), sqlc.arg(now))
+ON CONFLICT(santri_id) DO UPDATE SET
+    jadwal_kode = excluded.jadwal_kode,
+    created_by = excluded.created_by,
+    created_at = CASE WHEN santri_jadwal_penawaran.jadwal_kode = excluded.jadwal_kode THEN santri_jadwal_penawaran.created_at ELSE excluded.created_at END,
+    updated_at = excluded.updated_at;
+
+-- name: DeleteSantriJadwalPenawaran :exec
+DELETE FROM santri_jadwal_penawaran WHERE santri_id = ?;

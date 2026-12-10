@@ -239,6 +239,11 @@ func (s *SantriService) createWithQuerier(ctx context.Context, txQuerier *querie
 	if err != nil {
 		return nil, err
 	}
+	if req.JadwalPenawaranKode != "" {
+		if err := setSantriJadwalPenawaran(ctx, txQuerier, id, req.JadwalPenawaranKode, req.JenisKelamin, createdBy, now); err != nil {
+			return nil, err
+		}
+	}
 	resp := s.santriResponse(santri, duplicates)
 	// Shared creation path for CS and CRM: onboarding joins the same DB transaction.
 	if withOnboarding {
@@ -519,6 +524,9 @@ func (s *SantriService) UpdateByCS(id int64, req models.UpdateSantriCSRequest) e
 		return err
 	}
 	if err := s.engine.WithQuerier(txQuerier).ProcessSantri(ctx, &santri); err != nil {
+		return err
+	}
+	if err := setSantriJadwalPenawaran(ctx, txQuerier, id, req.JadwalPenawaranKode, req.JenisKelamin, req.ActorID, now); err != nil {
 		return err
 	}
 	return tx.Commit()

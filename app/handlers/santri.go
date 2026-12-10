@@ -12,6 +12,7 @@ import (
 
 type SantriHandler struct {
 	scheduleAlternatives *services.SantriScheduleAlternativeService
+	jadwalPenawaran      *services.JadwalPenawaranService
 	santriService        *services.SantriService
 	masterService        *services.MasterService
 	kelasService         *services.KelasService
@@ -34,6 +35,33 @@ func NewSantriHandler(santriService *services.SantriService, masterService *serv
 func (h *SantriHandler) WithScheduleAlternatives(s *services.SantriScheduleAlternativeService) *SantriHandler {
 	h.scheduleAlternatives = s
 	return h
+}
+
+// WithJadwalPenawaran lets the santri form link a manually closed santri to
+// an offered schedule, so its seat is counted.
+func (h *SantriHandler) WithJadwalPenawaran(s *services.JadwalPenawaranService) *SantriHandler {
+	h.jadwalPenawaran = s
+	return h
+}
+
+// jadwalPenawaranProps returns the schedule options and, for an existing
+// santri, its current link.
+func (h *SantriHandler) jadwalPenawaranProps(c *fiber.Ctx, santriID int64) ([]models.JadwalPenawaranOpsi, *models.SantriJadwalPenawaranInfo) {
+	opsi := []models.JadwalPenawaranOpsi{}
+	if h.jadwalPenawaran == nil {
+		return opsi, nil
+	}
+	if list, err := h.jadwalPenawaran.Opsi(c.UserContext()); err == nil {
+		opsi = list
+	}
+	if santriID == 0 {
+		return opsi, nil
+	}
+	info, err := h.jadwalPenawaran.SantriInfo(c.UserContext(), santriID)
+	if err != nil {
+		return opsi, nil
+	}
+	return opsi, &info
 }
 
 func (h *SantriHandler) Index(c *fiber.Ctx) error {
@@ -131,15 +159,17 @@ func (h *SantriHandler) New(c *fiber.Ctx) error {
 	jadwalList, _ := h.masterService.ListJadwal()
 	guruList, _ := h.masterService.ListGuru()
 	kodeKelasList, _ := h.masterService.ListKodeKelas()
+	jadwalOpsi, _ := h.jadwalPenawaranProps(c, 0)
 
 	return h.inertiaService.Render(c, "app/SantriForm", fiber.Map{
-		"user":       user,
-		"santri":     nil,
-		"angkatan":   angkatanList,
-		"levels":     levelList,
-		"jadwals":    jadwalList,
-		"gurus":      guruList,
-		"kode_kelas": kodeKelasList,
+		"user":                  user,
+		"jadwal_penawaran_opsi": jadwalOpsi,
+		"santri":                nil,
+		"angkatan":              angkatanList,
+		"levels":                levelList,
+		"jadwals":               jadwalList,
+		"gurus":                 guruList,
+		"kode_kelas":            kodeKelasList,
 	})
 }
 
@@ -202,18 +232,21 @@ func (h *SantriHandler) Show(c *fiber.Ctx) error {
 		altOffers = offers
 		altChoices = choices
 	}
+	jadwalOpsi, jadwalSantri := h.jadwalPenawaranProps(c, id)
 	return h.inertiaService.Render(c, "app/SantriForm", fiber.Map{
-		"user":              user,
-		"santri":            santri,
-		"mahasantri_produk": produkMahasantri,
-		"admin_notes":       adminNotes,
-		"alternate_offers":  altOffers,
-		"alternate_choices": altChoices,
-		"angkatan":          angkatanList,
-		"levels":            levelList,
-		"jadwals":           jadwalList,
-		"gurus":             guruList,
-		"kode_kelas":        kodeKelasList,
+		"user":                    user,
+		"jadwal_penawaran_opsi":   jadwalOpsi,
+		"jadwal_penawaran_santri": jadwalSantri,
+		"santri":                  santri,
+		"mahasantri_produk":       produkMahasantri,
+		"admin_notes":             adminNotes,
+		"alternate_offers":        altOffers,
+		"alternate_choices":       altChoices,
+		"angkatan":                angkatanList,
+		"levels":                  levelList,
+		"jadwals":                 jadwalList,
+		"gurus":                   guruList,
+		"kode_kelas":              kodeKelasList,
 	})
 }
 
@@ -272,6 +305,7 @@ func (h *SantriHandler) UpdateCS(c *fiber.Ctx) error {
 		return h.inertiaService.Redirect(c, "/app/santri/"+c.Params("id"))
 	}
 
+	req.ActorID, _ = c.Locals("user_id").(int64)
 	if err := h.santriService.UpdateByCS(id, req); err != nil {
 		h.store.Flash(c, "error", "Gagal update: "+err.Error())
 		return h.inertiaService.Redirect(c, "/app/santri/"+c.Params("id"))

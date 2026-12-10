@@ -80,9 +80,13 @@
 
 	interface AlternateOffer {kode:string;hari:string;jam_mulai:string;jam_selesai:string;gender:string;level:string}
 	interface AlternateChoice {id:number;jadwal_kode:string;status:string;consent_channel:string;consent_note:string;consent_confirmed_by:number;consent_confirmed_at:string;updated_at:string;label:string}
+	interface JadwalPenawaranOpsi { kode: string; label: string; gender: "" | "L" | "P"; is_buka: boolean; sisa_ikhwan: number; sisa_akhwat: number }
+	interface JadwalPenawaranSantri { kode: string; lead_kode: string; lead_label: string }
 	interface Props {
 		user?: User;
 		santri?: SantriItem | null;
+		jadwal_penawaran_opsi?: JadwalPenawaranOpsi[];
+		jadwal_penawaran_santri?: JadwalPenawaranSantri | null;
 		angkatan?: MasterItem[];
 		levels?: MasterItem[];
 		jadwals?: MasterItem[];
@@ -97,7 +101,7 @@
 		flash?: Flash;
 	}
 
-	let { user, santri = null, angkatan = [], levels = [], jadwals = [], gurus = [], kode_kelas = [], mahasantri_produk = [], admin_notes = [], alternate_offers = [], alternate_choices = [], success, error, flash }: Props = $props();
+	let { user, santri = null, jadwal_penawaran_opsi = [], jadwal_penawaran_santri = null, angkatan = [], levels = [], jadwals = [], gurus = [], kode_kelas = [], mahasantri_produk = [], admin_notes = [], alternate_offers = [], alternate_choices = [], success, error, flash }: Props = $props();
 	let successMessage = $derived(flash?.success ?? success);
 	let errorMessage = $derived(flash?.error ?? error);
 
@@ -125,7 +129,16 @@
 		domisili: santri?.domisili ?? "",
 		no_wa: santri?.no_wa ?? "",
 		email: santri?.email ?? "",
+		jadwal_penawaran_kode: jadwal_penawaran_santri?.kode ?? "",
 	});
+	// Jadwal penawaran yang cocok dengan gender santri (plus pilihan saat ini).
+	let jadwalPenawaranPilihan = $derived(
+		jadwal_penawaran_opsi.filter((j) => !j.gender || j.gender === csForm.jenis_kelamin || j.kode === csForm.jadwal_penawaran_kode),
+	);
+	function sisaLabel(j: JadwalPenawaranOpsi): string {
+		const sisa = csForm.jenis_kelamin === "P" ? j.sisa_akhwat : j.sisa_ikhwan;
+		return `${j.is_buka ? "" : "ditutup · "}${sisa === 0 ? "penuh" : `sisa ${sisa}`}`;
+	}
 
 	let kelasForm = $state({
 		fu: santri?.fu ?? "",
@@ -569,6 +582,30 @@
 							/>
 						</div>
 					</div>
+				</div>
+
+				<div>
+					<label for="jadwal_penawaran_kode" class="block text-sm font-medium text-neutral-700 dark:text-neutral-400 mb-2">Jadwal Penawaran yang dipilih</label>
+					{#if jadwal_penawaran_santri?.lead_kode}
+						<p class="text-sm text-neutral-700 dark:text-neutral-300">{jadwal_penawaran_santri.lead_label || jadwal_penawaran_santri.lead_kode} <span class="text-neutral-500">· sudah terhitung dari lead CRM</span></p>
+					{:else}
+						<div class="relative">
+							<div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+								<Calendar class="w-4 h-4 text-neutral-500" />
+							</div>
+							<select
+								id="jadwal_penawaran_kode"
+								bind:value={csForm.jadwal_penawaran_kode}
+								class="w-full pl-12 pr-4 py-3 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white transition-all outline-none"
+							>
+								<option value="">Tidak dari jadwal penawaran</option>
+								{#each jadwalPenawaranPilihan as j (j.kode)}
+									<option value={j.kode}>{j.label} · {sisaLabel(j)}</option>
+								{/each}
+							</select>
+						</div>
+						<p class="mt-1.5 text-xs text-neutral-500">Isi untuk santri closing di luar CS AI (mis. dari nomor WA CS lain). Kursi jadwal ini langsung terhitung terisi, jadi CS AI tidak menawarkan kursi yang sudah terpakai.</p>
+					{/if}
 				</div>
 
 				{#if !readonly}

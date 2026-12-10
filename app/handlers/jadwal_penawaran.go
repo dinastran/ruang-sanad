@@ -88,6 +88,18 @@ func (h *JadwalPenawaranHandler) Delete(c *fiber.Ctx) error {
 	return h.done(c, h.jadwal.Delete(c.UserContext(), id), "Jadwal dihapus")
 }
 
+// Koreksi records a manual +/- on the seats taken (e.g. santri closed from
+// another CS number). The CS AI reads the corrected numbers right away.
+func (h *JadwalPenawaranHandler) Koreksi(c *fiber.Ctx) error {
+	id, ok := jadwalID(c)
+	var req models.JadwalKoreksiRequest
+	if !ok || c.BodyParser(&req) != nil {
+		return h.done(c, fiber.NewError(fiber.StatusBadRequest, "data koreksi tidak valid"), "")
+	}
+	sess, _ := h.store.Get(c)
+	return h.done(c, h.jadwal.Koreksi(c.UserContext(), id, sessionUser(sess).ID, req), "Koreksi kursi disimpan; CS AI langsung membaca angka baru")
+}
+
 // BukaUsulan opens a CS AI schedule proposal as a new offered schedule.
 func (h *JadwalPenawaranHandler) BukaUsulan(c *fiber.Ctx) error {
 	id, ok := jadwalID(c)

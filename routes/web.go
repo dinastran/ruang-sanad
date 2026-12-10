@@ -370,6 +370,8 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 		protected.Post("/jadwal-penawaran", akRole, h.JadwalPenawaran.Store)
 		protected.Put("/jadwal-penawaran/:id", akRole, h.JadwalPenawaran.Update)
 		protected.Post("/jadwal-penawaran/:id/periode-baru", akRole, h.JadwalPenawaran.ResetPeriode)
+		// CS manusia ikut mengoreksi: merekalah yang tahu santri closing di luar CS AI.
+		protected.Post("/jadwal-penawaran/:id/koreksi", santriViewRole, h.JadwalPenawaran.Koreksi)
 		protected.Delete("/jadwal-penawaran/:id", akRole, h.JadwalPenawaran.Delete)
 		protected.Post("/jadwal-penawaran/usulan/:id/buka", akRole, h.JadwalPenawaran.BukaUsulan)
 		protected.Post("/jadwal-penawaran/usulan/:id/tolak", akRole, h.JadwalPenawaran.TolakUsulan)

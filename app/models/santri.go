@@ -11,6 +11,9 @@ type CreateSantriRequest struct {
 	Domisili      string `json:"domisili"`
 	NoWA          string `json:"no_wa"`
 	Email         string `json:"email"`
+	// JadwalPenawaranKode links a manually closed santri to an offered
+	// schedule so the seat is counted ("" = not from a jadwal penawaran).
+	JadwalPenawaranKode string `json:"jadwal_penawaran_kode"`
 }
 
 type UpdateSantriCSRequest struct {
@@ -24,6 +27,10 @@ type UpdateSantriCSRequest struct {
 	Domisili      string `json:"domisili"`
 	NoWA          string `json:"no_wa"`
 	Email         string `json:"email"`
+	// JadwalPenawaranKode: see CreateSantriRequest. "" removes the link.
+	JadwalPenawaranKode string `json:"jadwal_penawaran_kode"`
+	// ActorID is set by the handler (who edits), never from the body.
+	ActorID int64 `json:"-"`
 }
 
 type UpdateSantriAdminKelasRequest struct {
