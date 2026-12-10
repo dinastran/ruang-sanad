@@ -875,7 +875,7 @@
 						<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 							<div>
 								<h3 class="text-sm font-semibold text-neutral-900 dark:text-white">Progres materi per mahasantri</h3>
-								<p class="mt-1 text-xs text-neutral-600 dark:text-neutral-400">Gunakan untuk kelas seperti Talaqqi ketika batas materi setiap mahasantri berbeda.</p>
+								<p class="mt-1 text-xs text-neutral-600 dark:text-neutral-400">Gunakan untuk kelas seperti Talaqqi ketika batas materi setiap mahasantri berbeda. Otomatis aktif untuk kelas level I (Pra Tahsin) dan II (Tahsinul Qiraah).</p>
 							</div>
 							<button onclick={toggleMateriIndividual} disabled={isMateriIndividualLoading} class="inline-flex items-center justify-center rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors disabled:cursor-wait disabled:opacity-50 {kelas.materi_individual ? 'bg-brand-700 text-white hover:bg-brand-800 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400' : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700'}">
 								{kelas.materi_individual ? "Aktif" : "Nonaktif"}
