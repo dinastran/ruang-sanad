@@ -96,7 +96,7 @@ func (q *Queries) GetGuruDokumen(ctx context.Context, arg GetGuruDokumenParams) 
 }
 
 const getGuruProfil = `-- name: GetGuruProfil :one
-SELECT guru_id, tempat_lahir, tanggal_lahir, status_nikah, domisili, ringkasan, pengalaman_mengajar, riwayat_pendidikan, sanad, hafalan_juz, bahasa, sumber, updated_by, updated_at FROM guru_profil WHERE guru_id = ?
+SELECT guru_id, tempat_lahir, tanggal_lahir, status_nikah, domisili, ringkasan, pengalaman_mengajar, riwayat_pendidikan, sanad, hafalan_juz, bahasa, sumber, updated_by, updated_at, hafalan_juz_daftar FROM guru_profil WHERE guru_id = ?
 `
 
 func (q *Queries) GetGuruProfil(ctx context.Context, guruID int64) (GuruProfil, error) {
@@ -117,6 +117,7 @@ func (q *Queries) GetGuruProfil(ctx context.Context, guruID int64) (GuruProfil, 
 		&i.Sumber,
 		&i.UpdatedBy,
 		&i.UpdatedAt,
+		&i.HafalanJuzDaftar,
 	)
 	return i, err
 }
@@ -261,8 +262,8 @@ func (q *Queries) UpdateGuruKontakFoto(ctx context.Context, arg UpdateGuruKontak
 
 const upsertGuruProfil = `-- name: UpsertGuruProfil :exec
 INSERT INTO guru_profil (guru_id, tempat_lahir, tanggal_lahir, status_nikah, domisili, ringkasan,
-    pengalaman_mengajar, riwayat_pendidikan, sanad, hafalan_juz, bahasa, sumber, updated_by, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%d %H:%M:%S', 'now'))
+    pengalaman_mengajar, riwayat_pendidikan, sanad, hafalan_juz, hafalan_juz_daftar, bahasa, sumber, updated_by, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%d %H:%M:%S', 'now'))
 ON CONFLICT (guru_id) DO UPDATE SET
     tempat_lahir = excluded.tempat_lahir,
     tanggal_lahir = excluded.tanggal_lahir,
@@ -273,6 +274,7 @@ ON CONFLICT (guru_id) DO UPDATE SET
     riwayat_pendidikan = excluded.riwayat_pendidikan,
     sanad = excluded.sanad,
     hafalan_juz = excluded.hafalan_juz,
+    hafalan_juz_daftar = excluded.hafalan_juz_daftar,
     bahasa = excluded.bahasa,
     sumber = excluded.sumber,
     updated_by = excluded.updated_by,
@@ -290,6 +292,7 @@ type UpsertGuruProfilParams struct {
 	RiwayatPendidikan  string
 	Sanad              string
 	HafalanJuz         sql.NullFloat64
+	HafalanJuzDaftar   string
 	Bahasa             string
 	Sumber             string
 	UpdatedBy          sql.NullInt64
@@ -307,6 +310,7 @@ func (q *Queries) UpsertGuruProfil(ctx context.Context, arg UpsertGuruProfilPara
 		arg.RiwayatPendidikan,
 		arg.Sanad,
 		arg.HafalanJuz,
+		arg.HafalanJuzDaftar,
 		arg.Bahasa,
 		arg.Sumber,
 		arg.UpdatedBy,

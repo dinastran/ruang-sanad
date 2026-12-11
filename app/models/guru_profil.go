@@ -8,18 +8,22 @@ type GuruBahasa struct {
 
 // GuruProfil: the extended profile from the "Kelengkapan Profil Guru" form.
 type GuruProfil struct {
-	TempatLahir        string       `json:"tempat_lahir"`
-	TanggalLahir       string       `json:"tanggal_lahir"`
-	StatusNikah        string       `json:"status_nikah"`
-	Domisili           string       `json:"domisili"`
-	Ringkasan          string       `json:"ringkasan"`
-	PengalamanMengajar string       `json:"pengalaman_mengajar"`
-	RiwayatPendidikan  string       `json:"riwayat_pendidikan"`
-	Sanad              string       `json:"sanad"`
-	HafalanJuz         *float64     `json:"hafalan_juz"`
-	Bahasa             []GuruBahasa `json:"bahasa"`
-	Sumber             string       `json:"sumber,omitempty"`
-	UpdatedAt          string       `json:"updated_at,omitempty"`
+	TempatLahir        string `json:"tempat_lahir"`
+	TanggalLahir       string `json:"tanggal_lahir"`
+	StatusNikah        string `json:"status_nikah"`
+	Domisili           string `json:"domisili"`
+	Ringkasan          string `json:"ringkasan"`
+	PengalamanMengajar string `json:"pengalaman_mengajar"`
+	RiwayatPendidikan  string `json:"riwayat_pendidikan"`
+	Sanad              string `json:"sanad"`
+	// HafalanJuz: jumlah juz. Bila HafalanJuzDaftar terisi, sama dengan
+	// banyaknya juz di daftar; bila kosong, angka lama yang belum dirinci.
+	HafalanJuz *float64 `json:"hafalan_juz"`
+	// HafalanJuzDaftar: nomor juz (1-30) yang sudah dihafal, urut naik.
+	HafalanJuzDaftar []int        `json:"hafalan_juz_daftar"`
+	Bahasa           []GuruBahasa `json:"bahasa"`
+	Sumber           string       `json:"sumber,omitempty"`
+	UpdatedAt        string       `json:"updated_at,omitempty"`
 }
 
 type GuruDokumen struct {

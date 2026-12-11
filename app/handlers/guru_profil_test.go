@@ -142,3 +142,132 @@ func TestGuruDokumenAkses(t *testing.T) {
 	require.NoError(t, db.QueryRow(`SELECT tempat_lahir FROM guru_profil WHERE guru_id = 10`).Scan(&tempat))
 	require.Equal(t, "Garut", tempat, "invalid profile not saved")
 }
+
+// Recitation recordings: only koordinator/super admin reach them; the player
+// gets byte ranges and the sniffed audio type; ?unduh=1 downloads.
+func TestGuruRekamanAkses(t *testing.T) {
+	db, err := sql.Open("sqlite3", ":memory:")
+	require.NoError(t, err)
+	db.SetMaxOpenConns(1)
+	t.Cleanup(func() { _ = db.Close() })
+	require.NoError(t, goose.SetDialect("sqlite3"))
+	require.NoError(t, goose.Up(db, filepath.Join("..", "..", "migrations")))
+	pw := hashPW(t, "password123")
+	for _, st := range []string{
+		fmt.Sprintf(`INSERT INTO users (id,email,name,password,role) VALUES (1,'a@x.id','Guru A','%s','guru'),(3,'k@x.id','Koor','%s','koordinator_guru')`, pw, pw),
+		`INSERT INTO guru (id,nama,user_id,is_aktif) VALUES (10,'Guru A',1,1),(20,'Guru B',NULL,1)`,
+	} {
+		_, err := db.Exec(st)
+		require.NoError(t, err, st)
+	}
+
+	q := queries.NewQuerier(db)
+	store := session.New(q, nil, time.Hour)
+	inertia := services.NewInertiaService(services.NewAssetService("", "", false), store)
+	auth := NewAuthHandler(services.NewAuthService(q, services.AuthServiceConfig{SessionSecret: "test-secret-32-chars-long-for-testing!!"}), store, inertia)
+	dir := t.TempDir()
+	h := NewGuruProfilHandler(services.NewGuruProfilService(q, filepath.Join(dir, "foto"), filepath.Join(dir, "dokumen")), services.NewGuruService(q), store, inertia)
+	users := services.NewUserService(q)
+	app := fiber.New()
+	app.Post("/login", middlewares.Guest(store), auth.Login)
+	p := app.Group("/app", middlewares.AuthRequired(store))
+	koor := middlewares.RoleRequired(store, users, "koordinator_guru", "super_admin")
+	p.Post("/koordinator-guru/guru/:id/rekaman", koor, h.UnggahRekaman)
+	p.Get("/koordinator-guru/guru/:id/rekaman/:rid", koor, h.BukaRekaman)
+	p.Delete("/koordinator-guru/guru/:id/rekaman/:rid", koor, h.HapusRekaman)
+	p.Get("/koordinator-guru/guru/:id/dokumen/:did", koor, h.BukaDokumen)
+
+	login := func(email string) *http.Cookie {
+		req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(`{"email":"`+email+`","password":"password123"}`))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := app.Test(req)
+		require.NoError(t, err)
+		resp.Body.Close()
+		for _, c := range resp.Cookies() {
+			if c.Name == "session_id" {
+				return c
+			}
+		}
+		t.Fatal("no session")
+		return nil
+	}
+	a, k := login("a@x.id"), login("k@x.id")
+
+	do := func(c *http.Cookie, method, path string, body io.Reader, hdr map[string]string) *http.Response {
+		req := httptest.NewRequest(method, path, body)
+		for key, v := range hdr {
+			req.Header.Set(key, v)
+		}
+		req.AddCookie(c)
+		resp, err := app.Test(req)
+		require.NoError(t, err)
+		return resp
+	}
+	unggah := func(c *http.Cookie, path string, isi []byte) *http.Response {
+		var buf bytes.Buffer
+		w := multipart.NewWriter(&buf)
+		_ = w.WriteField("keterangan", "Al-Fatihah")
+		fw, _ := w.CreateFormFile("file", "PTT-WA0003.opus")
+		_, _ = fw.Write(isi)
+		_ = w.Close()
+		return do(c, http.MethodPost, path, &buf, map[string]string{"Content-Type": w.FormDataContentType()})
+	}
+	ogg := []byte("OggS\x00\x02\x00\x00\x00\x00\x00\x00\x00\x00OpusHead 0123456789")
+
+	resp := unggah(a, "/app/koordinator-guru/guru/10/rekaman", ogg)
+	require.NotEqual(t, http.StatusOK, resp.StatusCode, "a guru cannot use the koordinator route")
+	resp.Body.Close()
+	resp = unggah(k, "/app/koordinator-guru/guru/10/rekaman", []byte("<html><script>alert(1)</script></html>"))
+	require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode, "non-audio is rejected")
+	resp.Body.Close()
+
+	resp = unggah(k, "/app/koordinator-guru/guru/10/rekaman", ogg)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	var out struct {
+		ID      int64
+		Rekaman []struct{ ID int64 }
+	}
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&out))
+	resp.Body.Close()
+	require.Len(t, out.Rekaman, 1)
+	path := fmt.Sprintf("/app/koordinator-guru/guru/10/rekaman/%d", out.ID)
+
+	resp = do(k, http.MethodGet, path, nil, nil)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, "audio/ogg", resp.Header.Get("Content-Type"))
+	require.Equal(t, "nosniff", resp.Header.Get("X-Content-Type-Options"))
+	require.True(t, strings.HasPrefix(resp.Header.Get("Content-Disposition"), "inline;"))
+	got, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	require.Equal(t, ogg, got)
+
+	resp = do(k, http.MethodGet, path, nil, map[string]string{"Range": "bytes=0-3"})
+	require.Equal(t, http.StatusPartialContent, resp.StatusCode, "players need byte ranges")
+	require.Equal(t, "audio/ogg", resp.Header.Get("Content-Type"))
+	got, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	require.Equal(t, []byte("OggS"), got)
+
+	resp = do(k, http.MethodGet, path+"?unduh=1", nil, nil)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Contains(t, resp.Header.Get("Content-Disposition"), "attachment;")
+	require.Contains(t, resp.Header.Get("Content-Disposition"), "PTT-WA0003.opus")
+	resp.Body.Close()
+
+	resp = do(a, http.MethodGet, path, nil, nil)
+	require.NotEqual(t, http.StatusOK, resp.StatusCode, "a guru cannot play it from the koordinator route")
+	resp.Body.Close()
+	resp = do(k, http.MethodGet, fmt.Sprintf("/app/koordinator-guru/guru/20/rekaman/%d", out.ID), nil, nil)
+	require.Equal(t, http.StatusNotFound, resp.StatusCode, "recording id must belong to the guru in the URL")
+	resp.Body.Close()
+	resp = do(k, http.MethodGet, fmt.Sprintf("/app/koordinator-guru/guru/10/dokumen/%d", out.ID), nil, nil)
+	require.Equal(t, http.StatusNotFound, resp.StatusCode, "a recording is not served as a document")
+	resp.Body.Close()
+
+	resp = do(k, http.MethodDelete, path, nil, nil)
+	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+	resp.Body.Close()
+	resp = do(k, http.MethodGet, path, nil, nil)
+	require.Equal(t, http.StatusNotFound, resp.StatusCode)
+	resp.Body.Close()
+}

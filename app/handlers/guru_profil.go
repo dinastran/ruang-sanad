@@ -37,6 +37,9 @@ func guruProfilPesan(err error) (int, string) {
 	if errors.Is(err, services.ErrGuruDokumenTakAda) {
 		return fiber.StatusNotFound, "Dokumen tidak ditemukan"
 	}
+	if errors.Is(err, services.ErrGuruRekamanTakAda) {
+		return fiber.StatusNotFound, "Rekaman tidak ditemukan"
+	}
 	slog.Error("guru profil", "error", err)
 	return fiber.StatusInternalServerError, "Terjadi kesalahan, coba lagi"
 }
@@ -204,6 +207,81 @@ func (h *GuruProfilHandler) hapusDokumen(c *fiber.Ctx, r guruResolver, back func
 	return h.inertiaService.Redirect(c, back(id))
 }
 
+// --- recitation recordings (VN) -------------------------------------------------
+
+func (h *GuruProfilHandler) unggahRekaman(c *fiber.Ctx, r guruResolver) error {
+	id, ok, err := resolveOrJSON(c, r)
+	if !ok {
+		return err
+	}
+	fh, f, err := formFile(c)
+	if err != nil {
+		return fiberErrJSON(c, err)
+	}
+	defer f.Close()
+	recID, err := h.profil.UnggahRekaman(c.UserContext(), h.userID(c), id, fh.Filename, c.FormValue("keterangan"), f)
+	if err != nil {
+		return guruProfilJSONErr(c, err)
+	}
+	list, err := h.profil.ListRekaman(c.UserContext(), id)
+	if err != nil {
+		return guruProfilJSONErr(c, err)
+	}
+	return c.JSON(fiber.Map{"id": recID, "rekaman": list})
+}
+
+// bukaRekaman streams a recording for the audio player (byte ranges, so
+// Safari can play and seek) or, with ?unduh=1, as a download.
+func (h *GuruProfilHandler) bukaRekaman(c *fiber.Ctx, r guruResolver) error {
+	id, err := r(c)
+	if err != nil {
+		return c.Status(fiber.StatusForbidden).SendString("Akses ditolak")
+	}
+	recID, err := strconv.ParseInt(c.Params("rid"), 10, 64)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).SendString("Rekaman tidak ditemukan")
+	}
+	path, mime, nama, err := h.profil.BukaRekaman(c.UserContext(), id, recID)
+	if err != nil {
+		status, msg := guruProfilPesan(err)
+		return c.Status(status).SendString(msg)
+	}
+	disposisi := "inline"
+	if c.Query("unduh") == "1" {
+		disposisi = "attachment"
+	}
+	if err := c.SendFile(path, false); err != nil {
+		return err
+	}
+	// SendFile picks the type from the extension; use the sniffed one.
+	if st := c.Response().StatusCode(); st == fiber.StatusOK || st == fiber.StatusPartialContent {
+		c.Set(fiber.HeaderContentType, mime)
+	}
+	c.Set(fiber.HeaderContentDisposition, fmt.Sprintf(`%s; filename="rekaman"; filename*=UTF-8''%s`, disposisi, url.PathEscape(nama)))
+	c.Set("X-Content-Type-Options", "nosniff")
+	c.Set("Content-Security-Policy", "sandbox; default-src 'none'; media-src 'self'")
+	c.Set(fiber.HeaderCacheControl, "private, no-store")
+	return nil
+}
+
+func (h *GuruProfilHandler) hapusRekaman(c *fiber.Ctx, r guruResolver, back func(int64) string) error {
+	id, ok, err := resolveOrJSON(c, r)
+	if !ok {
+		return err
+	}
+	recID, err := strconv.ParseInt(c.Params("rid"), 10, 64)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Rekaman tidak ditemukan"})
+	}
+	if err := h.profil.HapusRekaman(c.UserContext(), id, recID); err != nil {
+		_, msg := guruProfilPesan(err)
+		h.store.Flash(c, "error", msg)
+		return h.inertiaService.Redirect(c, back(id))
+	}
+	h.store.Flash(c, "success", "Rekaman dihapus")
+	return h.inertiaService.Redirect(c, back(id))
+}
+
 // --- Koordinator / Super Admin -----------------------------------------------------
 
 func backKoordinator(id int64) string { return fmt.Sprintf("/app/koordinator-guru/guru/%d", id) }
@@ -220,6 +298,15 @@ func (h *GuruProfilHandler) BukaDokumen(c *fiber.Ctx) error {
 }
 func (h *GuruProfilHandler) HapusDokumen(c *fiber.Ctx) error {
 	return h.hapusDokumen(c, h.guruKoordinator, backKoordinator)
+}
+func (h *GuruProfilHandler) UnggahRekaman(c *fiber.Ctx) error {
+	return h.unggahRekaman(c, h.guruKoordinator)
+}
+func (h *GuruProfilHandler) BukaRekaman(c *fiber.Ctx) error {
+	return h.bukaRekaman(c, h.guruKoordinator)
+}
+func (h *GuruProfilHandler) HapusRekaman(c *fiber.Ctx) error {
+	return h.hapusRekaman(c, h.guruKoordinator, backKoordinator)
 }
 
 // --- guru (own record) ----------------------------------------------------------

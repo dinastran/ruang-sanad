@@ -248,3 +248,125 @@ func TestImporFormGuru(t *testing.T) {
 	require.Equal(t, "Diisi koordinator", p.Sanad)
 	require.Equal(t, "Bogor", p.Domisili)
 }
+
+func TestGuruHafalanPerJuz(t *testing.T) {
+	s, db := setupGuruProfil(t)
+	ctx := context.Background()
+
+	// A count saved before the per-juz list stays as an unspecified count.
+	_, err := db.Exec(`INSERT INTO guru_profil (guru_id, hafalan_juz) VALUES (2, 27)`)
+	require.NoError(t, err)
+	p, err := s.Get(ctx, 2)
+	require.NoError(t, err)
+	require.Equal(t, 27.0, *p.HafalanJuz)
+	require.Equal(t, []int{}, p.HafalanJuzDaftar)
+
+	require.ErrorIs(t, s.Simpan(ctx, 1, 1, models.GuruProfil{HafalanJuzDaftar: []int{0}}), ErrGuruProfil)
+	require.ErrorIs(t, s.Simpan(ctx, 1, 1, models.GuruProfil{HafalanJuzDaftar: []int{31}}), ErrGuruProfil)
+
+	// The list is sorted, deduplicated, and decides the count.
+	lama := 27.0
+	require.NoError(t, s.Simpan(ctx, 1, 1, models.GuruProfil{HafalanJuz: &lama, HafalanJuzDaftar: []int{30, 1, 29, 2, 30, 3}}))
+	p, err = s.Get(ctx, 1)
+	require.NoError(t, err)
+	require.Equal(t, []int{1, 2, 3, 29, 30}, p.HafalanJuzDaftar)
+	require.Equal(t, 5.0, *p.HafalanJuz)
+
+	semua := make([]int, 30)
+	for i := range semua {
+		semua[i] = i + 1
+	}
+	require.NoError(t, s.Simpan(ctx, 1, 1, models.GuruProfil{HafalanJuzDaftar: semua}))
+	p, err = s.Get(ctx, 1)
+	require.NoError(t, err)
+	require.Len(t, p.HafalanJuzDaftar, 30)
+	require.Equal(t, 30.0, *p.HafalanJuz)
+
+	// Clearing the list and the count clears the hafalan.
+	require.NoError(t, s.Simpan(ctx, 1, 1, models.GuruProfil{}))
+	p, err = s.Get(ctx, 1)
+	require.NoError(t, err)
+	require.Nil(t, p.HafalanJuz)
+	require.Equal(t, []int{}, p.HafalanJuzDaftar)
+}
+
+func TestJenisAudio(t *testing.T) {
+	for nama, c := range map[string]struct {
+		data      []byte
+		mime, ext string
+	}{
+		"VN WhatsApp (ogg/opus)": {[]byte("OggS\x00\x02\x00\x00\x00\x00\x00\x00\x00\x00OpusHead"), "audio/ogg", ".ogg"},
+		"mp3 dengan ID3":         {[]byte("ID3\x04\x00\x00\x00\x00\x00\x00"), "audio/mpeg", ".mp3"},
+		"mp3 tanpa ID3":          {[]byte("\xFF\xFB\x90\x64\x00\x00\x00\x00"), "audio/mpeg", ".mp3"},
+		"aac (ADTS)":             {[]byte("\xFF\xF1\x50\x80\x00\x1F\xFC"), "audio/aac", ".aac"},
+		"m4a":                    {[]byte("\x00\x00\x00\x20ftypM4A \x00\x00\x00\x00M4A mp42isom\x00\x00\x00\x00"), "audio/mp4", ".m4a"},
+		"wav":                    {[]byte("RIFF\x24\x00\x00\x00WAVEfmt "), "audio/wav", ".wav"},
+		"webm (rekaman browser)": {[]byte("\x1A\x45\xDF\xA3\x9F\x42\x86\x81"), "audio/webm", ".webm"},
+	} {
+		mime, ext := jenisAudio(c.data)
+		require.Equal(t, c.mime, mime, nama)
+		require.Equal(t, c.ext, ext, nama)
+	}
+	for nama, data := range map[string][]byte{
+		"pdf":  []byte("%PDF-1.4 x"),
+		"html": []byte("<html><script>alert(1)</script></html>"),
+		"png":  pngKecil,
+		"exe":  []byte("MZ\x90\x00 binary"),
+		"teks": []byte("bukan audio"),
+	} {
+		mime, _ := jenisAudio(data)
+		require.Empty(t, mime, nama)
+	}
+}
+
+func TestGuruRekamanBacaan(t *testing.T) {
+	s, _ := setupGuruProfil(t)
+	ctx := context.Background()
+	ogg := []byte("OggS\x00\x02\x00\x00\x00\x00\x00\x00\x00\x00OpusHead isi")
+
+	_, err := s.UnggahRekaman(ctx, 1, 1, "x.pdf", "", bytes.NewReader([]byte("%PDF-1.4 x")))
+	require.ErrorIs(t, err, ErrGuruProfil, "only audio")
+	_, err = s.UnggahRekaman(ctx, 1, 99, "vn.opus", "", bytes.NewReader(ogg))
+	require.ErrorIs(t, err, ErrGuruProfil, "unknown guru")
+	_, err = s.UnggahRekaman(ctx, 1, 1, "vn.opus", "", bytes.NewReader(make([]byte, guruRekamanMaks+1)))
+	require.ErrorIs(t, err, ErrGuruProfil, "too big")
+
+	id, err := s.UnggahRekaman(ctx, 1, 1, "PTT-20261211-WA0003.opus", "Al-Fatihah", bytes.NewReader(ogg))
+	require.NoError(t, err)
+	docID, err := s.UnggahDokumen(ctx, 1, 1, "cv", "cv.pdf", "", bytes.NewReader([]byte("%PDF-1.4 cv")))
+	require.NoError(t, err)
+
+	rek, err := s.ListRekaman(ctx, 1)
+	require.NoError(t, err)
+	require.Len(t, rek, 1)
+	require.Equal(t, "PTT-20261211-WA0003.opus", rek[0].NamaFile)
+	require.Equal(t, "audio/ogg", rek[0].Mime)
+	require.Equal(t, "Al-Fatihah", rek[0].Keterangan)
+	dok, err := s.ListDokumen(ctx, 1)
+	require.NoError(t, err)
+	require.Len(t, dok, 1, "recordings are not listed as documents")
+	require.Equal(t, docID, dok[0].ID)
+
+	path, mime, _, err := s.BukaRekaman(ctx, 1, id)
+	require.NoError(t, err)
+	require.Equal(t, "audio/ogg", mime)
+	require.True(t, strings.HasSuffix(path, ".ogg"))
+	_, _, _, err = s.BukaRekaman(ctx, 2, id)
+	require.ErrorIs(t, err, ErrGuruRekamanTakAda, "another guru's recording")
+	_, _, _, err = s.BukaRekaman(ctx, 1, docID)
+	require.ErrorIs(t, err, ErrGuruRekamanTakAda, "a document is not a recording")
+	_, _, _, err = s.BukaDokumen(ctx, 1, id)
+	require.ErrorIs(t, err, ErrGuruDokumenTakAda, "a recording is not a document")
+	require.ErrorIs(t, s.HapusDokumen(ctx, 1, id), ErrGuruDokumenTakAda)
+
+	for i := 1; i < guruRekamanPerGuru; i++ {
+		_, err = s.UnggahRekaman(ctx, 1, 1, "vn.opus", "", bytes.NewReader(ogg))
+		require.NoError(t, err)
+	}
+	_, err = s.UnggahRekaman(ctx, 1, 1, "vn.opus", "", bytes.NewReader(ogg))
+	require.ErrorIs(t, err, ErrGuruProfil, "limit per guru")
+
+	require.NoError(t, s.HapusRekaman(ctx, 1, id))
+	_, err = os.Stat(path)
+	require.True(t, os.IsNotExist(err))
+}

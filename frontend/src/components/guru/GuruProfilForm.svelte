@@ -2,6 +2,7 @@
 	import { router } from "@inertiajs/svelte";
 	import type { GuruBahasa, GuruProfil } from "@lib/types";
 	import { IdCard, Plus, Save, X } from "lucide-svelte";
+	import { ringkasJuz } from "@lib/utils/juz";
 
 	interface Props {
 		profil: GuruProfil;
@@ -22,9 +23,18 @@
 		pengalaman_mengajar: profil.pengalaman_mengajar ?? "",
 		riwayat_pendidikan: profil.riwayat_pendidikan ?? "",
 		sanad: profil.sanad ?? "",
-		hafalan: profil.hafalan_juz == null ? "" : String(profil.hafalan_juz),
 		bahasa: (profil.bahasa ?? []).map((b) => ({ ...b })) as GuruBahasa[],
 	});
+	// Hafalan per juz. A count saved before juz were listed is kept (and shown)
+	// until juz are picked or it is cleared, since a number alone does not say which juz.
+	const JUZ = Array.from({ length: 30 }, (_, i) => i + 1);
+	let juz = $state<number[]>([...(profil.hafalan_juz_daftar ?? [])]);
+	let angkaLama = $state<number | null>((profil.hafalan_juz_daftar ?? []).length === 0 ? (profil.hafalan_juz ?? null) : null);
+	const juzTerpilih = $derived(new Set(juz));
+	const ringkasanJuz = $derived(ringkasJuz(juz));
+	function toggleJuz(n: number) {
+		juz = juzTerpilih.has(n) ? juz.filter((j) => j !== n) : [...juz, n].sort((a, b) => a - b);
+	}
 	let saving = $state(false);
 	let localError = $state("");
 	const today = new Date().toISOString().slice(0, 10);
@@ -44,21 +54,13 @@
 
 	function save() {
 		localError = "";
-		let hafalan: number | null = null;
-		if (form.hafalan.trim() !== "") {
-			hafalan = Number(form.hafalan.replace(",", "."));
-			if (!Number.isFinite(hafalan) || hafalan < 0 || hafalan > 30 || (hafalan * 2) % 1 !== 0) {
-				localError = "Hafalan diisi 0–30 juz (kelipatan 0,5).";
-				return;
-			}
-		}
 		saving = true;
-		const { hafalan: _h, ...rest } = form;
 		router.put(
 			action,
 			{
-				...rest,
-				hafalan_juz: hafalan,
+				...form,
+				hafalan_juz_daftar: juz,
+				hafalan_juz: juz.length > 0 ? juz.length : angkaLama,
 				bahasa: form.bahasa.filter((b) => b.bahasa.trim() !== "").map((b): Record<string, string> => ({ bahasa: b.bahasa, tingkat: b.tingkat })),
 			},
 			{ preserveScroll: true, onFinish: () => (saving = false) },
@@ -98,10 +100,41 @@
 			</select></label
 		>
 		<label class={labelClass}>Domisili<input bind:value={form.domisili} maxlength="200" placeholder="Kota / provinsi" class={`${inputClass} mt-1.5`} /></label>
-		<label class={labelClass}
-			>Hafalan Al-Qur'an (juz)<input bind:value={form.hafalan} inputmode="decimal" placeholder="mis. 5 atau 2,5" class={`${inputClass} mt-1.5`} /></label
-		>
 	</div>
+
+	<fieldset class="space-y-2 min-w-0">
+		<legend class={labelClass}>Hafalan Al-Qur'an</legend>
+		<p class="text-sm text-neutral-600 dark:text-neutral-400">Pilih setiap juz yang sudah dihafal.</p>
+		{#if angkaLama != null && juz.length === 0}
+			<div class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-gold-500/40 bg-gold-500/10 px-3.5 py-2.5 text-sm text-neutral-800 dark:text-neutral-200" role="status">
+				<span>Data lama mencatat <strong>{String(angkaLama).replace(".", ",")} juz</strong> tanpa rincian juz mana. Pilih juznya di bawah untuk menggantinya.</span>
+				<button type="button" onclick={() => (angkaLama = null)} class="font-semibold text-brand-700 dark:text-brand-300 hover:underline min-h-11">Hapus angka lama</button>
+			</div>
+		{/if}
+		<div class="grid grid-cols-6 sm:grid-cols-10 gap-1.5" role="group" aria-label="Juz yang sudah dihafal">
+			{#each JUZ as n (n)}
+				{@const aktif = juzTerpilih.has(n)}
+				<button
+					type="button"
+					onclick={() => toggleJuz(n)}
+					aria-pressed={aktif}
+					aria-label="Juz {n}"
+					class="min-h-11 rounded-lg border text-sm font-semibold tabular-nums transition-colors {aktif
+						? 'border-brand-700 bg-brand-700 text-white dark:border-gold-500 dark:bg-gold-500 dark:text-neutral-950'
+						: 'border-neutral-300 dark:border-neutral-700 bg-neutral-100/80 dark:bg-neutral-800/50 text-neutral-700 dark:text-neutral-300 hover:border-gold-500'}">{n}</button
+				>
+			{/each}
+		</div>
+		<div class="flex flex-wrap items-center justify-between gap-2">
+			<p class="text-sm text-neutral-700 dark:text-neutral-300" aria-live="polite">
+				{#if juz.length === 30}Hafal 30 juz{:else if juz.length}{juz.length} juz: juz {ringkasanJuz}{:else}Belum ada juz dipilih{/if}
+			</p>
+			<div class="flex gap-3">
+				<button type="button" onclick={() => (juz = [...JUZ])} class="text-sm font-semibold text-brand-700 dark:text-brand-300 hover:underline min-h-11">Pilih semua</button>
+				<button type="button" onclick={() => (juz = [])} disabled={juz.length === 0} class="text-sm font-semibold text-neutral-600 dark:text-neutral-400 hover:underline min-h-11 disabled:opacity-40 disabled:no-underline">Kosongkan</button>
+			</div>
+		</div>
+	</fieldset>
 
 	<fieldset class="space-y-2 min-w-0">
 		<legend class={labelClass}>Bahasa</legend>

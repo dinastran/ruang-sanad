@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -38,6 +39,7 @@ type GuruProfilService struct {
 var (
 	ErrGuruProfil          = errors.New("profil guru")
 	ErrGuruDokumenTakAda   = errors.New("dokumen tidak ditemukan")
+	ErrGuruRekamanTakAda   = errors.New("rekaman tidak ditemukan")
 	ErrGuruFileTakDidukung = errors.New("jenis file tidak didukung")
 )
 
@@ -51,10 +53,16 @@ const (
 	guruFotoMaks       = 3 << 20
 	guruDokumenMaks    = 10 << 20
 	guruDokumenPerGuru = 30
+	guruRekamanMaks    = 20 << 20
+	guruRekamanPerGuru = 10
 	GuruFotoURLPrefix  = "/storage/guru-foto/"
 )
 
 var GuruDokumenJenis = []string{"ijazah", "sanad", "cv"}
+
+// guruJenisRekaman: rekaman suara bacaan guru (VN). Disimpan di tabel
+// guru_dokumen dengan jenis ini, tapi tidak ikut daftar dokumen pendukung.
+const guruJenisRekaman = "bacaan"
 
 var guruStatusNikah = []string{"lajang", "menikah", "cerai"}
 
@@ -68,7 +76,7 @@ func NewGuruProfilService(querier *queries.Querier, fotoDir, dokumenDir string) 
 func (s *GuruProfilService) Get(ctx context.Context, guruID int64) (models.GuruProfil, error) {
 	row, err := s.querier.GetGuruProfil(ctx, guruID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return models.GuruProfil{Bahasa: []models.GuruBahasa{}}, nil
+		return models.GuruProfil{Bahasa: []models.GuruBahasa{}, HafalanJuzDaftar: []int{}}, nil
 	}
 	if err != nil {
 		return models.GuruProfil{}, err
@@ -77,12 +85,17 @@ func (s *GuruProfilService) Get(ctx context.Context, guruID int64) (models.GuruP
 		TempatLahir: row.TempatLahir, TanggalLahir: row.TanggalLahir, StatusNikah: row.StatusNikah, Domisili: row.Domisili,
 		Ringkasan: row.Ringkasan, PengalamanMengajar: row.PengalamanMengajar, RiwayatPendidikan: row.RiwayatPendidikan,
 		Sanad: row.Sanad, Sumber: row.Sumber, UpdatedAt: row.UpdatedAt, Bahasa: []models.GuruBahasa{},
+		HafalanJuzDaftar: []int{},
 	}
 	if row.HafalanJuz.Valid {
 		v := row.HafalanJuz.Float64
 		p.HafalanJuz = &v
 	}
 	_ = json.Unmarshal([]byte(row.Bahasa), &p.Bahasa)
+	_ = json.Unmarshal([]byte(row.HafalanJuzDaftar), &p.HafalanJuzDaftar)
+	if p.HafalanJuzDaftar == nil {
+		p.HafalanJuzDaftar = []int{}
+	}
 	return p, nil
 }
 
@@ -123,6 +136,11 @@ func (s *GuruProfilService) normalisasi(p models.GuruProfil) (models.GuruProfil,
 			return p, guruProfilErr("Hafalan diisi 0–30 juz (kelipatan 0,5)")
 		}
 	}
+	daftar, err := normalisasiDaftarJuz(p.HafalanJuzDaftar)
+	if err != nil {
+		return p, err
+	}
+	p.HafalanJuzDaftar = daftar
 	bahasa := make([]models.GuruBahasa, 0, len(p.Bahasa))
 	seen := map[string]bool{}
 	for _, b := range p.Bahasa {
@@ -150,6 +168,23 @@ func (s *GuruProfilService) normalisasi(p models.GuruProfil) (models.GuruProfil,
 	return p, nil
 }
 
+// normalisasiDaftarJuz checks juz numbers (1-30), drops duplicates and sorts.
+func normalisasiDaftarJuz(in []int) ([]int, error) {
+	seen := map[int]bool{}
+	out := make([]int, 0, len(in))
+	for _, j := range in {
+		if j < 1 || j > 30 {
+			return nil, guruProfilErr("Nomor juz hafalan harus 1–30")
+		}
+		if !seen[j] {
+			seen[j] = true
+			out = append(out, j)
+		}
+	}
+	sort.Ints(out)
+	return out, nil
+}
+
 // Simpan validates and saves the full profile (replaces every field).
 func (s *GuruProfilService) Simpan(ctx context.Context, actorID, guruID int64, p models.GuruProfil) error {
 	p, err := s.normalisasi(p)
@@ -164,14 +199,21 @@ func (s *GuruProfilService) Simpan(ctx context.Context, actorID, guruID int64, p
 
 func (s *GuruProfilService) simpan(ctx context.Context, actorID, guruID int64, p models.GuruProfil, sumber string) error {
 	bahasa, _ := json.Marshal(p.Bahasa)
+	if p.HafalanJuzDaftar == nil {
+		p.HafalanJuzDaftar = []int{}
+	}
+	daftar, _ := json.Marshal(p.HafalanJuzDaftar)
 	var hafalan sql.NullFloat64
-	if p.HafalanJuz != nil {
+	if len(p.HafalanJuzDaftar) > 0 {
+		// The list is the precise record; the count always follows it.
+		hafalan = sql.NullFloat64{Float64: float64(len(p.HafalanJuzDaftar)), Valid: true}
+	} else if p.HafalanJuz != nil {
 		hafalan = sql.NullFloat64{Float64: *p.HafalanJuz, Valid: true}
 	}
 	return s.querier.UpsertGuruProfil(ctx, queries.UpsertGuruProfilParams{
 		GuruID: guruID, TempatLahir: p.TempatLahir, TanggalLahir: p.TanggalLahir, StatusNikah: p.StatusNikah,
 		Domisili: p.Domisili, Ringkasan: p.Ringkasan, PengalamanMengajar: p.PengalamanMengajar,
-		RiwayatPendidikan: p.RiwayatPendidikan, Sanad: p.Sanad, HafalanJuz: hafalan, Bahasa: string(bahasa),
+		RiwayatPendidikan: p.RiwayatPendidikan, Sanad: p.Sanad, HafalanJuz: hafalan, HafalanJuzDaftar: string(daftar), Bahasa: string(bahasa),
 		Sumber: sumber, UpdatedBy: sql.NullInt64{Int64: actorID, Valid: actorID > 0},
 	})
 }
@@ -247,13 +289,26 @@ func (s *GuruProfilService) tulisFoto(ctx context.Context, guruID int64, lama st
 	return url, nil
 }
 
+// ListDokumen lists supporting documents (not voice recordings).
 func (s *GuruProfilService) ListDokumen(ctx context.Context, guruID int64) ([]models.GuruDokumen, error) {
+	return s.listBerkas(ctx, guruID, false)
+}
+
+// ListRekaman lists the guru's recitation recordings, newest first.
+func (s *GuruProfilService) ListRekaman(ctx context.Context, guruID int64) ([]models.GuruDokumen, error) {
+	return s.listBerkas(ctx, guruID, true)
+}
+
+func (s *GuruProfilService) listBerkas(ctx context.Context, guruID int64, rekaman bool) ([]models.GuruDokumen, error) {
 	rows, err := s.querier.ListGuruDokumen(ctx, guruID)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]models.GuruDokumen, 0, len(rows))
 	for _, r := range rows {
+		if (r.Jenis == guruJenisRekaman) != rekaman {
+			continue
+		}
 		out = append(out, models.GuruDokumen{ID: r.ID, Jenis: r.Jenis, NamaFile: r.NamaFile, Mime: r.Mime, Ukuran: r.Ukuran,
 			Keterangan: r.Keterangan, Uploader: r.Uploader, CreatedAt: r.CreatedAt})
 	}
@@ -282,16 +337,13 @@ func (s *GuruProfilService) UnggahDokumen(ctx context.Context, actorID, guruID i
 	if !containsStr(GuruDokumenJenis, jenis) {
 		return 0, guruProfilErr("Jenis dokumen tidak valid")
 	}
-	keterangan = strings.TrimSpace(keterangan)
-	if utf8.RuneCountInString(keterangan) > 200 {
-		return 0, guruProfilErr("Keterangan maksimal 200 karakter")
-	}
-	if _, err := s.querier.GuruGetByID(ctx, guruID); err != nil {
-		return 0, guruProfilErr("Guru tidak ditemukan")
-	}
-	if n, err := s.querier.CountGuruDokumen(ctx, guruID); err != nil {
+	keterangan, err := s.cekUnggah(ctx, guruID, keterangan)
+	if err != nil {
 		return 0, err
-	} else if n >= guruDokumenPerGuru {
+	}
+	if list, err := s.ListDokumen(ctx, guruID); err != nil {
+		return 0, err
+	} else if len(list) >= guruDokumenPerGuru {
 		return 0, guruProfilErr(fmt.Sprintf("Maksimal %d dokumen per guru; hapus yang tidak dipakai", guruDokumenPerGuru))
 	}
 	data, mime, ext, err := bacaFile(r, guruDokumenMaks, guruDokumenTipe)
@@ -301,6 +353,40 @@ func (s *GuruProfilService) UnggahDokumen(ctx context.Context, actorID, guruID i
 	if err != nil {
 		return 0, err
 	}
+	return s.simpanBerkas(ctx, actorID, guruID, jenis, namaFile, keterangan, data, mime, ext)
+}
+
+// UnggahRekaman stores a voice recording of the guru's recitation (VN from
+// WhatsApp or a recorder app) privately. The type is sniffed from the bytes.
+func (s *GuruProfilService) UnggahRekaman(ctx context.Context, actorID, guruID int64, namaFile, keterangan string, r io.Reader) (int64, error) {
+	keterangan, err := s.cekUnggah(ctx, guruID, keterangan)
+	if err != nil {
+		return 0, err
+	}
+	if list, err := s.ListRekaman(ctx, guruID); err != nil {
+		return 0, err
+	} else if len(list) >= guruRekamanPerGuru {
+		return 0, guruProfilErr(fmt.Sprintf("Maksimal %d rekaman per guru; hapus yang tidak dipakai", guruRekamanPerGuru))
+	}
+	data, mime, ext, err := bacaAudio(r, guruRekamanMaks)
+	if err != nil {
+		return 0, err
+	}
+	return s.simpanBerkas(ctx, actorID, guruID, guruJenisRekaman, namaFile, keterangan, data, mime, ext)
+}
+
+func (s *GuruProfilService) cekUnggah(ctx context.Context, guruID int64, keterangan string) (string, error) {
+	keterangan = strings.TrimSpace(keterangan)
+	if utf8.RuneCountInString(keterangan) > 200 {
+		return "", guruProfilErr("Keterangan maksimal 200 karakter")
+	}
+	if _, err := s.querier.GuruGetByID(ctx, guruID); err != nil {
+		return "", guruProfilErr("Guru tidak ditemukan")
+	}
+	return keterangan, nil
+}
+
+func (s *GuruProfilService) simpanBerkas(ctx context.Context, actorID, guruID int64, jenis, namaFile, keterangan string, data []byte, mime, ext string) (int64, error) {
 	dir := filepath.Join(s.dokumenDir, fmt.Sprint(guruID))
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return 0, err
@@ -320,26 +406,97 @@ func (s *GuruProfilService) UnggahDokumen(ctx context.Context, actorID, guruID i
 	return id, nil
 }
 
+// bacaAudio reads at most maks bytes and accepts only audio containers that
+// browsers can play or that phones export voice notes in. It returns the
+// MIME type served back to the browser and the extension used on disk.
+func bacaAudio(r io.Reader, maks int64) ([]byte, string, string, error) {
+	data, err := io.ReadAll(io.LimitReader(r, maks+1))
+	if err != nil {
+		return nil, "", "", err
+	}
+	if len(data) == 0 {
+		return nil, "", "", guruProfilErr("File kosong")
+	}
+	if int64(len(data)) > maks {
+		return nil, "", "", guruProfilErr(fmt.Sprintf("Ukuran rekaman maksimal %d MB", maks>>20))
+	}
+	mime, ext := jenisAudio(data)
+	if mime == "" {
+		return nil, "", "", guruProfilErr("Rekaman harus file audio: OGG/OPUS (VN WhatsApp), MP3, M4A, AAC, WAV, atau WEBM")
+	}
+	return data, mime, ext, nil
+}
+
+func jenisAudio(data []byte) (mime, ext string) {
+	switch http.DetectContentType(data) {
+	case "application/ogg":
+		return "audio/ogg", ".ogg"
+	case "audio/mpeg":
+		return "audio/mpeg", ".mp3"
+	case "audio/wave":
+		return "audio/wav", ".wav"
+	case "video/mp4":
+		return "audio/mp4", ".m4a"
+	case "video/webm":
+		return "audio/webm", ".webm"
+	}
+	// MPEG audio without an ID3 tag starts with an 11-bit frame sync. Layer
+	// bits 00 mean an ADTS (AAC) stream instead of MP3.
+	if len(data) >= 4 && data[0] == 0xFF && data[1]&0xE0 == 0xE0 {
+		if data[1]&0x06 == 0 {
+			if data[1]&0xF0 == 0xF0 {
+				return "audio/aac", ".aac"
+			}
+			return "", ""
+		}
+		if data[1]&0x18 != 0x08 && data[2]&0xF0 != 0xF0 { // valid MPEG version and bitrate
+			return "audio/mpeg", ".mp3"
+		}
+	}
+	return "", ""
+}
+
 // BukaDokumen returns the absolute file path, MIME type and download name of
 // one document of this guru.
 func (s *GuruProfilService) BukaDokumen(ctx context.Context, guruID, dokumenID int64) (path, mime, nama string, err error) {
-	d, err := s.querier.GetGuruDokumen(ctx, queries.GetGuruDokumenParams{ID: dokumenID, GuruID: guruID})
-	if err != nil {
-		return "", "", "", ErrGuruDokumenTakAda
+	return s.bukaBerkas(ctx, guruID, dokumenID, false)
+}
+
+// BukaRekaman is BukaDokumen for a recitation recording.
+func (s *GuruProfilService) BukaRekaman(ctx context.Context, guruID, rekamanID int64) (path, mime, nama string, err error) {
+	return s.bukaBerkas(ctx, guruID, rekamanID, true)
+}
+
+func (s *GuruProfilService) bukaBerkas(ctx context.Context, guruID, id int64, rekaman bool) (path, mime, nama string, err error) {
+	takAda := ErrGuruDokumenTakAda
+	if rekaman {
+		takAda = ErrGuruRekamanTakAda
+	}
+	d, err := s.querier.GetGuruDokumen(ctx, queries.GetGuruDokumenParams{ID: id, GuruID: guruID})
+	if err != nil || (d.Jenis == guruJenisRekaman) != rekaman {
+		return "", "", "", takAda
 	}
 	full := filepath.Join(s.dokumenDir, filepath.FromSlash(d.Path))
 	if rel, err := filepath.Rel(s.dokumenDir, full); err != nil || strings.HasPrefix(rel, "..") {
-		return "", "", "", ErrGuruDokumenTakAda
+		return "", "", "", takAda
 	}
 	return full, d.Mime, d.NamaFile, nil
 }
 
 func (s *GuruProfilService) HapusDokumen(ctx context.Context, guruID, dokumenID int64) error {
-	path, _, _, err := s.BukaDokumen(ctx, guruID, dokumenID)
+	return s.hapusBerkas(ctx, guruID, dokumenID, false)
+}
+
+func (s *GuruProfilService) HapusRekaman(ctx context.Context, guruID, rekamanID int64) error {
+	return s.hapusBerkas(ctx, guruID, rekamanID, true)
+}
+
+func (s *GuruProfilService) hapusBerkas(ctx context.Context, guruID, id int64, rekaman bool) error {
+	path, _, _, err := s.bukaBerkas(ctx, guruID, id, rekaman)
 	if err != nil {
 		return err
 	}
-	if err := s.querier.DeleteGuruDokumen(ctx, queries.DeleteGuruDokumenParams{ID: dokumenID, GuruID: guruID}); err != nil {
+	if err := s.querier.DeleteGuruDokumen(ctx, queries.DeleteGuruDokumenParams{ID: id, GuruID: guruID}); err != nil {
 		return err
 	}
 	_ = os.Remove(path)

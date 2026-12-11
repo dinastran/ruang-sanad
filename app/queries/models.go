@@ -322,6 +322,7 @@ type GuruProfil struct {
 	Sumber             string
 	UpdatedBy          sql.NullInt64
 	UpdatedAt          string
+	HafalanJuzDaftar   string
 }
 
 type GuruTeachingLevel struct {
