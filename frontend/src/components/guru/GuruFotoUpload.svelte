@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { getCSRFToken } from "@lib/utils/csrf";
 	import { Camera } from "lucide-svelte";
+	import GuruFotoCrop from "./GuruFotoCrop.svelte";
 
 	interface Props {
 		foto: string;
@@ -26,18 +27,35 @@
 			.join(""),
 	);
 
-	async function pilih(e: Event) {
+	// Foto asli boleh besar (foto HP sering > 3 MB) karena yang diunggah
+	// hanya hasil crop (JPEG maks 640 px). Server tetap membatasi 3 MB dan
+	// memeriksa jenis file.
+	const MAKS_ASLI = 15 * 1024 * 1024;
+	const TIPE = ["image/jpeg", "image/png", "image/webp"];
+	let dipilih = $state<File | null>(null);
+
+	function pilih(e: Event) {
 		const file = (e.currentTarget as HTMLInputElement).files?.[0];
+		if (input) input.value = "";
 		if (!file) return;
 		error = "";
-		if (file.size > 3 * 1024 * 1024) {
-			error = "Ukuran foto maksimal 3 MB.";
+		if (!TIPE.includes(file.type)) {
+			error = "Foto harus JPG, PNG, atau WEBP.";
 			return;
 		}
+		if (file.size > MAKS_ASLI) {
+			error = "Ukuran foto maksimal 15 MB.";
+			return;
+		}
+		dipilih = file;
+	}
+
+	async function unggah(hasil: Blob) {
 		busy = true;
+		error = "";
 		try {
 			const body = new FormData();
-			body.append("file", file);
+			body.append("file", hasil, "foto.jpg");
 			const res = await fetch(action, { method: "POST", headers: { "X-XSRF-TOKEN": getCSRFToken(), Accept: "application/json" }, body });
 			const data = await res.json().catch(() => ({}));
 			if (!res.ok) {
@@ -50,7 +68,7 @@
 			error = "Koneksi terputus, coba lagi.";
 		} finally {
 			busy = false;
-			if (input) input.value = "";
+			dipilih = null;
 		}
 	}
 </script>
@@ -71,7 +89,11 @@
 			{busy ? "Mengunggah..." : current ? "Ganti foto" : "Unggah foto"}
 			<input bind:this={input} type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" disabled={busy} onchange={pilih} />
 		</label>
-		<p class="mt-1.5 text-xs text-neutral-500">JPG, PNG, atau WEBP, maks 3 MB. Foto tampil di profil guru.</p>
+		<p class="mt-1.5 text-xs text-neutral-500">JPG, PNG, atau WEBP, maks 15 MB. Foto bisa digeser dan di-zoom sebelum disimpan.</p>
 		{#if error}<p class="mt-1 text-xs font-medium text-red-600 dark:text-red-400" role="alert">{error}</p>{/if}
 	</div>
 </div>
+
+{#if dipilih}
+	<GuruFotoCrop file={dipilih} {busy} onconfirm={unggah} oncancel={() => (dipilih = null)} />
+{/if}
