@@ -193,7 +193,10 @@ export interface GuruProfil {
 	pengalaman_mengajar: string;
 	riwayat_pendidikan: string;
 	sanad: string;
+	/** Jumlah juz; bila hafalan_juz_daftar kosong, angka lama yang belum dirinci. */
 	hafalan_juz: number | null;
+	/** Nomor juz (1-30) yang sudah dihafal. */
+	hafalan_juz_daftar?: number[];
 	bahasa: GuruBahasa[];
 	sumber?: string;
 	updated_at?: string;

@@ -572,6 +572,10 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 	protected.Post("/koordinator-guru/guru/:id/dokumen", koordinatorRole, h.GuruProfil.UnggahDokumen)
 	protected.Get("/koordinator-guru/guru/:id/dokumen/:did", koordinatorRole, h.GuruProfil.BukaDokumen)
 	protected.Delete("/koordinator-guru/guru/:id/dokumen/:did", koordinatorRole, h.GuruProfil.HapusDokumen)
+	// Rekaman suara bacaan guru (VN): privat, hanya Koordinator Guru & Super Admin.
+	protected.Post("/koordinator-guru/guru/:id/rekaman", koordinatorRole, h.GuruProfil.UnggahRekaman)
+	protected.Get("/koordinator-guru/guru/:id/rekaman/:rid", koordinatorRole, h.GuruProfil.BukaRekaman)
+	protected.Delete("/koordinator-guru/guru/:id/rekaman/:rid", koordinatorRole, h.GuruProfil.HapusRekaman)
 	protected.Get("/koordinator-guru/guru/:id", koordinatorRole, h.KoordinatorGuruDirectory.Detail)
 	protected.Put("/koordinator-guru/guru/:id", koordinatorRole, h.KoordinatorGuruDirectory.Update)
 	protected.Delete("/koordinator-guru/guru/:id", koordinatorRole, h.KoordinatorGuruDirectory.Delete)

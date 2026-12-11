@@ -88,9 +88,13 @@ func (h *KoordinatorGuruDirectoryHandler) Detail(c *fiber.Ctx) error {
 	}
 	var profil models.GuruProfil
 	dokumen := []models.GuruDokumen{}
+	rekaman := []models.GuruDokumen{}
 	if h.profil != nil {
 		if profil, err = h.profil.Get(c.UserContext(), id); err == nil {
 			dokumen, err = h.profil.ListDokumen(c.UserContext(), id)
+		}
+		if err == nil {
+			rekaman, err = h.profil.ListRekaman(c.UserContext(), id)
 		}
 		if err != nil {
 			h.store.Flash(c, "error", "Gagal memuat profil lengkap guru")
@@ -100,6 +104,7 @@ func (h *KoordinatorGuruDirectoryHandler) Detail(c *fiber.Ctx) error {
 	return h.inertiaService.Render(c, "koordinator/GuruDetail", fiber.Map{
 		"profil":         profil,
 		"dokumen":        dokumen,
+		"rekaman":        rekaman,
 		"user":           user,
 		"guru":           guru,
 		"linkableUsers":  linkableUsers,
