@@ -65,12 +65,14 @@ func (s *LeadService) Dashboard(ctx context.Context, from, to string) (*models.L
  if err != nil { return nil, err }
  eligible, replied, err := s.querier.LeadDashboardMaturedFollowups(ctx, start, end, s.nowUTC().Add(-72*time.Hour))
  if err != nil { return nil, err }
- cohort, err := s.querier.LeadSourceCohort(ctx, queries.LeadSourceCohortParams{CreatedAt: start.UTC(), CreatedAt_2: end.UTC()})
+ cohort, err := s.querier.LeadDashboardSourceCohort(ctx, start, end)
  if err != nil { return nil, err }
  sources, err := s.sourceStats(ctx, cohort)
  if err != nil { return nil, err }
+ handoff, err := s.HandoffSummary(ctx)
+ if err != nil { return nil, err }
  res := &models.LeadDashboard{
-  Sources:sources,
+  Sources:sources, Handoff:*handoff,
   From:fromStr, To:toStr, Report:report, ClosingPeriod:int64(len(closed)),
   PreviousLeads:prevLeads, PreviousClosing:int64(len(prevClosed)), ReviewCount:reviews,
   Daily:daily, Priorities:make([]models.LeadDashboardPriority, 0, len(priorities)),
@@ -84,14 +86,7 @@ func (s *LeadService) Dashboard(ctx context.Context, from, to string) (*models.L
   case "failed": res.FollowupFailed = item.Count
   }
  }
- for _, p := range priorities {
-  reason := dashboardPriorityReason(p)
-  activity := p.CreatedAt
-  if p.LastInbound.Valid { activity = p.LastInbound.Time }
-  res.Priorities = append(res.Priorities, models.LeadDashboardPriority{
-   ID:p.ID, Name:p.Nama, Stage:p.Stage, Reason:reason, ActivityAt:activity.In(wib).Format(time.RFC3339),
-  })
- }
+ for _, p := range priorities { res.Priorities = append(res.Priorities, priorityItem(p)) }
  res.Insights = append(res.Insights, fmt.Sprintf("%d lead masuk pada periode ini, dibanding %d pada periode sebelumnya.", report.TotalLeads, prevLeads))
  res.Insights = append(res.Insights, fmt.Sprintf("%d closing terjadi pada periode ini, dibanding %d pada periode sebelumnya.", len(closed), len(prevClosed)))
  if len(report.Funnel) > 1 {
@@ -109,39 +104,73 @@ func (s *LeadService) Dashboard(ctx context.Context, from, to string) (*models.L
 }
 
 func dashboardPriorityReason(p queries.LeadDashboardPriorityRow) string {
- switch {
- case p.Stage == LeadStageBuktiMasuk: return "Bukti masuk, perlu verifikasi"
- case p.Stage == LeadStageTerverifikasi: return "Terverifikasi, perlu dikonversi"
- case p.NeedsReview: return "Data perlu ditinjau"
+ switch p.Category {
+ case "handoff": return "CS AI butuh admin"
+ case "verify": return "Bukti masuk, perlu verifikasi"
+ case "convert": return "Terverifikasi, perlu dikonversi"
+ case "review": return "Data perlu ditinjau"
  default: return "Pesan masuk belum dibalas"
  }
 }
 
+func priorityItem(p queries.LeadDashboardPriorityRow) models.LeadDashboardPriority {
+ activity := p.CreatedAt
+ if p.LastInbound.Valid { activity = p.LastInbound.Time }
+ item := models.LeadDashboardPriority{
+  ID:p.ID, Name:p.Nama, Stage:p.Stage, Category:p.Category, Reason:dashboardPriorityReason(p), Spam:p.Spam,
+ }
+ if p.Category == "handoff" && p.HandoffAt.Valid {
+  activity = p.HandoffAt.Time
+  item.HandoffReason, item.HandoffSummary = p.HandoffReason, p.HandoffSummary
+ }
+ item.ActivityAt = activity.In(wib).Format(time.RFC3339)
+ return item
+}
+
+// PriorityViewDismissed lists the leads CS took out of the queue.
+const PriorityViewDismissed = "dikeluarkan"
+
 // PriorityPage is an operational queue across all dates, not a cohort report.
 func (s *LeadService) PriorityPage(ctx context.Context, search, reason string, page int) (*models.LeadPriorityPage, error) {
+ return s.PriorityView(ctx, search, reason, "", page)
+}
+
+// PriorityView is PriorityPage with a view: "" for the queue, or
+// PriorityViewDismissed for the dismissed leads (reason is ignored there).
+func (s *LeadService) PriorityView(ctx context.Context, search, reason, view string, page int) (*models.LeadPriorityPage, error) {
  const size = 30
  search = strings.ToLower(strings.TrimSpace(search))
  chars := []rune(search)
  if len(chars) > 80 { search = string(chars[:80]) }
  switch reason {
- case "verify", "convert", "review", "reply":
+ case "handoff", "verify", "convert", "review", "reply":
  default: reason = ""
  }
+ if view != PriorityViewDismissed { view = "" }
  if page < 1 { page = 1 }
  if page > 100000 { page = 100000 }
- rows, total, err := s.querier.LeadDashboardPriorityPage(ctx, search, reason, size, (page-1)*size)
+ handoffOpen, _, err := s.querier.LeadHandoffOpenCount(ctx)
  if err != nil { return nil, err }
  out := &models.LeadPriorityPage{
-  Items:make([]models.LeadDashboardPriority,0,len(rows)), Total:total,
-  Page:page, PerPage:size, Query:search, Reason:reason,
+  Items:[]models.LeadDashboardPriority{}, Dismissed:[]models.LeadDismissedPriority{},
+  Page:page, PerPage:size, Query:search, Reason:reason, View:view, HandoffOpen:handoffOpen,
  }
- for _, p := range rows {
-  activity := p.CreatedAt
-  if p.LastInbound.Valid { activity = p.LastInbound.Time }
-  out.Items = append(out.Items, models.LeadDashboardPriority{
-   ID:p.ID, Name:p.Nama, Stage:p.Stage, Reason:dashboardPriorityReason(p),
-   ActivityAt:activity.In(wib).Format(time.RFC3339),
-  })
+ if view == PriorityViewDismissed {
+  out.Reason = ""
+  rows, total, err := s.querier.ListDismissedLeadPriorities(ctx, search, size, (page-1)*size)
+  if err != nil { return nil, err }
+  out.Total = total
+  for _, r := range rows {
+   out.Dismissed = append(out.Dismissed, models.LeadDismissedPriority{
+    ID:r.ID, Name:r.Nama, Stage:r.Stage, Reason:r.Reason, ReasonLabel:PriorityDismissReasons[r.Reason],
+    DismissedAt:r.DismissedAt.In(wib).Format(time.RFC3339), Spam:r.Spam,
+   })
+  }
+  return out, nil
  }
+ rows, total, err := s.querier.LeadDashboardPriorityPage(ctx, search, reason, size, (page-1)*size)
+ if err != nil { return nil, err }
+ out.Total = total
+ for _, p := range rows { out.Items = append(out.Items, priorityItem(p)) }
  return out,nil
 }

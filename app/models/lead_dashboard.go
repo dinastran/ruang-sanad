@@ -11,8 +11,52 @@ type LeadDashboardPriority struct {
  ID int64 `json:"id"`
  Name string `json:"name"`
  Stage string `json:"stage"`
+ // Category is handoff, verify, convert, review, or reply.
+ Category string `json:"category"`
  Reason string `json:"reason"`
  ActivityAt string `json:"activity_at"`
+ // Handoff fields are set only for an open CS AI handoff.
+ HandoffReason string `json:"handoff_reason,omitempty"`
+ HandoffSummary string `json:"handoff_summary,omitempty"`
+ Spam bool `json:"spam"`
+}
+
+// LeadHandoffSummary is the open CS AI handoff count for the dashboard card.
+type LeadHandoffSummary struct {
+ Open int64 `json:"open"`
+ // OldestAt is when the longest-waiting open handoff was raised (RFC3339, WIB).
+ OldestAt string `json:"oldest_at"`
+ Items []LeadDashboardPriority `json:"items"`
+}
+
+// LeadDismissedPriority is a lead CS took out of the priority queue.
+type LeadDismissedPriority struct {
+ ID int64 `json:"id"`
+ Name string `json:"name"`
+ Stage string `json:"stage"`
+ Reason string `json:"reason"`
+ ReasonLabel string `json:"reason_label"`
+ DismissedAt string `json:"dismissed_at"`
+ Spam bool `json:"spam"`
+}
+
+// LeadPriorityDismissRequest takes a lead out of the queue (PRD: Prioritas Lead).
+type LeadPriorityDismissRequest struct {
+ Reason string `json:"reason"`
+ Note string `json:"note"`
+ Spam bool `json:"spam"`
+}
+
+// LeadPriorityStatus is the queue state shown on the lead page.
+type LeadPriorityStatus struct {
+ Dismissed bool `json:"dismissed"`
+ DismissedAt string `json:"dismissed_at"`
+ DismissedReason string `json:"dismissed_reason"`
+ Spam bool `json:"spam"`
+ HandoffOpen bool `json:"handoff_open"`
+ HandoffAt string `json:"handoff_at"`
+ HandoffReason string `json:"handoff_reason"`
+ HandoffSummary string `json:"handoff_summary"`
 }
 
 type LeadDashboard struct {
@@ -30,6 +74,7 @@ type LeadDashboard struct {
  FollowupEligible int64 `json:"followup_eligible"`
  FollowupReplied int64 `json:"followup_replied"`
  Priorities []LeadDashboardPriority `json:"priorities"`
+ Handoff LeadHandoffSummary `json:"handoff"`
  // Sources is the period cohort per lead source (landing page / iklan).
  Sources []LeadSourceStat `json:"sources"`
  Insights []string `json:"insights"`
@@ -42,4 +87,8 @@ type LeadPriorityPage struct {
  PerPage int `json:"per_page"`
  Query string `json:"query"`
  Reason string `json:"reason"`
+ // View is "" (the queue) or "dikeluarkan" (dismissed leads).
+ View string `json:"view"`
+ Dismissed []LeadDismissedPriority `json:"dismissed"`
+ HandoffOpen int64 `json:"handoff_open"`
 }
