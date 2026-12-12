@@ -262,7 +262,7 @@ type LeadReportRow struct {
 func (q *Queries) ListLeadReportRows(ctx context.Context, from, to time.Time) ([]LeadReportRow, error) {
 	rows, err := q.db.QueryContext(ctx, `SELECT l.id, l.stage, l.status, l.lost_reason, l.created_at, l.converted_at,
 		COALESCE((SELECT a.main_objection FROM lead_analyses a WHERE a.lead_id = l.id ORDER BY a.id DESC LIMIT 1), '')
-	 FROM leads l WHERE l.created_at >= ? AND l.created_at < ? ORDER BY l.created_at`, from.UTC(), to.UTC())
+	 FROM leads l WHERE l.created_at >= ? AND l.created_at < ? AND (l.spam_at IS NULL OR l.status = 'won') ORDER BY l.created_at`, from.UTC(), to.UTC())
 	if err != nil {
 		return nil, err
 	}
@@ -288,7 +288,7 @@ type LeadSentFollowupRow struct {
 func (q *Queries) ListSentLeadFollowups(ctx context.Context, from, to time.Time) ([]LeadSentFollowupRow, error) {
 	rows, err := q.db.QueryContext(ctx, `SELECT f.lead_id, f.sent_at, l.status FROM lead_followups f
 	 JOIN leads l ON l.id = f.lead_id
-	 WHERE f.status = 'sent' AND f.sent_at >= ? AND f.sent_at < ?`, from.UTC(), to.UTC())
+	 WHERE f.status = 'sent' AND f.sent_at >= ? AND f.sent_at < ? AND (l.spam_at IS NULL OR l.status = 'won')`, from.UTC(), to.UTC())
 	if err != nil {
 		return nil, err
 	}
@@ -327,7 +327,7 @@ type LeadExportRow struct {
 
 func (q *Queries) ListLeadExportRows(ctx context.Context, from, to time.Time) ([]LeadExportRow, error) {
 	rows, err := q.db.QueryContext(ctx, `SELECT id, nama, wa_name, phone, stage, status, lost_reason, paket_kode, created_at
-	 FROM leads WHERE created_at >= ? AND created_at < ? ORDER BY created_at`, from.UTC(), to.UTC())
+	 FROM leads WHERE created_at >= ? AND created_at < ? AND `+leadCountedInFunnelSQL+` ORDER BY created_at`, from.UTC(), to.UTC())
 	if err != nil {
 		return nil, err
 	}

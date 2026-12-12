@@ -200,6 +200,13 @@ func (h *LeadHandler) Show(c *fiber.Ctx) error {
 			"steps":       append(append([]string{}, services.FollowupSteps...), services.FollowupStepManual),
 		},
 	}
+	priority, err := h.leads.PriorityStatus(c.UserContext(), id)
+	if err != nil {
+		return err
+	}
+	props["priority"] = fiber.Map{
+		"state": priority, "can_edit": canEditPriority(roleOf(c)), "reasons": services.PriorityDismissReasons,
+	}
 	if lead.Status == services.LeadStatusOpen && lead.Stage == services.LeadStageTerverifikasi && lead.SantriID == 0 {
 		opts, err := h.leads.ConvertOptions(c.UserContext(), id)
 		if err != nil {

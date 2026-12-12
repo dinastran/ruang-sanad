@@ -78,8 +78,8 @@ func (h *LeadLaporanHandler) Dashboard(c *fiber.Ctx) error {
  if err != nil {
   return c.Status(fiber.StatusBadRequest).SendString(err.Error())
  }
- props := fiber.Map{"user": sessionUser(sess), "dashboard": dashboard}
  role := roleOf(c)
+ props := fiber.Map{"user": sessionUser(sess), "dashboard": dashboard, "can_edit_priority": canEditPriority(role)}
  if h.ads != nil && (role == "cs" || role == "super_admin") {
   if report, err := h.ads.Report(c.UserContext(), dashboard.From, dashboard.To); err == nil {
    props["ads"] = report
@@ -109,11 +109,12 @@ func (h *LeadLaporanHandler) Priorities(c *fiber.Ctx) error {
  page, err := strconv.Atoi(c.Query("page", "1"))
  if err != nil || page < 1 { page = 1 }
  if page > 100000 { page = 100000 }
- result, err := h.leads.PriorityPage(c.UserContext(), q, reason, page)
+ result, err := h.leads.PriorityView(c.UserContext(), q, reason, c.Query("view"), page)
  if err != nil {
   return c.Status(fiber.StatusBadRequest).SendString(err.Error())
  }
  return h.inertiaService.Render(c, "app/LeadPriorities", fiber.Map{
   "user": sessionUser(sess), "queue": result,
+  "can_edit": canEditPriority(roleOf(c)), "dismiss_reasons": services.PriorityDismissReasons,
  })
 }

@@ -7,12 +7,20 @@ export interface Report {
 }
 export interface SourceStat { id: number; nama: string; leads: number; won: number; open: number }
 export interface Day { day: string; leads: number; closing: number }
-export interface Priority { id: number; name: string; stage: string; reason: string; activity_at: string }
+export interface Priority {
+	id: number; name: string; stage: string; reason: string; activity_at: string;
+	/** handoff, verify, convert, review, or reply. */
+	category: string; spam: boolean; handoff_reason?: string; handoff_summary?: string;
+}
+/** Open CS AI handoffs: leads the AI passed to an admin and that nobody answered yet. */
+export interface HandoffSummary { open: number; oldest_at: string; items: Priority[] | null }
+/** A lead CS took out of the priority queue. */
+export interface DismissedPriority { id: number; name: string; stage: string; reason: string; reason_label: string; dismissed_at: string; spam: boolean }
 export interface Dashboard {
 	from: string; to: string; report: Report; closing_period: number;
 	previous_leads: number; previous_closing: number; review_count: number; daily: Day[];
 	followup_pending: number; followup_approved: number; followup_failed: number;
-	followup_eligible: number; followup_replied: number; priorities: Priority[]; insights: string[];
+	followup_eligible: number; followup_replied: number; priorities: Priority[]; insights: string[]; handoff?: HandoffSummary;
 	sources: SourceStat[];
 }
 

@@ -236,5 +236,8 @@ func (s *LeadService) PurgeClosedLeadTranscripts(ctx context.Context) (int64, er
 	if _, err := s.querier.ClearLeadEventNotesForClosedLeads(ctx, cutoff); err != nil {
 		return 0, err
 	}
+	if _, err := s.querier.ClearLeadHandoffNotesForClosedLeads(ctx, cutoff); err != nil {
+		return 0, err
+	}
 	return s.querier.DeleteLeadMessagesForClosedLeads(ctx, cutoff)
 }

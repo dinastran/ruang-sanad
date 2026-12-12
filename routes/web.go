@@ -59,6 +59,7 @@ type Handlers struct {
 	Leads                       *handlers.LeadHandler
 	LeadClosing                 *handlers.LeadClosingHandler
 	LeadLaporan                 *handlers.LeadLaporanHandler
+	LeadPriority                *handlers.LeadPriorityHandler
 	LeadSources                 *handlers.LeadSourceHandler
 	LeadPrograms                *handlers.LeadProgramHandler
 	ProgramKelas                *handlers.ProgramKelasHandler
@@ -682,6 +683,12 @@ func setupLeadRoutes(protected fiber.Router, h Handlers, store *session.Store, u
 	protected.Get("/leads", leadRole, h.Leads.Index)
 	protected.Get("/leads/dashboard", leadRole, h.LeadLaporan.Dashboard)
 	protected.Get("/leads/prioritas", leadRole, h.LeadLaporan.Priorities)
+	if h.LeadPriority != nil {
+		priorityRole := middlewares.RoleRequired(store, userService, services.PriorityEditorRoles...)
+		protected.Post("/leads/:id/prioritas/keluarkan", priorityRole, h.LeadPriority.Dismiss)
+		protected.Post("/leads/:id/prioritas/kembalikan", priorityRole, h.LeadPriority.Restore)
+		protected.Post("/leads/:id/handoff/selesai", priorityRole, h.LeadPriority.ResolveHandoff)
+	}
 	protected.Get("/leads/laporan", leadRole, h.LeadLaporan.Index)
 	protected.Get("/leads/laporan/export", leadRole, h.LeadLaporan.Export)
 	if h.LeadSources != nil {

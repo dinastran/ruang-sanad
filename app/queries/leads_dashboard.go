@@ -23,13 +23,13 @@ func (q *Queries) ListLeadDashboardClosings(ctx context.Context, from, to time.T
 
 func (q *Queries) LeadDashboardCreatedCount(ctx context.Context, from, to time.Time) (int64, error) {
  var n int64
- err := q.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM leads WHERE created_at >= ? AND created_at < ?`, from.UTC(), to.UTC()).Scan(&n)
+ err := q.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM leads WHERE created_at >= ? AND created_at < ? AND `+leadCountedInFunnelSQL, from.UTC(), to.UTC()).Scan(&n)
  return n, err
 }
 
 func (q *Queries) LeadDashboardReviewCount(ctx context.Context, from, to time.Time) (int64, error) {
  var n int64
- err := q.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM leads WHERE status = 'open' AND needs_review = 1 AND created_at >= ? AND created_at < ?`, from.UTC(), to.UTC()).Scan(&n)
+ err := q.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM leads WHERE status = 'open' AND needs_review = 1 AND created_at >= ? AND created_at < ? AND `+leadCountedInFunnelSQL, from.UTC(), to.UTC()).Scan(&n)
  return n, err
 }
 
@@ -60,29 +60,72 @@ type LeadDashboardPriorityRow struct {
  LastInbound sql.NullTime
  LastOutbound sql.NullTime
  CreatedAt time.Time
+ // Category is handoff, verify, convert, review, or reply.
+ Category string
+ HandoffAt sql.NullTime
+ HandoffReason string
+ HandoffSummary string
+ Spam bool
+}
+
+// leadHandoffOpenSQL: the CS AI asked for a human and nobody has answered yet.
+const leadHandoffOpenSQL = `(handoff_at IS NOT NULL AND handoff_resolved_at IS NULL)`
+
+// leadPriorityDismissedSQL: CS took the lead out of the queue and it has not
+// written again (or been handed off again) since.
+const leadPriorityDismissedSQL = `(priority_dismissed_at IS NOT NULL
+ AND (last_inbound_at IS NULL OR last_inbound_at <= priority_dismissed_at)
+ AND (handoff_at IS NULL OR handoff_at <= priority_dismissed_at))`
+
+// leadCountedInFunnelSQL excludes leads marked spam from cohort reports. A
+// spam lead that still closed is real, so it is counted.
+const leadCountedInFunnelSQL = `(spam_at IS NULL OR status = 'won')`
+
+// Reasons are mutually exclusive and follow one precedence everywhere.
+const leadPriorityCategorySQL = `CASE WHEN ` + leadHandoffOpenSQL + ` THEN 'handoff'
+ WHEN stage = 'bukti_masuk' THEN 'verify'
+ WHEN stage = 'terverifikasi' THEN 'convert'
+ WHEN needs_review = 1 THEN 'review' ELSE 'reply' END`
+
+// Sort by precedence, not by the category name (alphabetical order would
+// put "convert" before "verify").
+const leadPriorityRankSQL = `CASE WHEN ` + leadHandoffOpenSQL + ` THEN 0
+ WHEN stage = 'bukti_masuk' THEN 1
+ WHEN stage = 'terverifikasi' THEN 2
+ WHEN needs_review = 1 THEN 3 ELSE 4 END`
+
+// A handoff waits from the moment the CS AI raised it.
+const leadPriorityActivitySQL = `COALESCE(CASE WHEN ` + leadHandoffOpenSQL + ` THEN handoff_at END, last_inbound_at, created_at)`
+
+const leadPriorityFromSQL = ` FROM leads WHERE status = 'open' AND NOT ` + leadPriorityDismissedSQL + ` AND (
+ ` + leadHandoffOpenSQL + ` OR stage IN ('bukti_masuk','terverifikasi') OR needs_review = 1 OR
+ (last_inbound_at IS NOT NULL AND (last_outbound_at IS NULL OR last_inbound_at > last_outbound_at))
+ )`
+
+const leadPriorityColumnsSQL = `SELECT id, COALESCE(NULLIF(nama, ''), NULLIF(wa_name, ''), 'Lead L-' || id),
+ stage, needs_review, last_inbound_at, last_outbound_at, created_at, ` + leadPriorityCategorySQL + `,
+ handoff_at, handoff_reason, handoff_summary, spam_at IS NOT NULL`
+
+func scanLeadPriorityRows(rows *sql.Rows, capacity int) ([]LeadDashboardPriorityRow, error) {
+ defer rows.Close()
+ out := make([]LeadDashboardPriorityRow, 0, capacity)
+ for rows.Next() {
+  var r LeadDashboardPriorityRow
+  if err := rows.Scan(&r.ID, &r.Nama, &r.Stage, &r.NeedsReview, &r.LastInbound, &r.LastOutbound, &r.CreatedAt,
+   &r.Category, &r.HandoffAt, &r.HandoffReason, &r.HandoffSummary, &r.Spam); err != nil {
+   return nil, err
+  }
+  out = append(out, r)
+ }
+ return out, rows.Err()
 }
 
 // A bounded global action queue, not a sample of a selected acquisition cohort.
 func (q *Queries) LeadDashboardPriorities(ctx context.Context) ([]LeadDashboardPriorityRow, error) {
- rows, err := q.db.QueryContext(ctx, `SELECT id,
- COALESCE(NULLIF(nama, ''), NULLIF(wa_name, ''), 'Lead L-' || id),
- stage, needs_review, last_inbound_at, last_outbound_at, created_at
- FROM leads WHERE status = 'open' AND (
- stage IN ('bukti_masuk','terverifikasi') OR needs_review = 1 OR
- (last_inbound_at IS NOT NULL AND (last_outbound_at IS NULL OR last_inbound_at > last_outbound_at))
- )
- ORDER BY CASE WHEN stage = 'bukti_masuk' THEN 0
- WHEN stage = 'terverifikasi' THEN 1 WHEN needs_review = 1 THEN 2 ELSE 3 END,
- COALESCE(last_inbound_at, created_at) DESC, id DESC LIMIT 12`)
+ rows, err := q.db.QueryContext(ctx, leadPriorityColumnsSQL+leadPriorityFromSQL+
+  ` ORDER BY `+leadPriorityRankSQL+`, `+leadPriorityActivitySQL+` DESC, id DESC LIMIT 12`)
  if err != nil { return nil, err }
- defer rows.Close()
- out := []LeadDashboardPriorityRow{}
- for rows.Next() {
-  var r LeadDashboardPriorityRow
-  if err := rows.Scan(&r.ID, &r.Nama, &r.Stage, &r.NeedsReview, &r.LastInbound, &r.LastOutbound, &r.CreatedAt); err != nil { return nil, err }
-  out = append(out, r)
- }
- return out, rows.Err()
+ return scanLeadPriorityRows(rows, 12)
 }
 
 // Count only follow-ups whose full 72-hour response window has elapsed.
@@ -93,7 +136,9 @@ func (q *Queries) LeadDashboardMaturedFollowups(ctx context.Context, from, to, c
    AND datetime(m.sent_at) > datetime(f.sent_at)
    AND datetime(m.sent_at) <= datetime(f.sent_at, '+72 hours')
   ) THEN 1 ELSE 0 END), 0)
- FROM lead_followups f WHERE f.status = 'sent' AND f.sent_at >= ? AND f.sent_at < ? AND f.sent_at <= ?`,
+ FROM lead_followups f JOIN leads l ON l.id = f.lead_id
+ WHERE f.status = 'sent' AND f.sent_at >= ? AND f.sent_at < ? AND f.sent_at <= ?
+ AND (l.spam_at IS NULL OR l.status = 'won')`,
  from.UTC(), to.UTC(), cutoff.UTC()).Scan(&eligible, &replied)
  return
 }
@@ -101,46 +146,28 @@ func (q *Queries) LeadDashboardMaturedFollowups(ctx context.Context, from, to, c
 // LeadDashboardPriorityPage returns the entire actionable queue in bounded pages.
 // Reasons are mutually exclusive and follow the same precedence as the dashboard.
 func (q *Queries) LeadDashboardPriorityPage(ctx context.Context, search, reason string, limit, offset int) ([]LeadDashboardPriorityRow, int64, error) {
- const category = `CASE WHEN stage = 'bukti_masuk' THEN 'verify'
- WHEN stage = 'terverifikasi' THEN 'convert'
- WHEN needs_review = 1 THEN 'review' ELSE 'reply' END`
- // Sort by precedence, not by the category name (alphabetical order would
- // put "convert" before "verify").
- const categoryRank = `CASE WHEN stage = 'bukti_masuk' THEN 0
- WHEN stage = 'terverifikasi' THEN 1
- WHEN needs_review = 1 THEN 2 ELSE 3 END`
- where := ` FROM leads WHERE status = 'open' AND (
- stage IN ('bukti_masuk','terverifikasi') OR needs_review = 1 OR
- (last_inbound_at IS NOT NULL AND (last_outbound_at IS NULL OR last_inbound_at > last_outbound_at))
- )`
+ where := leadPriorityFromSQL
  args := []any{}
  if reason != "" {
-  where += " AND (" + category + ") = ?"
+  where += " AND (" + leadPriorityCategorySQL + ") = ?"
   args = append(args, reason)
  }
- if search != "" {
-  where += " AND (LOWER(COALESCE(nama,'')) LIKE ? OR LOWER(COALESCE(wa_name,'')) LIKE ? OR CAST(id AS TEXT) LIKE ?)"
-  term := "%" + search + "%"
-  args = append(args, term, term, term)
- }
+ where, args = leadSearchFilter(where, args, search)
  var total int64
  if err := q.db.QueryRowContext(ctx, "SELECT COUNT(*)"+where, args...).Scan(&total); err != nil {
   return nil, 0, err
  }
- sqlQuery := `SELECT id, COALESCE(NULLIF(nama, ''), NULLIF(wa_name, ''), 'Lead L-' || id),
- stage, needs_review, last_inbound_at, last_outbound_at, created_at` +
-  where + " ORDER BY " + categoryRank +
-  ", COALESCE(last_inbound_at, created_at) ASC, id ASC LIMIT ? OFFSET ?"
+ sqlQuery := leadPriorityColumnsSQL + where + " ORDER BY " + leadPriorityRankSQL +
+  ", " + leadPriorityActivitySQL + " ASC, id ASC LIMIT ? OFFSET ?"
  rows, err := q.db.QueryContext(ctx, sqlQuery, append(args, limit, offset)...)
  if err != nil { return nil, 0, fmt.Errorf("list lead priorities: %w", err) }
- defer rows.Close()
- out := make([]LeadDashboardPriorityRow, 0, limit)
- for rows.Next() {
-  var r LeadDashboardPriorityRow
-  if err := rows.Scan(&r.ID, &r.Nama, &r.Stage, &r.NeedsReview, &r.LastInbound, &r.LastOutbound, &r.CreatedAt); err != nil {
-   return nil, 0, err
-  }
-  out = append(out, r)
- }
- return out, total, rows.Err()
+ out, err := scanLeadPriorityRows(rows, limit)
+ return out, total, err
+}
+
+func leadSearchFilter(where string, args []any, search string) (string, []any) {
+ if search == "" { return where, args }
+ where += " AND (LOWER(COALESCE(nama,'')) LIKE ? OR LOWER(COALESCE(wa_name,'')) LIKE ? OR CAST(id AS TEXT) LIKE ?)"
+ term := "%" + search + "%"
+ return where, append(args, term, term, term)
 }

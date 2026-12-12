@@ -135,10 +135,10 @@ func (s *AIAgentService) crmMenuTools() []AITool {
 		{
 			Name:  "prioritas_lead",
 			Title: "Prioritas Lead",
-			Description: "Antrean kerja CS lintas tanggal (halaman Prioritas Lead): lead dengan bukti bayar menunggu verifikasi, terverifikasi menunggu konversi, " +
-				"data perlu ditinjau, atau pesan belum dibalas. 30 per halaman.",
+			Description: "Antrean kerja CS lintas tanggal (halaman Prioritas Lead): handoff CS AI yang menunggu admin, lead dengan bukti bayar menunggu verifikasi, " +
+				"terverifikasi menunggu konversi, data perlu ditinjau, atau pesan belum dibalas. Lead yang dikeluarkan CS tidak muncul sampai chat lagi. 30 per halaman.",
 			InputSchema: aiSchema(map[string]any{
-				"alasan":  aiEnumProp("verify = bukti masuk, convert = perlu dikonversi, review = data perlu ditinjau, reply = belum dibalas. Kosong = semua.", "verify", "convert", "review", "reply"),
+				"alasan":  aiEnumProp("handoff = CS AI butuh admin, verify = bukti masuk, convert = perlu dikonversi, review = data perlu ditinjau, reply = belum dibalas. Kosong = semua.", "handoff", "verify", "convert", "review", "reply"),
 				"halaman": aiIntProp("Nomor halaman (default 1).", 1, 10000),
 			}),
 			Roles: aiRolesCRM,
@@ -320,7 +320,7 @@ func (s *AIAgentService) toolAnalisisCRM(ctx context.Context, p *models.AIPrinci
 }
 
 func (s *AIAgentService) toolPrioritasLead(ctx context.Context, p *models.AIPrincipal, a aiArgs) (any, error) {
-	alasan, err := a.enum("alasan", "", "verify", "convert", "review", "reply")
+	alasan, err := a.enum("alasan", "", "handoff", "verify", "convert", "review", "reply")
 	if err != nil {
 		return nil, err
 	}

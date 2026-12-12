@@ -239,6 +239,20 @@ func (s *LeadService) applyLeadEvent(ctx context.Context, q *queries.Querier, le
 			return nil, err
 		}
 		lead.LastOutboundAt = laterTime(lead.LastOutboundAt, occurred)
+		// A person answering from the CS phone takes over, so an open CS AI
+		// handoff raised before this reply is done.
+		if sender == "admin" {
+			n, err := q.ResolveLeadHandoff(ctx, lead.ID, occurred)
+			if err != nil {
+				return nil, err
+			}
+			if n > 0 {
+				if err := writeLeadEvent(ctx, q, lead.ID, ev.EventID+":handoff_resolved", "handoff.resolved", "bridge",
+					map[string]any{"by": "admin_reply"}, now); err != nil {
+					return nil, err
+				}
+			}
+		}
 		// Only a follow-up send carries a lead_followups id (other outbound
 		// purposes, e.g. payment confirmation, send reference_id 0).
 		if sender == "followup" && data.ReferenceID > 0 && (data.Purpose == "" || data.Purpose == OutboxPurposeFollowup) {
@@ -303,6 +317,9 @@ func (s *LeadService) applyLeadEvent(ctx context.Context, q *queries.Querier, le
 	case "handoff":
 		payload["reason"] = truncateRunes(data.Reason, 300)
 		payload["summary"] = truncateRunes(data.Summary, 600)
+		if err := q.OpenLeadHandoff(ctx, lead.ID, occurred, payload["reason"].(string), payload["summary"].(string)); err != nil {
+			return nil, err
+		}
 		if strings.Contains(strings.ToLower(data.Reason), "bukti transfer") && !lead.ProofReceivedAt.Valid {
 			if err := s.applyProofReceived(ctx, q, lead, occurred, now, payload); err != nil {
 				return nil, err

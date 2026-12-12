@@ -147,6 +147,11 @@
 		registrasi?: RegistrasiPanel;
 		affiliate?: AffiliatePanelData;
 		flash?: Flash;
+		priority?: {
+			state: { dismissed: boolean; dismissed_at: string; dismissed_reason: string; spam: boolean; handoff_open: boolean; handoff_at: string; handoff_reason: string; handoff_summary: string };
+			can_edit: boolean;
+			reasons: Record<string, string>;
+		};
 	}
 
 	let props: Props = $props();
@@ -359,6 +364,9 @@
 		"payment_info.sent": "Info pembayaran dikirim",
 		"proof.received": "Bukti transfer masuk",
 		handoff: "Diteruskan ke admin",
+		"handoff.resolved": "Handoff selesai",
+		"priority.dismissed": "Dikeluarkan dari prioritas",
+		"priority.restored": "Dikembalikan ke prioritas",
 		"ai.paused": "AI dijeda",
 		"ai.resumed": "AI aktif lagi",
 		"optout.detected": "Lead minta berhenti dihubungi",
@@ -415,6 +423,13 @@
 		if (e.type === "schedule.requested" && p.keterangan) parts.push(String(p.keterangan));
 		if ((e.type.startsWith("schedule.") || e.type === "gender.detected") && p.ignored) parts.push(`diabaikan: ${p.ignored}`);
 		if (e.type === "message.in" && p.contacted_again) parts.push("menghubungi lagi");
+		if (e.type === "priority.dismissed") {
+			if (p.note) parts.push(String(p.note));
+			if (p.spam) parts.push("ditandai spam");
+			if (p.handoff_closed) parts.push("handoff ditutup");
+		}
+		if (e.type === "priority.restored" && p.spam_cleared) parts.push("tanda spam dihapus");
+		if (e.type === "handoff.resolved") parts.push(p.by === "admin_reply" ? "dibalas admin dari HP CS" : "ditandai selesai");
 		return parts.join(" · ");
 	}
 	// Persona values are snake_case codes or lists of them.
@@ -561,6 +576,32 @@
 			<div class="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-neutral-800 dark:text-neutral-200">
 				<AlertTriangle class="w-4 h-4 mt-0.5 shrink-0 text-warning" />
 				<p>Data dari form <strong>perlu dicek</strong>. Ada isian yang tidak bisa dibaca otomatis, jadi dibiarkan kosong. Cocokkan dengan chat lalu simpan dengan "Sudah dicek".</p>
+			</div>
+		{/if}
+		{#if props.priority?.state.handoff_open}
+			{@const pr = props.priority.state}
+			<div class="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-error/30 bg-error/10 px-4 py-3 text-sm text-neutral-800 dark:text-neutral-200">
+				<div class="min-w-0">
+					<p><strong>CS AI butuh admin</strong> sejak {relativeTime(pr.handoff_at)}. Balas dari HP CS; handoff otomatis selesai saat admin membalas.</p>
+					{#if pr.handoff_reason}<p class="mt-1 text-xs"><span class="font-semibold">Alasan:</span> {pr.handoff_reason}</p>{/if}
+					{#if pr.handoff_summary}<p class="mt-0.5 text-xs whitespace-pre-wrap break-words"><span class="font-semibold">Ringkasan CS AI:</span> {pr.handoff_summary}</p>{/if}
+				</div>
+				{#if props.priority.can_edit}
+					<button type="button" class={btnGhost} disabled={busy} onclick={() => send("post", `/app/leads/${lead.id}/handoff/selesai`)}>Tandai selesai</button>
+				{/if}
+			</div>
+		{/if}
+		{#if props.priority?.state.dismissed || props.priority?.state.spam}
+			{@const pr = props.priority.state}
+			<div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-800 dark:border-white/10 dark:bg-white/[0.04] dark:text-neutral-200">
+				<p>
+					{#if pr.dismissed}Dikeluarkan dari Prioritas Lead{pr.dismissed_reason ? ` (${pr.dismissed_reason})` : ""} {relativeTime(pr.dismissed_at)}.{/if}
+					{#if pr.spam} Ditandai <strong>spam</strong>, tidak dihitung di laporan funnel.{/if}
+					{#if pr.dismissed} Bila lead chat lagi, lead otomatis masuk antrean lagi.{/if}
+				</p>
+				{#if props.priority.can_edit}
+					<button type="button" class={btnGhost} disabled={busy} onclick={() => send("post", `/app/leads/${lead.id}/prioritas/kembalikan`)}>Kembalikan</button>
+				{/if}
 			</div>
 		{/if}
 		{#if lead.ai_paused}
