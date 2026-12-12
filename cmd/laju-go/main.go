@@ -157,6 +157,10 @@ func main() {
 		sapaService.SetDrafter(hermes)
 	}
 	sapaService.SetWebhookAktif(cfg.SapaGowaWebhookSecret != "")
+	// Broadcast WhatsApp: devices and keys from GOWA_BROADCAST_DEVICES only.
+	broadcastService := services.NewBroadcastService(querier, filepath.Join(filepath.Dir(cfg.DBPath), "broadcast-media"), broadcastDevices(cfg.GowaURL, cfg.GowaBroadcastDevices))
+	sapaService.SetBroadcast(broadcastService)
+	startBroadcastWorker(broadcastService)
 	startSapaWorker(sapaService)
 	// Class reminders: one WhatsApp per santri before every meeting.
 	pengingatService := services.NewPengingatService(querier, jadwalPertemuanService, adminKelasOutbox)
@@ -325,6 +329,8 @@ func main() {
 		Rapor:                       handlers.NewRaporHandler(raporService),
 		Todo:                        handlers.NewTodoAdminKelasHandler(todoService, izinService, adminKelasOutbox, sessionStore, inertiaService),
 		SapaWebhook:                 handlers.NewSapaWebhookHandler(sapaService, cfg.SapaGowaWebhookSecret),
+		Broadcast:                   handlers.NewBroadcastHandler(broadcastService, sessionStore, inertiaService),
+		BroadcastWebhook:            handlers.NewBroadcastWebhookHandler(broadcastService, cfg.GowaBroadcastWebhookSecret),
 		IntegrasiWhatsApp: handlers.NewIntegrasiWhatsAppHandler(services.NewCRMIntegrationService(querier, services.CRMIntegrationConfig{
 			IngestEnabled: cfg.CSBridgeIngestToken != "",
 			BridgeURL:     cfg.CSBridgeURL,
@@ -635,6 +641,36 @@ func startRaporWorker(r *services.RaporService) {
 		defer ticker.Stop()
 		for range ticker.C {
 			run()
+		}
+	}()
+}
+
+// broadcastDevices builds one GOWA client per broadcast device key.
+func broadcastDevices(gowaURL, raw string) []services.BroadcastDevice {
+	out := []services.BroadcastDevice{}
+	for _, k := range services.ParseBroadcastDevices(raw) {
+		client := services.NewGowaAPIClient(gowaURL, k.Key)
+		if client == nil {
+			continue
+		}
+		out = append(out, services.BroadcastDevice{ID: k.ID, Label: k.Label, Gateway: client})
+	}
+	return out
+}
+
+// startBroadcastWorker checks the broadcast queue every second so send times
+// land on random seconds; the random gap and limits are enforced in Tick.
+func startBroadcastWorker(bc *services.BroadcastService) {
+	if !bc.Aktif() {
+		return
+	}
+	go func() {
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		for range ticker.C {
+			if err := bc.Tick(context.Background()); err != nil {
+				slog.Error("worker broadcast gagal", "error", err)
+			}
 		}
 	}()
 }

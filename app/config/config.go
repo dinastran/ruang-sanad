@@ -52,6 +52,11 @@ type Config struct {
 	SapaHermesURL         string
 	SapaHermesAPIKey      string
 	SapaHermesModel       string
+	// Broadcast WhatsApp: GOWA devices allowed to send broadcasts, as
+	// "device_id|Label=api_key" separated by commas (one key per device), and
+	// the webhook secret of those devices (replies and STOP).
+	GowaBroadcastDevices       string
+	GowaBroadcastWebhookSecret string
 
 	// Meta Conversions API (CAPI): sends the CRM funnel to Meta. Off until
 	// the dataset (Pixel) ID and token are set. See docs/panduan/meta-ads-api.md.
@@ -113,18 +118,20 @@ func Load() *Config {
 		// Session
 		SessionTTL: getSessionTTL(),
 		// CRM Leads / CS AI bridge
-		CSBridgeIngestToken:   strings.TrimSpace(getEnv("CS_BRIDGE_INGEST_TOKEN", "")),
-		CSBridgeAllowedCIDRs:  splitList(getEnv("CS_BRIDGE_ALLOWED_CIDRS", "127.0.0.1/32,::1/128,172.16.0.0/12")),
-		CSBridgeURL:           strings.TrimRight(getEnv("CS_BRIDGE_URL", ""), "/"),
-		CSBridgeOutboundToken: strings.TrimSpace(getEnv("CS_BRIDGE_OUTBOUND_TOKEN", "")),
-		GowaURL:               strings.TrimRight(getEnv("GOWA_URL", ""), "/"),
-		GowaUser:              getEnv("GOWA_USER", ""),
-		GowaPass:              getEnv("GOWA_PASS", ""),
-		GowaAdminKelasAPIKey:  strings.TrimSpace(getEnv("GOWA_ADMIN_KELAS_API_KEY", "")),
-		SapaGowaWebhookSecret: strings.TrimSpace(getEnv("SAPA_GOWA_WEBHOOK_SECRET", "")),
-		SapaHermesURL:         strings.TrimRight(getEnv("SAPA_HERMES_URL", ""), "/"),
-		SapaHermesAPIKey:      strings.TrimSpace(getEnv("SAPA_HERMES_API_KEY", "")),
-		SapaHermesModel:       strings.TrimSpace(getEnv("SAPA_HERMES_MODEL", "")),
+		CSBridgeIngestToken:        strings.TrimSpace(getEnv("CS_BRIDGE_INGEST_TOKEN", "")),
+		CSBridgeAllowedCIDRs:       splitList(getEnv("CS_BRIDGE_ALLOWED_CIDRS", "127.0.0.1/32,::1/128,172.16.0.0/12")),
+		CSBridgeURL:                strings.TrimRight(getEnv("CS_BRIDGE_URL", ""), "/"),
+		CSBridgeOutboundToken:      strings.TrimSpace(getEnv("CS_BRIDGE_OUTBOUND_TOKEN", "")),
+		GowaURL:                    strings.TrimRight(getEnv("GOWA_URL", ""), "/"),
+		GowaUser:                   getEnv("GOWA_USER", ""),
+		GowaPass:                   getEnv("GOWA_PASS", ""),
+		GowaAdminKelasAPIKey:       strings.TrimSpace(getEnv("GOWA_ADMIN_KELAS_API_KEY", "")),
+		SapaGowaWebhookSecret:      strings.TrimSpace(getEnv("SAPA_GOWA_WEBHOOK_SECRET", "")),
+		SapaHermesURL:              strings.TrimRight(getEnv("SAPA_HERMES_URL", ""), "/"),
+		SapaHermesAPIKey:           strings.TrimSpace(getEnv("SAPA_HERMES_API_KEY", "")),
+		SapaHermesModel:            strings.TrimSpace(getEnv("SAPA_HERMES_MODEL", "")),
+		GowaBroadcastDevices:       strings.TrimSpace(getEnv("GOWA_BROADCAST_DEVICES", "")),
+		GowaBroadcastWebhookSecret: strings.TrimSpace(getEnv("GOWA_BROADCAST_WEBHOOK_SECRET", "")),
 
 		MetaCAPIDatasetID:      strings.TrimSpace(getEnv("META_CAPI_DATASET_ID", "")),
 		MetaCAPIToken:          strings.TrimSpace(getEnv("META_CAPI_TOKEN", "")),

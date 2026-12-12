@@ -358,6 +358,7 @@
 	const EVENT_LABELS: Record<string, string> = {
 		"message.in": "Pesan masuk",
 		"message.out": "Pesan keluar",
+		"broadcast.sent": "Broadcast WhatsApp terkirim",
 		"form.sent": "Form dikirim",
 		"form.parsed": "Form terbaca",
 		"form.unreadable": "Form tidak terbaca, perlu dicek",

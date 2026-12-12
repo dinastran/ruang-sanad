@@ -78,6 +78,8 @@ type Handlers struct {
 	Rapor                       *handlers.RaporHandler
 	Todo                        *handlers.TodoAdminKelasHandler
 	SapaWebhook                 *handlers.SapaWebhookHandler
+	Broadcast                   *handlers.BroadcastHandler
+	BroadcastWebhook            *handlers.BroadcastWebhookHandler
 	PWA                         *handlers.PWAHandler
 }
 
@@ -97,6 +99,10 @@ func SetupRoutes(app *fiber.App, h Handlers, store *session.Store, userService *
 	// GOWA device admin_kelas → kotak masuk Sapa Mahasantri (HMAC-signed, no session/CSRF).
 	if h.SapaWebhook != nil {
 		app.Post("/integrations/gowa/admin-kelas", h.SapaWebhook.Receive)
+	}
+	// GOWA broadcast devices → replies and STOP for the Broadcast menu (HMAC-signed).
+	if h.BroadcastWebhook != nil {
+		app.Post("/integrations/gowa/broadcast", h.BroadcastWebhook.Receive)
 	}
 	setupProgramPublicRoutes(app, h.LeadPrograms)
 	setupRegistrationPublicRoutes(app, h.RegistrationPublic)
@@ -472,6 +478,7 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 	protected.Get("/laporan/keuangan/export", kuRole, h.Laporan.Export)
 
 	setupLeadRoutes(protected, h, store, userService)
+	setupBroadcastRoutes(protected, h, store, userService)
 
 	// Master data API (all authenticated)
 	api := protected.Group("/api")
@@ -829,4 +836,38 @@ func GetAppURL(appPort string, appEnv string) string {
 		return "https://yourdomain.com"
 	}
 	return fmt.Sprintf("http://localhost:%s", appPort)
+}
+
+// BroadcastRoles may create and send WhatsApp broadcasts. CS sends without
+// approval; settings and removing a number from the opt-out list are for
+// super_admin.
+var BroadcastRoles = []string{"cs", "super_admin"}
+
+func setupBroadcastRoutes(protected fiber.Router, h Handlers, store *session.Store, userService *services.UserService) {
+	if h.Broadcast == nil {
+		return
+	}
+	role := middlewares.RoleRequired(store, userService, BroadcastRoles...)
+	admin := middlewares.RoleRequired(store, userService, "super_admin")
+	b := h.Broadcast
+	protected.Get("/broadcast", role, b.Index)
+	protected.Get("/broadcast/baru", role, b.Baru)
+	protected.Post("/broadcast", role, b.Buat)
+	protected.Post("/broadcast/pratinjau", role, b.Pratinjau)
+	protected.Get("/broadcast/pengaturan", role, b.HalamanPengaturan)
+	protected.Post("/broadcast/pengaturan", admin, b.SimpanPengaturan)
+	protected.Post("/broadcast/optout", role, b.TambahOptout)
+	protected.Post("/broadcast/optout/hapus", admin, b.HapusOptout)
+	protected.Get("/broadcast/:id", role, b.Show)
+	protected.Post("/broadcast/:id", role, b.Ubah)
+	protected.Post("/broadcast/:id/hapus", role, b.Hapus)
+	protected.Get("/broadcast/:id/media", role, b.Media)
+	protected.Post("/broadcast/:id/media", role, b.UnggahMedia)
+	protected.Post("/broadcast/:id/media/hapus", role, b.HapusMedia)
+	protected.Post("/broadcast/:id/tes", role, b.KirimTes)
+	protected.Post("/broadcast/:id/jadwalkan", role, b.Jadwalkan)
+	protected.Post("/broadcast/:id/jeda", role, b.Jeda)
+	protected.Post("/broadcast/:id/lanjutkan", role, b.Lanjutkan)
+	protected.Post("/broadcast/:id/batalkan", role, b.Batalkan)
+	protected.Post("/broadcast/:id/kirim-ulang", role, b.KirimUlang)
 }

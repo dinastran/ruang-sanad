@@ -79,8 +79,12 @@ type SapaService struct {
 	nomor   sapaPetaNomor
 	// webhookAktif: SAPA_GOWA_WEBHOOK_SECRET is set, so replies arrive.
 	webhookAktif bool
-	izin         *IzinService // nil = balasan tidak dibaca sebagai izin/ucapan
+	izin         *IzinService     // nil = balasan tidak dibaca sebagai izin/ucapan
+	broadcast    BroadcastBalasan // nil = balasan tidak dicatat untuk broadcast
 }
+
+// SetBroadcast records replies from this number for the Broadcast menu.
+func (s *SapaService) SetBroadcast(b BroadcastBalasan) { s.broadcast = b }
 
 func NewSapaService(q *queries.Querier, riayah *RiayahSantriService, outbox *AdminKelasOutboxService) *SapaService {
 	s := &SapaService{querier: q, riayah: riayah, outbox: outbox, now: time.Now, rnd: rand.New(rand.NewSource(time.Now().UnixNano())), log: slog.Default()}

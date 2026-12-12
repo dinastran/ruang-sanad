@@ -145,6 +145,7 @@
 		{ href: "/app/leads/followups", label: "Follow-up", group: "leads-followups", category: "CRM", section: "Lead", show: canApproveFollowup, icon: Send },
 		{ href: "/app/leads/dashboard", label: "Analisis CRM", group: "leads-dashboard", category: "CRM", section: "Analisis", show: canLeads, icon: ChartPie },
 		{ href: "/app/leads/laporan", label: "Laporan Leads", group: "leads-laporan", category: "CRM", section: "Analisis", show: canLeads, icon: ChartColumn },
+		{ href: "/app/broadcast", label: "Broadcast WhatsApp", group: "broadcast", category: "CRM", section: "Broadcast", show: isCS, icon: Megaphone },
 		{ href: "/app/leads/sumber", label: "Sumber Lead", group: "leads-sumber", category: "CRM", section: "Akuisisi", show: canLeads, icon: Megaphone },
 		{ href: "/app/leads/program", label: "Program", group: "leads-program", category: "CRM", section: "Akuisisi", show: canLeads, icon: CalendarRange },
 		{ href: "/app/leads/link-pendaftaran", label: "Link Pendaftaran", group: "leads-link", category: "CRM", section: "Akuisisi", show: canLeads, icon: Link2 },
@@ -220,6 +221,7 @@
 		if (path.startsWith("/app/leads/link-pendaftaran")) return "leads-link";
 		if (path.startsWith("/app/leads/iklan")) return "leads-iklan";
 		if (path.startsWith("/app/leads/meta-capi")) return "leads-capi";
+		if (path.startsWith("/app/broadcast")) return "broadcast";
 		if (path.startsWith("/app/affiliate")) return "affiliate-saya";
 		if (path === "/app/leads" || path === "/app/leads/") return leadOverview(new URLSearchParams(window.location.search)) ? "leads" : "leads-daftar";
 		if (path.startsWith("/app/leads")) return "leads-daftar"; // detail lead
