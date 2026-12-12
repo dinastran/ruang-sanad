@@ -163,6 +163,21 @@ type Broadcast struct {
 	SelesaiAt       sql.NullTime
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+	AiTokenID       sql.NullInt64
+	Persetujuan     string
+	DiajukanAt      sql.NullTime
+	DisetujuiOleh   sql.NullInt64
+	DisetujuiAt     sql.NullTime
+	DitolakAlasan   string
+	RangkaianID     sql.NullInt64
+	LangkahKe       int64
+	JedaHari        int64
+}
+
+type BroadcastNomorTe struct {
+	UserID    int64
+	Phone     string
+	UpdatedAt time.Time
 }
 
 type BroadcastOptout struct {
@@ -197,6 +212,9 @@ type BroadcastPenerima struct {
 	TerkirimAt  sql.NullTime
 	DibalasAt   sql.NullTime
 	UpdatedAt   time.Time
+	SiapAt      sql.NullTime
+	TahapAwal   string
+	StatusAwal  string
 }
 
 type BroadcastPengaturan struct {
@@ -209,6 +227,18 @@ type BroadcastPengaturan struct {
 	TeksStop     string
 	UpdatedBy    sql.NullInt64
 	UpdatedAt    time.Time
+}
+
+type BroadcastRangkaian struct {
+	ID                  int64
+	Judul               string
+	BerhentiDibalas     int64
+	BerhentiPindahTahap int64
+	BerhentiClosing     int64
+	DibuatOleh          sql.NullInt64
+	AiTokenID           sql.NullInt64
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
 }
 
 type CatatanRiayah struct {

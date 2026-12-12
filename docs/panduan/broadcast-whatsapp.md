@@ -144,6 +144,18 @@ Perubahan berlaku langsung, termasuk untuk broadcast yang sedang berjalan.
 
 ---
 
+## Broadcast yang dibuat AI lewat MCP
+
+Token MCP milik role CS atau Admin yang punya izin tulis bisa merencanakan broadcast: menulis copy dan variasinya, memilih penerima dengan filter yang sama seperti di form (sumber, program, tahap, status, label, gender, santri, peserta program), mengatur jadwal, melampirkan media yang sudah pernah diunggah, dan membuat rangkaian follow-up berjenjang. Tidak ada yang perlu diatur di server; tool muncul sendiri setelah deploy.
+
+Yang perlu diketahui tim:
+
+1. **Draf AI tidak pernah terkirim sendiri.** Yang diajukan AI berstatus **Menunggu persetujuan** di menu Broadcast. Buka draf itu, periksa penerima, isi, lampiran, dan jadwal, lalu klik **Setujui dan jadwalkan** atau **Tolak** (alasan boleh diisi supaya AI bisa memperbaikinya). Nama token dan pengguna yang membuatnya tampil di halaman itu.
+2. **Rangkaian follow-up.** Satu rangkaian berisi 2 sampai 8 langkah ke penerima yang sama, misalnya hari ke-0, ke-2, dan ke-5. Penerima ditentukan dari filter langkah 1 saat disetujui. Langkah berikutnya dikirim sekian hari setelah langkah sebelumnya benar-benar terkirim ke orang itu, dan berhenti untuk orang yang membalas, pindah tahap atau status lead, sudah closing, atau membalas STOP (sesuai pilihan di rangkaian). Satu klik **Setujui** di langkah mana pun menjadwalkan seluruh rangkaian; **Hapus rangkaian** menghapus semua langkah yang masih draf.
+3. **Yang tidak bisa dilakukan AI:** menyetujui broadcast, melanjutkan broadcast yang dijeda, mengirim ulang yang gagal, mengubah jeda, batas harian, jam kirim, atau teks STOP, dan mengeluarkan nomor dari daftar berhenti. AI boleh menjeda atau membatalkan broadcast yang sedang berjalan bila diminta.
+4. **Kirim tes lewat AI** hanya ke nomor tes milik pemilik token, yaitu nomor terakhir yang ia pakai di tombol **Kirim tes** dashboard, maksimal 10 kali per jam. Pemilik token perlu mengirim tes sekali dari dashboard supaya nomornya tersimpan.
+5. Semua pemanggilan tool tercatat di audit AI dengan nama token.
+
 ## Perawatan rutin
 
 - **Ganti API key sebelum 90 hari.** Buat key baru di GOWA, ganti di `GOWA_BROADCAST_DEVICES`, lalu restart. Broadcast yang sempat dijeda karena key habis bisa dilanjutkan dengan tombol **Lanjutkan**.

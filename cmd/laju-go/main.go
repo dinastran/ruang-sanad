@@ -241,6 +241,7 @@ func main() {
 	aiAgentService.SetLayananOnboarding(onboardingService, jadwalService)
 	aiAgentService.SetLayananSapa(sapaService)
 	aiAgentService.SetLayananTodo(todoService, izinService, adminKelasOutbox, raporService)
+	aiAgentService.SetLayananBroadcast(broadcastService)
 	leadProgramService := services.NewLeadProgramService(querier)
 	guruHandler := handlers.NewGuruHandler(guruService, pertemuanService, riayahService, sessionStore, inertiaService, notificationService).WithRiayahSantri(riayahSantriService).WithBeranda(services.NewGuruBerandaService(querier, tsiService))
 	pertemuanHandler := handlers.NewPertemuanHandler(guruService, pertemuanService, jadwalPertemuanService, sessionStore, inertiaService)

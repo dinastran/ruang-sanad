@@ -58,6 +58,8 @@ type BroadcastInput struct {
 	KecualikanHari int64           `json:"kecualikan_hari"`
 	// MulaiAt: "YYYY-MM-DDTHH:MM" in WIB; empty = as soon as possible.
 	MulaiAt string `json:"mulai_at"`
+	// JedaHari: follow-up steps only; days after the previous step.
+	JedaHari int64 `json:"jeda_hari"`
 }
 
 type BroadcastPratinjau struct {
@@ -85,6 +87,12 @@ type BroadcastRingkas struct {
 	Jumlah     int64            `json:"jumlah"`
 	PerStatus  map[string]int64 `json:"per_status"`
 	Dibalas    int64            `json:"dibalas"`
+	// AI: dibuat lewat MCP. Persetujuan: '' | menunggu | ditolak.
+	AI          bool   `json:"ai"`
+	Persetujuan string `json:"persetujuan"`
+	RangkaianID int64  `json:"rangkaian_id"`
+	LangkahKe   int64  `json:"langkah_ke"`
+	JedaHari    int64  `json:"jeda_hari"`
 }
 
 type BroadcastDetail struct {
@@ -97,6 +105,87 @@ type BroadcastDetail struct {
 	MediaMime      string          `json:"media_mime"`
 	MediaUkuran    int64           `json:"media_ukuran"`
 	MulaiInput     string          `json:"mulai_input"`
+	// AITokenNama: name of the MCP token that created it ('' = made by a person).
+	AITokenNama   string                  `json:"ai_token_nama"`
+	DiajukanAt    string                  `json:"diajukan_at"`
+	DisetujuiOleh string                  `json:"disetujui_oleh"`
+	DisetujuiAt   string                  `json:"disetujui_at"`
+	DitolakAlasan string                  `json:"ditolak_alasan"`
+	Rangkaian     *BroadcastRangkaianInfo `json:"rangkaian"`
+}
+
+// BroadcastBerhenti: when a follow-up sequence stops for one recipient.
+type BroadcastBerhenti struct {
+	Dibalas     bool `json:"dibalas"`
+	PindahTahap bool `json:"pindah_tahap"`
+	Closing     bool `json:"closing"`
+}
+
+// BroadcastRangkaianInfo describes the follow-up sequence of a broadcast.
+type BroadcastRangkaianInfo struct {
+	ID       int64              `json:"id"`
+	Judul    string             `json:"judul"`
+	Berhenti BroadcastBerhenti  `json:"berhenti"`
+	Langkah  []BroadcastRingkas `json:"langkah"`
+}
+
+// BroadcastLangkahInput is one step of a follow-up sequence.
+type BroadcastLangkahInput struct {
+	// JedaHari: days after the previous step reached the same person (step 1 ignores it).
+	JedaHari int64    `json:"jeda_hari"`
+	Varian   []string `json:"varian"`
+	// MediaDariBroadcastID copies the attachment of an earlier broadcast.
+	MediaDariBroadcastID int64 `json:"media_dari_broadcast_id"`
+}
+
+// BroadcastRangkaianInput creates a follow-up sequence: same audience, device
+// and settings; step 1 starts at MulaiAt.
+type BroadcastRangkaianInput struct {
+	Judul          string                  `json:"judul"`
+	DeviceID       string                  `json:"device_id"`
+	Filter         BroadcastFilter         `json:"filter"`
+	SertakanStop   bool                    `json:"sertakan_stop"`
+	KecualikanHari int64                   `json:"kecualikan_hari"`
+	MulaiAt        string                  `json:"mulai_at"`
+	Berhenti       BroadcastBerhenti       `json:"berhenti"`
+	Langkah        []BroadcastLangkahInput `json:"langkah"`
+}
+
+// BroadcastPembuat says who creates a broadcast: a person, optionally through
+// an MCP token (AI). AI-made broadcasts wait for a human approval.
+type BroadcastPembuat struct {
+	UserID  int64
+	TokenID int64
+}
+
+// BroadcastMedia is an attachment already uploaded with an earlier broadcast.
+type BroadcastMedia struct {
+	BroadcastID int64  `json:"broadcast_id"`
+	Judul       string `json:"judul"`
+	Jenis       string `json:"jenis"`
+	Nama        string `json:"nama"`
+	Mime        string `json:"mime"`
+	Ukuran      int64  `json:"ukuran"`
+	CreatedAt   string `json:"created_at"`
+}
+
+// BroadcastVarianLaporan is the result of one message variation.
+type BroadcastVarianLaporan struct {
+	VarianKe int64  `json:"varian_ke"`
+	Teks     string `json:"teks"`
+	Total    int64  `json:"total"`
+	Terkirim int64  `json:"terkirim"`
+	Dibalas  int64  `json:"dibalas"`
+}
+
+// BroadcastLaporan is the outcome of one broadcast for planning the next one.
+type BroadcastLaporan struct {
+	BroadcastRingkas
+	PerVarian    []BroadcastVarianLaporan `json:"per_varian"`
+	AlasanGagal  map[string]int64         `json:"alasan_dilewati_gagal"`
+	PenerimaLead int64                    `json:"penerima_lead_terkirim"`
+	BayarSetelah int64                    `json:"lead_bayar_terverifikasi_setelahnya"`
+	Closing      int64                    `json:"lead_closing_setelahnya"`
 }
 
 type BroadcastPenerima struct {

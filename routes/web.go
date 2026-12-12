@@ -866,6 +866,8 @@ func setupBroadcastRoutes(protected fiber.Router, h Handlers, store *session.Sto
 	protected.Post("/broadcast/:id/media/hapus", role, b.HapusMedia)
 	protected.Post("/broadcast/:id/tes", role, b.KirimTes)
 	protected.Post("/broadcast/:id/jadwalkan", role, b.Jadwalkan)
+	protected.Post("/broadcast/:id/setujui", role, b.Setujui)
+	protected.Post("/broadcast/:id/tolak", role, b.Tolak)
 	protected.Post("/broadcast/:id/jeda", role, b.Jeda)
 	protected.Post("/broadcast/:id/lanjutkan", role, b.Lanjutkan)
 	protected.Post("/broadcast/:id/batalkan", role, b.Batalkan)

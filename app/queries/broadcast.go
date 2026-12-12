@@ -232,12 +232,14 @@ func (q *Queries) BroadcastReferensi(ctx context.Context) (models.BroadcastRefer
 // --- Broadcast -----------------------------------------------------------------
 
 const broadcastCols = `id, judul, device_id, status, varian, media_jenis, media_path, media_nama, media_mime, media_ukuran,
-	filter, sertakan_stop, kecualikan_hari, mulai_at, jumlah_penerima, dibuat_oleh, dijadwalkan_oleh, selesai_at, created_at, updated_at`
+	filter, sertakan_stop, kecualikan_hari, mulai_at, jumlah_penerima, dibuat_oleh, dijadwalkan_oleh, selesai_at, created_at, updated_at,
+	ai_token_id, persetujuan, diajukan_at, disetujui_oleh, disetujui_at, ditolak_alasan, rangkaian_id, langkah_ke, jeda_hari`
 
 func scanBroadcast(row interface{ Scan(...any) error }) (Broadcast, error) {
 	var b Broadcast
 	err := row.Scan(&b.ID, &b.Judul, &b.DeviceID, &b.Status, &b.Varian, &b.MediaJenis, &b.MediaPath, &b.MediaNama, &b.MediaMime, &b.MediaUkuran,
-		&b.Filter, &b.SertakanStop, &b.KecualikanHari, &b.MulaiAt, &b.JumlahPenerima, &b.DibuatOleh, &b.DijadwalkanOleh, &b.SelesaiAt, &b.CreatedAt, &b.UpdatedAt)
+		&b.Filter, &b.SertakanStop, &b.KecualikanHari, &b.MulaiAt, &b.JumlahPenerima, &b.DibuatOleh, &b.DijadwalkanOleh, &b.SelesaiAt, &b.CreatedAt, &b.UpdatedAt,
+		&b.AiTokenID, &b.Persetujuan, &b.DiajukanAt, &b.DisetujuiOleh, &b.DisetujuiAt, &b.DitolakAlasan, &b.RangkaianID, &b.LangkahKe, &b.JedaHari)
 	return b, err
 }
 
@@ -251,9 +253,12 @@ func (q *Queries) GetBroadcast(ctx context.Context, id int64) (Broadcast, error)
 
 func (q *Queries) CreateBroadcast(ctx context.Context, b Broadcast) (int64, error) {
 	res, err := q.db.ExecContext(ctx, `INSERT INTO broadcasts (judul, device_id, status, varian, media_jenis, media_path, media_nama, media_mime, media_ukuran,
-		filter, sertakan_stop, kecualikan_hari, mulai_at, dibuat_oleh, created_at, updated_at) VALUES (?, ?, 'draf', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		filter, sertakan_stop, kecualikan_hari, mulai_at, dibuat_oleh, created_at, updated_at,
+		ai_token_id, persetujuan, diajukan_at, rangkaian_id, langkah_ke, jeda_hari)
+		VALUES (?, ?, 'draf', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		b.Judul, b.DeviceID, b.Varian, b.MediaJenis, b.MediaPath, b.MediaNama, b.MediaMime, b.MediaUkuran,
-		b.Filter, b.SertakanStop, b.KecualikanHari, b.MulaiAt, b.DibuatOleh, b.CreatedAt, b.UpdatedAt)
+		b.Filter, b.SertakanStop, b.KecualikanHari, b.MulaiAt, b.DibuatOleh, b.CreatedAt, b.UpdatedAt,
+		b.AiTokenID, b.Persetujuan, b.DiajukanAt, b.RangkaianID, b.LangkahKe, b.JedaHari)
 	if err != nil {
 		return 0, err
 	}
@@ -263,8 +268,8 @@ func (q *Queries) CreateBroadcast(ctx context.Context, b Broadcast) (int64, erro
 // UpdateBroadcastDraft changes a draft only (status 'draf').
 func (q *Queries) UpdateBroadcastDraft(ctx context.Context, b Broadcast) (int64, error) {
 	res, err := q.db.ExecContext(ctx, `UPDATE broadcasts SET judul = ?, device_id = ?, varian = ?, filter = ?, sertakan_stop = ?,
-		kecualikan_hari = ?, mulai_at = ?, updated_at = ? WHERE id = ? AND status = 'draf'`,
-		b.Judul, b.DeviceID, b.Varian, b.Filter, b.SertakanStop, b.KecualikanHari, b.MulaiAt, b.UpdatedAt, b.ID)
+		kecualikan_hari = ?, mulai_at = ?, jeda_hari = ?, updated_at = ? WHERE id = ? AND status = 'draf'`,
+		b.Judul, b.DeviceID, b.Varian, b.Filter, b.SertakanStop, b.KecualikanHari, b.MulaiAt, b.JedaHari, b.UpdatedAt, b.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -363,7 +368,9 @@ func (q *Queries) ListBroadcasts(ctx context.Context, limit int64) ([]Broadcast,
 	crow.Close()
 	args = []any{}
 	cond = inInt("b.id", ids, &args)
-	prow, err := q.db.QueryContext(ctx, `SELECT b.id, COALESCE(u.name, '') FROM broadcasts b LEFT JOIN users u ON u.id = b.dibuat_oleh WHERE 1 = 1`+cond, args...)
+	prow, err := q.db.QueryContext(ctx, `SELECT b.id, COALESCE(u.name, '') || CASE WHEN b.ai_token_id IS NOT NULL
+		THEN ' lewat AI (' || COALESCE(t.nama, 'token dihapus') || ')' ELSE '' END
+		FROM broadcasts b LEFT JOIN users u ON u.id = b.dibuat_oleh LEFT JOIN ai_tokens t ON t.id = b.ai_token_id WHERE 1 = 1`+cond, args...)
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
@@ -383,18 +390,21 @@ func (q *Queries) ListBroadcasts(ctx context.Context, limit int64) ([]Broadcast,
 
 func (q *Queries) InsertBroadcastPenerima(ctx context.Context, p BroadcastPenerima) error {
 	_, err := q.db.ExecContext(ctx, `INSERT INTO broadcast_penerima (broadcast_id, phone, nama, program, jenis, lead_id, santri_id, order_id,
-		urutan, varian_ke, isi, status, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'antre', ?)`,
-		p.BroadcastID, p.Phone, p.Nama, p.Program, p.Jenis, p.LeadID, p.SantriID, p.OrderID, p.Urutan, p.VarianKe, p.Isi, p.UpdatedAt)
+		urutan, varian_ke, isi, status, updated_at, siap_at, tahap_awal, status_awal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'antre', ?, ?, ?, ?)`,
+		p.BroadcastID, p.Phone, p.Nama, p.Program, p.Jenis, p.LeadID, p.SantriID, p.OrderID, p.Urutan, p.VarianKe, p.Isi, p.UpdatedAt,
+		p.SiapAt, p.TahapAwal, p.StatusAwal)
 	return err
 }
 
 const penerimaCols = `id, broadcast_id, phone, nama, program, jenis, lead_id, santri_id, order_id, urutan, varian_ke, isi, status,
-	percobaan, kunci, request_id, wa_message_id, alasan, jeda_detik, dicoba_at, terkirim_at, dibalas_at, updated_at`
+	percobaan, kunci, request_id, wa_message_id, alasan, jeda_detik, dicoba_at, terkirim_at, dibalas_at, updated_at,
+	siap_at, tahap_awal, status_awal`
 
 func scanPenerima(row interface{ Scan(...any) error }) (BroadcastPenerima, error) {
 	var p BroadcastPenerima
 	err := row.Scan(&p.ID, &p.BroadcastID, &p.Phone, &p.Nama, &p.Program, &p.Jenis, &p.LeadID, &p.SantriID, &p.OrderID, &p.Urutan, &p.VarianKe, &p.Isi, &p.Status,
-		&p.Percobaan, &p.Kunci, &p.RequestID, &p.WaMessageID, &p.Alasan, &p.JedaDetik, &p.DicobaAt, &p.TerkirimAt, &p.DibalasAt, &p.UpdatedAt)
+		&p.Percobaan, &p.Kunci, &p.RequestID, &p.WaMessageID, &p.Alasan, &p.JedaDetik, &p.DicobaAt, &p.TerkirimAt, &p.DibalasAt, &p.UpdatedAt,
+		&p.SiapAt, &p.TahapAwal, &p.StatusAwal)
 	return p, err
 }
 
@@ -475,9 +485,10 @@ func (q *Queries) FinishBroadcasts(ctx context.Context, now time.Time) (int64, e
 }
 
 // BroadcastDevicesWithWork lists devices of running broadcasts that still have queued recipients.
-func (q *Queries) BroadcastDevicesWithWork(ctx context.Context) ([]string, error) {
+func (q *Queries) BroadcastDevicesWithWork(ctx context.Context, now time.Time) ([]string, error) {
 	rows, err := q.db.QueryContext(ctx, `SELECT DISTINCT b.device_id FROM broadcasts b WHERE b.status = 'berjalan'
-		AND EXISTS (SELECT 1 FROM broadcast_penerima p WHERE p.broadcast_id = b.id AND p.status = 'antre') ORDER BY b.device_id`)
+		AND EXISTS (SELECT 1 FROM broadcast_penerima p WHERE p.broadcast_id = b.id AND p.status = 'antre'
+			AND (p.siap_at IS NULL OR p.siap_at <= ?)) ORDER BY b.device_id`, now.UTC())
 	if err != nil {
 		return nil, err
 	}
@@ -526,9 +537,10 @@ func (q *Queries) CountBroadcastAntreDevice(ctx context.Context, deviceID string
 
 // NextBroadcastPenerima returns the next queued recipient of a device: the
 // oldest running broadcast first, then the shuffled order.
-func (q *Queries) NextBroadcastPenerima(ctx context.Context, deviceID string) (BroadcastPenerima, error) {
+func (q *Queries) NextBroadcastPenerima(ctx context.Context, deviceID string, now time.Time) (BroadcastPenerima, error) {
 	return scanPenerima(q.db.QueryRowContext(ctx, `SELECT `+prefixCols("p.", penerimaCols)+` FROM broadcast_penerima p JOIN broadcasts b ON b.id = p.broadcast_id
-		WHERE b.device_id = ? AND b.status = 'berjalan' AND p.status = 'antre' ORDER BY b.mulai_at, b.id, p.urutan, p.id LIMIT 1`, deviceID))
+		WHERE b.device_id = ? AND b.status = 'berjalan' AND p.status = 'antre' AND (p.siap_at IS NULL OR p.siap_at <= ?)
+		ORDER BY b.mulai_at, b.id, p.urutan, p.id LIMIT 1`, deviceID, now.UTC()))
 }
 
 func prefixCols(prefix, cols string) string {

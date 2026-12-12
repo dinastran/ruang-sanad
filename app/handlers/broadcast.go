@@ -259,7 +259,7 @@ func (h *BroadcastHandler) KirimTes(c *fiber.Ctx) error {
 	if err := c.BodyParser(&in); err != nil {
 		return h.done(c, fmt.Errorf("%w: data tidak terbaca", services.ErrBroadcastInvalid), "", path)
 	}
-	state, err := h.bc.KirimTes(c.UserContext(), id, in.Nomor, in.Nama)
+	state, err := h.bc.KirimTes(c.UserContext(), id, in.Nomor, in.Nama, userID(c))
 	if err != nil {
 		return h.done(c, err, "", path)
 	}
@@ -277,6 +277,33 @@ func (h *BroadcastHandler) Jadwalkan(c *fiber.Ctx) error {
 	}
 	n, err := h.bc.Jadwalkan(c.UserContext(), id, userID(c))
 	return h.done(c, err, fmt.Sprintf("Broadcast dijadwalkan untuk %d penerima", n), path)
+}
+
+// Setujui approves a broadcast (or follow-up sequence) that the AI submitted
+// and schedules it; the AI itself can never do this.
+func (h *BroadcastHandler) Setujui(c *fiber.Ctx) error {
+	id, path, err := broadcastID(c)
+	if err != nil {
+		return h.done(c, err, "", path)
+	}
+	n, err := h.bc.Setujui(c.UserContext(), id, userID(c))
+	return h.done(c, err, fmt.Sprintf("Disetujui dan dijadwalkan untuk %d penerima", n), path)
+}
+
+// Tolak rejects an AI submission with an optional reason; the draft stays so
+// the AI (or a person) can fix and resubmit it.
+func (h *BroadcastHandler) Tolak(c *fiber.Ctx) error {
+	id, path, err := broadcastID(c)
+	if err != nil {
+		return h.done(c, err, "", path)
+	}
+	var in struct {
+		Alasan string `json:"alasan"`
+	}
+	if err := c.BodyParser(&in); err != nil {
+		return h.done(c, fmt.Errorf("%w: data tidak terbaca", services.ErrBroadcastInvalid), "", path)
+	}
+	return h.done(c, h.bc.Tolak(c.UserContext(), id, in.Alasan, userID(c)), "Pengajuan ditolak; draf tidak dikirim", path)
 }
 
 func (h *BroadcastHandler) Jeda(c *fiber.Ctx) error {
