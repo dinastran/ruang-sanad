@@ -155,7 +155,7 @@ func (q *Queries) CreateRegistrationLink(ctx context.Context, arg CreateRegistra
 }
 
 const getLeadByPhone = `-- name: GetLeadByPhone :one
-SELECT id, wa_chat_id, phone, wa_name, nama, usia, domisili, jenis_kelamin, paket_kode, kelas_kode, waktu_belajar, riwayat_belajar, belajar_dimana, untuk_siapa, stage, status, lost_reason, followup_permission, source, assigned_user_id, payment_amount, payment_info_sent_at, proof_received_at, verified_at, verified_by, converted_at, converted_by, santri_id, needs_review, last_inbound_at, last_outbound_at, last_analyzed_message_id, created_at, updated_at, jadwal_kode, lead_source_id, lead_source_by, program_id FROM leads WHERE phone = ? ORDER BY updated_at DESC, id DESC LIMIT 1
+SELECT id, wa_chat_id, phone, wa_name, nama, usia, domisili, jenis_kelamin, paket_kode, kelas_kode, waktu_belajar, riwayat_belajar, belajar_dimana, untuk_siapa, stage, status, lost_reason, followup_permission, source, assigned_user_id, payment_amount, payment_info_sent_at, proof_received_at, verified_at, verified_by, converted_at, converted_by, santri_id, needs_review, last_inbound_at, last_outbound_at, last_analyzed_message_id, created_at, updated_at, jadwal_kode, lead_source_id, lead_source_by, program_id, priority_dismissed_at, priority_dismissed_reason, spam_at, handoff_at, handoff_reason, handoff_summary, handoff_resolved_at FROM leads WHERE phone = ? ORDER BY updated_at DESC, id DESC LIMIT 1
 `
 
 func (q *Queries) GetLeadByPhone(ctx context.Context, phone string) (Lead, error) {
@@ -200,6 +200,13 @@ func (q *Queries) GetLeadByPhone(ctx context.Context, phone string) (Lead, error
 		&i.LeadSourceID,
 		&i.LeadSourceBy,
 		&i.ProgramID,
+		&i.PriorityDismissedAt,
+		&i.PriorityDismissedReason,
+		&i.SpamAt,
+		&i.HandoffAt,
+		&i.HandoffReason,
+		&i.HandoffSummary,
+		&i.HandoffResolvedAt,
 	)
 	return i, err
 }
