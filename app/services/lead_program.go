@@ -164,7 +164,13 @@ func (s *LeadProgramService) List() ([]models.LeadProgram, error) {
 			if err != nil {
 				return nil, err
 			}
-			p.JumlahSesi = int64(len(sesi))
+			// Sessions of the batch now open for registration (all when the
+			// program takes every batch).
+			for _, x := range sesi {
+				if p.ProdukBatchID == 0 || x.BatchID == p.ProdukBatchID {
+					p.JumlahSesi++
+				}
+			}
 			if p.ProdukID > 0 {
 				peserta, err := s.querier.ListProgramPeserta(ctx, p.ProdukID, p.ProdukBatchID)
 				if err != nil {
@@ -219,17 +225,94 @@ func (s *LeadProgramService) SetSources(programID int64, sourceIDs []int64) erro
 	return tx.Commit()
 }
 
-// Detail is the program page: sessions, participants and their attendance.
+// Detail is the program page: sessions, participants and their attendance,
+// for one batch of the program's product at a time.
 type ProgramDetail struct {
 	Program models.LeadProgram      `json:"program"`
 	Sesi    []models.ProgramSesi    `json:"sesi"`
 	Peserta []models.ProgramPeserta `json:"peserta"`
 	Kelas   []models.ProgramKelas   `json:"kelas"`
+	// Batches are the tabs (empty when the product has no batches); BatchID
+	// is the batch shown (0 = no batch).
+	Batches []models.ProgramBatch `json:"batches"`
+	BatchID int64                 `json:"batch_id"`
 	// MenungguVerifikasi: proofs uploaded, waiting for staff verification.
 	MenungguVerifikasi []models.ProgramMenungguVerifikasi `json:"menunggu_verifikasi"`
 }
 
+// Detail shows the default batch: the program's registration batch, else the
+// newest batch.
 func (s *LeadProgramService) Detail(id int64) (*ProgramDetail, error) {
+	return s.DetailBatch(id, -1)
+}
+
+// filterPesertaBatch keeps the participants whose order is in one batch.
+func filterPesertaBatch(all []models.ProgramPeserta, batchID int64) []models.ProgramPeserta {
+	out := make([]models.ProgramPeserta, 0, len(all))
+	for _, x := range all {
+		if x.BatchID == batchID {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// pesertaBatch lists a short program's participants of one batch (0 = orders
+// without a batch).
+func pesertaBatch(ctx context.Context, q *queries.Querier, p *models.LeadProgram, batchID int64) ([]models.ProgramPeserta, error) {
+	if p.ProdukID <= 0 {
+		return []models.ProgramPeserta{}, nil
+	}
+	all, err := q.ListProgramPeserta(ctx, p.ProdukID, 0)
+	if err != nil {
+		return nil, err
+	}
+	return filterPesertaBatch(all, batchID), nil
+}
+
+// programBatches builds the batch tabs of a short program: the product's
+// batches, plus "Tanpa batch" (and any other batch id) when sessions or
+// participants use it. Returns the tabs and the batch to show.
+func programBatches(p *models.LeadProgram, batches []models.ProgramBatch, sesi []models.ProgramSesi, peserta []models.ProgramPeserta, want int64) ([]models.ProgramBatch, int64) {
+	if len(batches) == 0 {
+		return []models.ProgramBatch{}, 0
+	}
+	n := len(batches) // the product's own batches come first
+	idx := map[int64]int{}
+	for i := range batches {
+		idx[batches[i].ID] = i
+	}
+	tab := func(id int64) *models.ProgramBatch {
+		i, ok := idx[id]
+		if !ok {
+			nama := "Tanpa batch"
+			if id != 0 {
+				nama = fmt.Sprintf("Batch lain (%d)", id)
+			}
+			batches = append(batches, models.ProgramBatch{ID: id, Nama: nama})
+			i = len(batches) - 1
+			idx[id] = i
+		}
+		return &batches[i]
+	}
+	for _, x := range sesi {
+		tab(x.BatchID).JumlahSesi++
+	}
+	for _, x := range peserta {
+		tab(x.BatchID).JumlahPeserta++
+	}
+	if _, ok := idx[want]; ok && want >= 0 {
+		return batches, want
+	}
+	if _, ok := idx[p.ProdukBatchID]; ok && p.ProdukBatchID > 0 {
+		return batches, p.ProdukBatchID
+	}
+	// Newest dated batch of the product (tabs are oldest first).
+	return batches, batches[n-1].ID
+}
+
+// DetailBatch is the program page for one batch (batchID < 0 = default).
+func (s *LeadProgramService) DetailBatch(id, batchID int64) (*ProgramDetail, error) {
 	ctx := context.Background()
 	p, err := s.querier.GetLeadProgram(ctx, id)
 	if err != nil {
@@ -245,23 +328,38 @@ func (s *LeadProgramService) Detail(id int64) (*ProgramDetail, error) {
 			p.SumberIDs = append(p.SumberIDs, sid)
 		}
 	}
-	d := &ProgramDetail{Program: *p, Sesi: []models.ProgramSesi{}, Peserta: []models.ProgramPeserta{}, Kelas: []models.ProgramKelas{}}
-	if d.Sesi, err = s.querier.ListProgramSesi(ctx, id); err != nil {
+	d := &ProgramDetail{Program: *p, Sesi: []models.ProgramSesi{}, Peserta: []models.ProgramPeserta{}, Kelas: []models.ProgramKelas{}, Batches: []models.ProgramBatch{}}
+	allSesi, err := s.querier.ListProgramSesi(ctx, id)
+	if err != nil {
 		return nil, err
 	}
-	if p.ProdukID > 0 {
-		if d.Peserta, err = s.querier.ListProgramPeserta(ctx, p.ProdukID, p.ProdukBatchID); err != nil {
+	if p.Jenis == LeadProgramJenisProgram && p.ProdukID > 0 {
+		batches, err := s.querier.ListProgramBatches(ctx, p.ProdukID)
+		if err != nil {
 			return nil, err
 		}
-	}
-	if p.Jenis == LeadProgramJenisProgram && p.ProdukID > 0 {
+		all, err := s.querier.ListProgramPeserta(ctx, p.ProdukID, 0)
+		if err != nil {
+			return nil, err
+		}
+		d.Batches, d.BatchID = programBatches(p, batches, allSesi, all, batchID)
 		// Place new participants first, so the page always shows classes.
-		kelas, rows, peserta, err := s.syncKelas(ctx, p)
+		// Class quotas count this batch only.
+		kelas, rows, peserta, err := s.syncKelas(ctx, p, d.BatchID)
 		if err != nil {
 			return nil, err
 		}
 		d.Kelas, d.Peserta = kelas, peserta
 		applyKelas(d.Peserta, rows)
+	} else if p.ProdukID > 0 {
+		if d.Peserta, err = s.querier.ListProgramPeserta(ctx, p.ProdukID, p.ProdukBatchID); err != nil {
+			return nil, err
+		}
+	}
+	for _, x := range allSesi {
+		if x.BatchID == d.BatchID {
+			d.Sesi = append(d.Sesi, x)
+		}
 	}
 	if d.MenungguVerifikasi, err = s.querier.ListProgramMenungguVerifikasi(ctx, id); err != nil {
 		return nil, err
@@ -290,9 +388,15 @@ func (s *LeadProgramService) Detail(id int64) (*ProgramDetail, error) {
 	if err != nil {
 		return nil, err
 	}
+	shown := map[int64]bool{}
+	for _, x := range d.Sesi {
+		shown[x.ID] = true
+	}
 	byOrder := map[int64][]int64{}
 	for _, k := range hadir {
-		byOrder[k.OrderID] = append(byOrder[k.OrderID], k.SesiID)
+		if shown[k.SesiID] {
+			byOrder[k.OrderID] = append(byOrder[k.OrderID], k.SesiID)
+		}
 	}
 	for i := range d.Peserta {
 		if h := byOrder[d.Peserta[i].OrderID]; h != nil {
@@ -325,9 +429,29 @@ func normalizeSesi(r *models.ProgramSesiRequest) error {
 
 func dupSesiErr(err error, ke int64) error {
 	if err != nil && strings.Contains(err.Error(), "UNIQUE") {
-		return fmt.Errorf("sesi ke-%d sudah ada", ke)
+		return fmt.Errorf("sesi ke-%d sudah ada di batch ini", ke)
 	}
 	return err
+}
+
+// checkSesiBatch accepts 0 (no batch) or a batch of the program's product.
+func (s *LeadProgramService) checkSesiBatch(ctx context.Context, p *models.LeadProgram, batchID int64) error {
+	if batchID == 0 {
+		return nil
+	}
+	if batchID < 0 || p.ProdukID <= 0 {
+		return errors.New("batch tidak dikenal untuk program ini")
+	}
+	batches, err := s.querier.ListProgramBatches(ctx, p.ProdukID)
+	if err != nil {
+		return err
+	}
+	for _, b := range batches {
+		if b.ID == batchID {
+			return nil
+		}
+	}
+	return errors.New("batch tidak dikenal untuk program ini")
 }
 
 func (s *LeadProgramService) CreateSesi(programID int64, r models.ProgramSesiRequest) (int64, error) {
@@ -342,6 +466,9 @@ func (s *LeadProgramService) CreateSesi(programID int64, r models.ProgramSesiReq
 	if err := normalizeSesi(&r); err != nil {
 		return 0, err
 	}
+	if err := s.checkSesiBatch(ctx, p, r.BatchID); err != nil {
+		return 0, err
+	}
 	raw := make([]byte, 9)
 	if _, err := rand.Read(raw); err != nil {
 		return 0, err
@@ -352,11 +479,25 @@ func (s *LeadProgramService) CreateSesi(programID int64, r models.ProgramSesiReq
 
 func (s *LeadProgramService) UpdateSesi(id int64, r models.ProgramSesiRequest) error {
 	ctx := context.Background()
-	if _, err := s.querier.GetProgramSesi(ctx, id); err != nil {
+	sesi, err := s.querier.GetProgramSesi(ctx, id)
+	if err != nil {
 		return errors.New("sesi tidak ditemukan")
 	}
 	if err := normalizeSesi(&r); err != nil {
 		return err
+	}
+	if r.BatchID != sesi.BatchID {
+		// Attendance belongs to the old batch's participants.
+		if sesi.Hadir > 0 {
+			return errors.New("sesi ini sudah punya data kehadiran, jadi batch-nya tidak bisa dipindah")
+		}
+		p, err := s.querier.GetLeadProgram(ctx, sesi.ProgramID)
+		if err != nil {
+			return err
+		}
+		if err := s.checkSesiBatch(ctx, p, r.BatchID); err != nil {
+			return err
+		}
 	}
 	return dupSesiErr(s.querier.UpdateProgramSesi(ctx, id, r), r.Ke)
 }
@@ -381,7 +522,7 @@ func (s *LeadProgramService) SetHadir(sesiID, orderID int64, hadir bool) (int64,
 	if err != nil {
 		return 0, errors.New("sesi tidak ditemukan")
 	}
-	if err := s.ensurePeserta(ctx, sesi.ProgramID, orderID); err != nil {
+	if err := s.ensurePeserta(ctx, sesi, orderID); err != nil {
 		return 0, err
 	}
 	if !hadir {
@@ -391,12 +532,13 @@ func (s *LeadProgramService) SetHadir(sesiID, orderID int64, hadir bool) (int64,
 	return sesi.ProgramID, err
 }
 
-func (s *LeadProgramService) ensurePeserta(ctx context.Context, programID, orderID int64) error {
-	p, err := s.querier.GetLeadProgram(ctx, programID)
+// ensurePeserta checks that the order is a participant of the session's batch.
+func (s *LeadProgramService) ensurePeserta(ctx context.Context, sesi *models.ProgramSesi, orderID int64) error {
+	p, err := s.querier.GetLeadProgram(ctx, sesi.ProgramID)
 	if err != nil {
 		return err
 	}
-	peserta, err := s.querier.ListProgramPeserta(ctx, p.ProdukID, p.ProdukBatchID)
+	peserta, err := pesertaBatch(ctx, s.querier, p, sesi.BatchID)
 	if err != nil {
 		return err
 	}
@@ -405,7 +547,7 @@ func (s *LeadProgramService) ensurePeserta(ctx context.Context, programID, order
 			return nil
 		}
 	}
-	return errors.New("peserta tidak ditemukan di program ini")
+	return errors.New("peserta tidak ditemukan di batch sesi ini")
 }
 
 // --- Public attendance link ----------------------------------------------------
@@ -493,7 +635,8 @@ func (s *LeadProgramService) Hadir(token, noWA string) (*HadirHasil, error) {
 	if err != nil {
 		return nil, err
 	}
-	peserta, err := s.querier.ListProgramPeserta(ctx, p.ProdukID, p.ProdukBatchID)
+	// Only participants of the session's batch can check in.
+	peserta, err := pesertaBatch(ctx, s.querier, p, sesi.BatchID)
 	if err != nil {
 		return nil, err
 	}
@@ -670,7 +813,8 @@ func (s *LeadService) DaftarkanPeserta(ctx context.Context, leadID, actorID int6
 		if err := q.UpsertProgramPesertaKelas(ctx, p.ID, orderID, jk, 0, "auto", now); err != nil {
 			return err
 		}
-		pesertaProgram, err := q.ListProgramPeserta(ctx, p.ProdukID, p.ProdukBatchID)
+		// The new order is in the program's registration batch.
+		pesertaProgram, err := pesertaBatch(ctx, q, p, p.ProdukBatchID)
 		if err != nil {
 			return err
 		}

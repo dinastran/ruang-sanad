@@ -22,7 +22,8 @@
 		sumber_ids: number[];
 	}
 	interface Kelas { id: number; jenis_kelamin: "L" | "P"; urutan: number; nama: string; pengajar: string; zoom_url: string; jumlah: number }
-	interface Sesi { id: number; ke: number; judul: string; tanggal: string; jam_mulai: string; token: string; hadir: number }
+	interface Sesi { id: number; batch_id: number; ke: number; judul: string; tanggal: string; jam_mulai: string; token: string; hadir: number }
+	interface Batch { id: number; nama: string; mulai: string; is_aktif: boolean; jumlah_sesi: number; jumlah_peserta: number }
 	interface Peserta { order_id: number; order_no: string; nama: string; no_wa: string; tanggal: string; lead_id: number; lead_status: string; hadir: number[]; jenis_kelamin: "" | "L" | "P"; kelas_id: number; kelas_manual: boolean; bukti_payment_id: number }
 	interface Menunggu { lead_id: number; nama: string; phone: string; jenis_kelamin: string; payment_id: number; amount: number; diunggah: string; perlu_tinjau: boolean }
 	interface Produk { id: number; nama: string; harga: number; is_aktif: boolean; batches: { id: number; nama: string }[] }
@@ -32,6 +33,8 @@
 		sesi: Sesi[];
 		peserta: Peserta[];
 		kelas?: Kelas[];
+		batches?: Batch[];
+		batch_id?: number;
 		menunggu_verifikasi?: Menunggu[];
 		sources: { id: number; nama: string; is_aktif: boolean }[];
 		produk: Produk[];
@@ -69,24 +72,36 @@
 		router.put(`/app/leads/program/${program.id}/sumber`, { sumber_ids: sumber }, opts());
 	}
 
+	// --- Batches: sessions, classes counts and participants are per batch ---
+	let batches = $derived(props.batches ?? []);
+	let batchID = $derived(props.batch_id ?? 0);
+	let batchAktif = $derived(batches.find((b) => b.id === batchID));
+	// Every action reopens the page on the same batch tab.
+	let qBatch = $derived(`batch=${batchID}`);
+	const batchURL = (id: number) => `/app/leads/program/${program.id}?batch=${id}`;
+	const fmtMulai = (t: string) => {
+		const d = new Date(t + "T00:00:00");
+		return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
+	};
+
 	// --- Sessions ---
-	let sesiForm = $state<{ id: number; ke: number; tanggal: string; jam_mulai: string; judul: string } | null>(null);
+	let sesiForm = $state<{ id: number; batch_id: number; ke: number; tanggal: string; jam_mulai: string; judul: string } | null>(null);
 	function newSesi() {
 		const ke = sesi.reduce((m, s) => Math.max(m, s.ke), 0) + 1;
-		sesiForm = { id: 0, ke, tanggal: "", jam_mulai: sesi[sesi.length - 1]?.jam_mulai ?? "", judul: "" };
+		sesiForm = { id: 0, batch_id: batchID, ke, tanggal: "", jam_mulai: sesi[sesi.length - 1]?.jam_mulai ?? "", judul: "" };
 	}
 	function saveSesi(e: Event) {
 		e.preventDefault();
 		if (!sesiForm) return;
 		busy = true;
-		const data = { ke: Number(sesiForm.ke), tanggal: sesiForm.tanggal, jam_mulai: sesiForm.jam_mulai, judul: sesiForm.judul };
-		if (sesiForm.id) router.put(`/app/leads/program/sesi/${sesiForm.id}?program=${program.id}`, data, opts(() => (sesiForm = null)));
+		const data = { batch_id: Number(sesiForm.batch_id), ke: Number(sesiForm.ke), tanggal: sesiForm.tanggal, jam_mulai: sesiForm.jam_mulai, judul: sesiForm.judul };
+		if (sesiForm.id) router.put(`/app/leads/program/sesi/${sesiForm.id}?program=${program.id}&${qBatch}`, data, opts(() => (sesiForm = null)));
 		else router.post(`/app/leads/program/${program.id}/sesi`, data, opts(() => (sesiForm = null)));
 	}
 	function hapusSesi(s: Sesi) {
 		if (!confirm(`Hapus sesi ke-${s.ke}? Link absensinya tidak berlaku lagi.`)) return;
 		busy = true;
-		router.delete(`/app/leads/program/sesi/${s.id}?program=${program.id}`, opts());
+		router.delete(`/app/leads/program/sesi/${s.id}?program=${program.id}&${qBatch}`, opts());
 	}
 	const linkSesi = (s: Sesi) => `${window.location.origin}/hadir/${s.token}`;
 	let tersalin = $state<number | null>(null);
@@ -105,9 +120,12 @@
 	};
 
 	// --- Participants & attendance (toggled in place with fetch) ---
-	// svelte-ignore state_referenced_locally
-	let hadir = $state<Record<string, boolean>>(Object.fromEntries((props.peserta ?? []).flatMap((p) => p.hadir.map((sid) => [`${p.order_id}:${sid}`, true]))));
+	let hadir = $state<Record<string, boolean>>({});
 	let peserta = $derived(props.peserta ?? []);
+	// Reload the grid whenever the server sends participants (e.g. another batch tab).
+	$effect.pre(() => {
+		hadir = Object.fromEntries(peserta.flatMap((p) => p.hadir.map((sid) => [`${p.order_id}:${sid}`, true])));
+	});
 	const totalHadir = (p: Peserta) => sesi.filter((s) => hadir[`${p.order_id}:${s.id}`]).length;
 	const hadirSesi = (s: Sesi) => peserta.filter((p) => hadir[`${p.order_id}:${s.id}`]).length;
 	async function toggleHadir(p: Peserta, s: Sesi) {
@@ -129,7 +147,7 @@
 	function tawarkan(p: Peserta) {
 		if (!confirm(`Buka lagi lead ${p.nama} di Tahsin Reguler untuk ditawari kelas reguler?`)) return;
 		busy = true;
-		router.post(`/app/leads/${p.lead_id}/tawarkan-reguler?program=${program.id}`, {}, opts());
+		router.post(`/app/leads/${p.lead_id}/tawarkan-reguler?program=${program.id}&${qBatch}`, {}, opts());
 	}
 
 	// --- Classes (ikhwan/akhwat, auto-filled up to kapasitas_kelas) ---
@@ -143,16 +161,23 @@
 	const kelasById = (id: number) => kelas.find((k) => k.id === id);
 	const hadirSesiTampil = (s: Sesi) => pesertaTampil.filter((p) => hadir[`${p.order_id}:${s.id}`]).length;
 	let kelasForm = $state<{ id: number; pengajar: string; zoom_url: string } | null>(null);
+	// A new batch tab starts unfiltered, with no form open.
+	$effect.pre(() => {
+		void batchID;
+		filterKelas = "semua";
+		sesiForm = null;
+		kelasForm = null;
+	});
 	function saveKelas(e: Event) {
 		e.preventDefault();
 		if (!kelasForm) return;
 		busy = true;
-		router.put(`/app/leads/program/kelas/${kelasForm.id}?program=${program.id}`, { pengajar: kelasForm.pengajar, zoom_url: kelasForm.zoom_url }, opts(() => (kelasForm = null)));
+		router.put(`/app/leads/program/kelas/${kelasForm.id}?program=${program.id}&${qBatch}`, { pengajar: kelasForm.pengajar, zoom_url: kelasForm.zoom_url }, opts(() => (kelasForm = null)));
 	}
 	function hapusKelas(k: Kelas) {
 		if (!confirm(`Hapus ${k.nama}? Kelas ini kosong.`)) return;
 		busy = true;
-		router.delete(`/app/leads/program/kelas/${k.id}?program=${program.id}`, opts(() => (filterKelas = "semua")));
+		router.delete(`/app/leads/program/kelas/${k.id}?program=${program.id}&${qBatch}`, opts(() => (filterKelas = "semua")));
 	}
 	const nilaiKelas = (p: Peserta) => (p.kelas_id ? `k:${p.kelas_id}` : p.jenis_kelamin ? `auto:${p.jenis_kelamin}` : "");
 	function pindahKelas(p: Peserta, nilai: string) {
@@ -160,7 +185,7 @@
 		const [jenis, val] = nilai.split(":");
 		const body = jenis === "k" ? { kelas_id: Number(val) } : { jenis_kelamin: val, kelas_id: 0 };
 		busy = true;
-		router.put(`/app/leads/program/${program.id}/peserta/${p.order_id}/kelas`, body, opts());
+		router.put(`/app/leads/program/${program.id}/peserta/${p.order_id}/kelas?${qBatch}`, body, opts());
 	}
 	let tersalinZoom = $state<number | null>(null);
 	async function salinZoom(k: Kelas) {
@@ -297,16 +322,41 @@
 				{/if}
 			</section>
 
+			{#if batches.length}
+				<nav class={panel + " p-4 sm:p-5"} aria-labelledby="batch-title">
+					<h2 id="batch-title" class={h2}>Batch</h2>
+					<p class="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">Sesi, link absensi, kuota kelas, dan kehadiran di bawah ini hanya untuk batch yang dipilih.</p>
+					<div class="mt-3 flex gap-2 overflow-x-auto pb-1">
+						{#each batches as b (b.id)}
+							{@const aktif = b.id === batchID}
+							<a href={batchURL(b.id)} use:inertia={{ preserveScroll: true }} aria-current={aktif ? "page" : undefined}
+								class="flex min-w-[9.5rem] shrink-0 flex-col rounded-lg border px-3 py-2 text-left transition-colors {aktif ? 'border-brand-600 bg-brand-700 text-white dark:border-gold-500 dark:bg-gold-500 dark:text-neutral-950' : 'border-neutral-200 text-neutral-800 hover:bg-neutral-50 dark:border-white/10 dark:text-neutral-200 dark:hover:bg-white/[0.04]'}">
+								<span class="flex items-center gap-1.5 text-sm font-semibold">{b.nama}{#if b.id === program.produk_batch_id && b.id > 0}<span class="rounded-full px-1.5 py-px text-[10px] font-medium {aktif ? 'bg-white/20' : 'bg-brand-500/10 text-brand-800 dark:text-brand-300'}">Pendaftaran</span>{/if}</span>
+								<span class="text-xs tabular-nums {aktif ? 'opacity-85' : 'text-neutral-500'}">{b.mulai ? `Mulai ${fmtMulai(b.mulai)} · ` : ""}{b.jumlah_sesi} sesi · {b.jumlah_peserta} peserta</span>
+							</a>
+						{/each}
+					</div>
+				</nav>
+			{/if}
+
 			<section class={panel + " p-4 sm:p-5"} aria-labelledby="sesi-title">
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<div>
-						<h2 id="sesi-title" class={h2}>Sesi & link absensi</h2>
+						<h2 id="sesi-title" class={h2}>Sesi & link absensi{#if batchAktif}<span class="text-sm font-normal text-neutral-500"> · {batchAktif.nama}</span>{/if}</h2>
 						<p class="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">Bagikan link di chat Zoom. Link aktif 30 menit sebelum jam mulai sampai 3 jam sesudahnya; peserta mengisi nomor WhatsApp pendaftaran.</p>
 					</div>
 					{#if props.can_edit && !sesiForm}<button type="button" class={btnGhost} onclick={newSesi}><Plus size={14} /> Sesi</button>{/if}
 				</div>
 				{#if sesiForm}
 					<form class="mt-3 grid gap-3 rounded-lg bg-neutral-50 p-3 sm:grid-cols-[5rem_1fr_7rem_2fr_auto] sm:items-end dark:bg-white/[0.03]" onsubmit={saveSesi}>
+						{#if batches.length}
+							<label class={lbl + " sm:col-span-5"}>Batch
+								<select class={field + " mt-1 sm:max-w-xs"} bind:value={sesiForm.batch_id}>
+									{#each batches as b (b.id)}<option value={b.id}>{b.nama}</option>{/each}
+								</select>
+								{#if sesiForm.id && Number(sesiForm.batch_id) !== batchID}<span class="mt-1 block font-normal text-amber-700 dark:text-amber-400">Sesi dipindah ke {batches.find((b) => b.id === Number(sesiForm?.batch_id))?.nama}; nomor sesinya harus belum dipakai di batch itu.</span>{/if}
+							</label>
+						{/if}
 						<label class={lbl}>Sesi ke<input type="number" min="1" class={field + " mt-1"} bind:value={sesiForm.ke} required /></label>
 						<label class={lbl}>Tanggal<input type="date" class={field + " mt-1"} bind:value={sesiForm.tanggal} required /></label>
 						<label class={lbl}>Jam mulai (WIB)<input type="time" class={field + " mt-1"} bind:value={sesiForm.jam_mulai} /></label>
@@ -315,7 +365,7 @@
 					</form>
 				{/if}
 				{#if sesi.length === 0}
-					<p class="mt-3 rounded-lg border border-dashed border-neutral-300 px-4 py-6 text-center text-sm text-neutral-500 dark:border-white/10">Belum ada sesi. Tambahkan sesi untuk tiap tanggal Zoom.</p>
+					<p class="mt-3 rounded-lg border border-dashed border-neutral-300 px-4 py-6 text-center text-sm text-neutral-500 dark:border-white/10">Belum ada sesi{batchAktif ? ` di ${batchAktif.nama}` : ""}. Tambahkan sesi untuk tiap tanggal Zoom.</p>
 				{:else}
 					<ul class="mt-3 divide-y divide-neutral-100 dark:divide-white/[0.05]">
 						{#each sesi as s (s.id)}
@@ -329,7 +379,7 @@
 									<button type="button" class={btnGhost + " h-8 text-xs"} onclick={() => salin(s)}>{#if tersalin === s.id}<Check size={13} /> Tersalin{:else}<Copy size={13} /> Salin link{/if}</button>
 									<a href={linkSesi(s)} target="_blank" rel="noopener noreferrer" class={btnGhost + " h-8 px-2"} aria-label={`Buka link absensi sesi ${s.ke}`}><ExternalLink size={13} /></a>
 									{#if props.can_edit}
-										<button type="button" class={btnGhost + " h-8 px-2"} aria-label={`Ubah sesi ${s.ke}`} onclick={() => (sesiForm = { id: s.id, ke: s.ke, tanggal: s.tanggal, jam_mulai: s.jam_mulai, judul: s.judul })}><Pencil size={13} /></button>
+										<button type="button" class={btnGhost + " h-8 px-2"} aria-label={`Ubah sesi ${s.ke}`} onclick={() => (sesiForm = { id: s.id, batch_id: s.batch_id, ke: s.ke, tanggal: s.tanggal, jam_mulai: s.jam_mulai, judul: s.judul })}><Pencil size={13} /></button>
 										{#if s.hadir === 0}<button type="button" class={btnGhost + " h-8 px-2 !text-red-600"} aria-label={`Hapus sesi ${s.ke}`} disabled={busy} onclick={() => hapusSesi(s)}><Trash2 size={13} /></button>{/if}
 									{/if}
 								</div>
@@ -341,7 +391,7 @@
 
 			<section class={panel + " p-4 sm:p-5"} aria-labelledby="kelas-title">
 				<h2 id="kelas-title" class={h2}>Kelas</h2>
-				<p class="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">Peserta otomatis dipisah ikhwan/akhwat, maks. {kapasitas} per kelas. Kelas berikutnya dibuka saat kelas sebelumnya penuh; peserta yang sudah punya kelas tidak dipindah otomatis.</p>
+				<p class="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">Peserta otomatis dipisah ikhwan/akhwat, maks. {kapasitas} per kelas. Kelas berikutnya dibuka saat kelas sebelumnya penuh; peserta yang sudah punya kelas tidak dipindah otomatis.{#if batches.length} Jumlah peserta dihitung per batch{batchAktif ? ` (${batchAktif.nama})` : ""}; pengajar dan link Zoom berlaku untuk semua batch.{/if}</p>
 				{#if tanpaKelas.length}
 					<div class="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-900 dark:text-amber-200">
 						<TriangleAlert size={16} class="shrink-0" aria-hidden="true" />
@@ -392,8 +442,8 @@
 
 			<section class={panel + " overflow-hidden"} aria-labelledby="peserta-title">
 				<div class="p-4 sm:p-5">
-					<h2 id="peserta-title" class={h2}>Peserta & kehadiran <span class="text-sm font-normal text-neutral-500">({peserta.length})</span></h2>
-					<p class="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">Peserta = pesanan aktif produk {program.produk_nama || "program"}{program.batch_nama ? ` (${program.batch_nama})` : ""}: dari tombol Daftarkan peserta di lead, atau dicatat manual di <a href="/app/produk-crm/orders" use:inertia class="underline">Pesanan Produk</a>. Centang untuk koreksi kehadiran.</p>
+					<h2 id="peserta-title" class={h2}>Peserta & kehadiran <span class="text-sm font-normal text-neutral-500">({peserta.length}){batchAktif ? ` · ${batchAktif.nama}` : ""}</span></h2>
+					<p class="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">Peserta = pesanan aktif produk {program.produk_nama || "program"}{batchAktif ? ` (${batchAktif.nama})` : ""}: dari tombol Daftarkan peserta di lead, atau dicatat manual di <a href="/app/produk-crm/orders" use:inertia class="underline">Pesanan Produk</a>. Centang untuk koreksi kehadiran.</p>
 					{#if peserta.length && (kelas.length || tanpaKelas.length)}
 						<div class="mt-3 flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Filter kelas">
 							<button type="button" class={chip(filterKelas === "semua")} onclick={() => (filterKelas = "semua")}>Semua <span class="tabular-nums opacity-75">{peserta.length}</span></button>
@@ -405,7 +455,7 @@
 					{/if}
 				</div>
 				{#if peserta.length === 0}
-					<p class="border-t border-neutral-100 px-4 py-8 text-center text-sm text-neutral-500 dark:border-white/[0.05]">Belum ada peserta.</p>
+					<p class="border-t border-neutral-100 px-4 py-8 text-center text-sm text-neutral-500 dark:border-white/[0.05]">Belum ada peserta{batchAktif ? ` di ${batchAktif.nama}` : ""}.</p>
 				{:else}
 					<div class="overflow-x-auto border-t border-neutral-100 dark:border-white/[0.05]">
 						<table class="w-full text-sm">
