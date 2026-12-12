@@ -286,6 +286,16 @@ func (s *SapaService) TerimaWebhook(ctx context.Context, raw []byte) (SapaWebhoo
 	if text == "" {
 		return SapaWebhookResult{Alasan: "pesan kosong"}, nil
 	}
+	if !m.IsFromMe && s.broadcast != nil {
+		// Replies to a broadcast sent from this number (and STOP) are recorded too.
+		waktu := s.nowUTC()
+		if t, err := time.Parse(time.RFC3339, m.Timestamp); err == nil {
+			waktu = t.UTC()
+		}
+		if _, err := s.broadcast.CatatBalasan(ctx, phone, text, waktu); err != nil {
+			return SapaWebhookResult{}, err
+		}
+	}
 	santriID, err := s.santriByPhone(ctx, phone)
 	if err != nil {
 		return SapaWebhookResult{}, err

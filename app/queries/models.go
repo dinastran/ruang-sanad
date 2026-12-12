@@ -142,6 +142,75 @@ type Angkatan struct {
 	CreatedAt  time.Time
 }
 
+type Broadcast struct {
+	ID              int64
+	Judul           string
+	DeviceID        string
+	Status          string
+	Varian          string
+	MediaJenis      string
+	MediaPath       string
+	MediaNama       string
+	MediaMime       string
+	MediaUkuran     int64
+	Filter          string
+	SertakanStop    int64
+	KecualikanHari  int64
+	MulaiAt         sql.NullTime
+	JumlahPenerima  int64
+	DibuatOleh      sql.NullInt64
+	DijadwalkanOleh sql.NullInt64
+	SelesaiAt       sql.NullTime
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+type BroadcastOptout struct {
+	Phone       string
+	Sumber      string
+	Alasan      string
+	DicatatOleh sql.NullInt64
+	CreatedAt   time.Time
+}
+
+type BroadcastPenerima struct {
+	ID          int64
+	BroadcastID int64
+	Phone       string
+	Nama        string
+	Program     string
+	Jenis       string
+	LeadID      sql.NullInt64
+	SantriID    sql.NullInt64
+	OrderID     sql.NullInt64
+	Urutan      int64
+	VarianKe    int64
+	Isi         string
+	Status      string
+	Percobaan   int64
+	Kunci       string
+	RequestID   string
+	WaMessageID string
+	Alasan      string
+	JedaDetik   int64
+	DicobaAt    sql.NullTime
+	TerkirimAt  sql.NullTime
+	DibalasAt   sql.NullTime
+	UpdatedAt   time.Time
+}
+
+type BroadcastPengaturan struct {
+	ID           int64
+	JedaMinDetik int64
+	JedaMaxDetik int64
+	BatasHarian  int64
+	JamMulai     string
+	JamSelesai   string
+	TeksStop     string
+	UpdatedBy    sql.NullInt64
+	UpdatedAt    time.Time
+}
+
 type CatatanRiayah struct {
 	ID           int64
 	GuruID       sql.NullInt64

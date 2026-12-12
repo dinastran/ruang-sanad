@@ -1,0 +1,381 @@
+<script lang="ts">
+	import { inertia, router } from "@inertiajs/svelte";
+	import { onDestroy, untrack } from "svelte";
+	import AppLayout from "@layouts/AppLayout.svelte";
+	import type { Flash, User } from "@lib/types";
+	import { Toast } from "@lib/notifications/toast";
+	import { getCSRFToken } from "@lib/utils/csrf";
+	import { STAGE_LABELS, STATUS_LABELS } from "@lib/leads";
+	import {
+		BROADCAST_STATUS, PENERIMA_STATUS, JENIS_LABEL, MEDIA_LABEL, SANTRI_STATUS, statusClass, rapikanFilter,
+		type BroadcastDetail, type Penerima, type Pengaturan, type Perangkat, type Referensi, type Pratinjau, type Opsi,
+	} from "@lib/broadcast";
+	import { ArrowLeft, Plus, Trash2, Users, Paperclip, Send, CalendarClock, Pause, Play, X, RotateCcw, Save } from "lucide-svelte";
+
+	interface Props {
+		user?: User; referensi: Referensi; perangkat: Perangkat[] | null; pengaturan: Pengaturan;
+		broadcast: BroadcastDetail | null; penerima?: Penerima[] | null; penerimaTotal?: number; filterStatus?: string; halaman?: number;
+	}
+	let props: Props = $props();
+	let b = $derived(props.broadcast);
+	let draf = $derived(!b || b.status === "draf");
+	let perangkat = $derived(props.perangkat ?? []);
+	let penerima = $derived(props.penerima ?? []);
+	let halaman = $derived(props.halaman ?? 1);
+	let totalHalaman = $derived(Math.max(1, Math.ceil((props.penerimaTotal ?? 0) / 50)));
+
+	// The form is seeded once; a save reloads the page with fresh props.
+	const awal = untrack(() => props.broadcast);
+	const deviceAwal = untrack(() => props.perangkat?.[0]?.device_id ?? "");
+	let form = $state({
+		judul: awal?.judul ?? "",
+		device_id: awal?.device_id ?? deviceAwal,
+		varian: awal?.varian?.length ? [...awal.varian] : ["Assalamu'alaikum Kak {nama},\n\n"],
+		filter: rapikanFilter(awal?.filter),
+		sertakan_stop: awal ? awal.sertakan_stop : true,
+		kecualikan_hari: awal?.kecualikan_hari ?? 7,
+		mulai_at: awal?.mulai_input ?? "",
+	});
+	let busy = $state(false);
+	let pratinjau = $state<Pratinjau | null>(null);
+	let pratinjauLoading = $state(false);
+	let pratinjauError = $state("");
+	let tes = $state({ nomor: "", nama: "" });
+	let berkas = $state<FileList | null>(null);
+
+	const input = "w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/30 dark:border-white/10 dark:bg-neutral-950 dark:text-neutral-100";
+	const card = "rounded-xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-neutral-900";
+	const label = "mb-1 block text-xs font-semibold text-neutral-600 dark:text-neutral-400";
+	const btn = "inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 disabled:opacity-50";
+	const btnUtama = `${btn} bg-brand-700 text-white hover:bg-brand-800 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400`;
+	const btnBiasa = `${btn} border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-white/[0.06]`;
+	const chip = (on: boolean) => `rounded-full border px-2.5 py-1 text-xs font-medium ${on ? "border-gold-500 bg-gold-100 text-neutral-900 dark:bg-gold-500/20 dark:text-gold-200" : "border-neutral-200 text-neutral-600 hover:bg-neutral-50 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/[0.06]"}`;
+
+	function toggle<T>(list: T[], v: T): T[] {
+		return list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
+	}
+
+	function post(url: string, data: Record<string, unknown> = {}, opts: Record<string, unknown> = {}) {
+		busy = true;
+		router.post(url, data as never, {
+			preserveScroll: true,
+			...opts,
+			onSuccess: (p: { props: Record<string, unknown> }) => {
+				const flash = p.props.flash as Flash | undefined;
+				if (flash?.error) Toast(flash.error, "error");
+				else if (flash?.success) Toast(flash.success, "success");
+			},
+			onFinish: () => (busy = false),
+		});
+	}
+
+	function simpan() {
+		const data = { ...form, varian: form.varian.map((v) => v.trim()).filter(Boolean) };
+		post(b ? `/app/broadcast/${b.id}` : "/app/broadcast", data);
+	}
+
+	async function cekPenerima() {
+		pratinjauLoading = true;
+		pratinjauError = "";
+		try {
+			const res = await fetch("/app/broadcast/pratinjau", {
+				method: "POST",
+				headers: { "Content-Type": "application/json", Accept: "application/json", "X-XSRF-TOKEN": getCSRFToken() },
+				body: JSON.stringify({ filter: form.filter, kecualikan_hari: form.kecualikan_hari }),
+			});
+			const body = await res.json().catch(() => ({}));
+			if (!res.ok) { pratinjau = null; pratinjauError = body.error ?? "Gagal menghitung penerima"; return; }
+			pratinjau = body as Pratinjau;
+		} catch {
+			pratinjauError = "Koneksi terputus, coba lagi";
+		} finally {
+			pratinjauLoading = false;
+		}
+	}
+
+	function unggah() {
+		const file = berkas?.[0];
+		if (!b || !file) return;
+		post(`/app/broadcast/${b.id}/media`, { file }, { forceFormData: true, onFinish: () => { busy = false; berkas = null; } });
+	}
+
+	function jadwalkan() {
+		if (!b) return;
+		const kapan = b.mulai_at ? `mulai ${b.mulai_at} WIB` : "secepatnya";
+		const jumlah = pratinjau ? `${pratinjau.total} penerima` : "semua penerima yang cocok";
+		if (!confirm(`Jadwalkan "${b.judul}" ke ${jumlah}, ${kapan}?\n\nPesan akan benar-benar terkirim lewat ${b.device_id}. Simpan draf dulu bila ada perubahan.`)) return;
+		post(`/app/broadcast/${b.id}/jadwalkan`);
+	}
+
+	function batalkan() {
+		if (!b || !confirm("Batalkan broadcast ini? Pesan yang belum terkirim tidak akan dikirim, dan ini tidak bisa diulang.")) return;
+		post(`/app/broadcast/${b.id}/batalkan`);
+	}
+
+	function hapusDraf() {
+		if (!b || !confirm("Hapus draf ini?")) return;
+		post(`/app/broadcast/${b.id}/hapus`);
+	}
+
+	function filterStatus(s: string, page = 1) {
+		if (!b) return;
+		const p = new URLSearchParams();
+		if (s) p.set("status", s);
+		if (page > 1) p.set("halaman", String(page));
+		router.get(`/app/broadcast/${b.id}?${p.toString()}`, {}, { preserveScroll: true, preserveState: true });
+	}
+
+	// Refresh progress while the queue is moving.
+	let timer: ReturnType<typeof setInterval> | undefined;
+	$effect(() => {
+		const aktif = b && (b.status === "berjalan" || b.status === "terjadwal");
+		if (aktif && !timer) timer = setInterval(() => router.reload({ only: ["broadcast", "penerima", "penerimaTotal", "perangkat"] }), 20000);
+		if (!aktif && timer) { clearInterval(timer); timer = undefined; }
+	});
+	onDestroy(() => timer && clearInterval(timer));
+
+	const ukuran = (n: number) => (n >= 1 << 20 ? `${(n / (1 << 20)).toFixed(1)} MB` : `${Math.ceil(n / 1024)} KB`);
+	const opsi = (l: Opsi[] | null | undefined) => l ?? [];
+	const n = (k: string) => b?.per_status?.[k] ?? 0;
+	let contohPesan = $derived(
+		(form.varian[0] ?? "").replaceAll("{nama}", "Fulan").replaceAll("{program}", "Tahsin Dasar") +
+			(form.sertakan_stop && props.pengaturan.teks_stop ? `\n\n${props.pengaturan.teks_stop}` : ""),
+	);
+</script>
+
+<svelte:head><title>{b ? b.judul : "Broadcast baru"} · Ruang Sanad</title></svelte:head>
+<AppLayout user={props.user}>
+	<div class="mx-auto max-w-5xl space-y-4 p-4 sm:p-6">
+		<a href="/app/broadcast" use:inertia class="inline-flex items-center gap-1 text-sm text-neutral-600 hover:underline dark:text-neutral-400"><ArrowLeft class="h-4 w-4" /> Semua broadcast</a>
+
+		<header class="flex flex-wrap items-center justify-between gap-3">
+			<h1 class="text-xl font-bold text-neutral-900 dark:text-white">{b ? b.judul : "Broadcast baru"}</h1>
+			{#if b}<span class="rounded-full px-2.5 py-1 text-xs font-semibold {statusClass(b.status)}">{BROADCAST_STATUS[b.status] ?? b.status}</span>{/if}
+		</header>
+
+		{#if draf}
+			<!-- Draft form -->
+			<section class="{card} space-y-3">
+				<div class="grid gap-3 sm:grid-cols-2">
+					<div>
+						<label class={label} for="judul">Judul (hanya terlihat di dashboard)</label>
+						<input id="judul" class={input} maxlength="120" bind:value={form.judul} placeholder="Promo Tahsin Januari" />
+					</div>
+					<div>
+						<label class={label} for="device">Kirim dari device</label>
+						<select id="device" class={input} bind:value={form.device_id}>
+							{#each perangkat as d (d.device_id)}<option value={d.device_id}>{d.label} ({d.terkirim_hari_ini}/{props.pengaturan.batas_harian} hari ini)</option>{/each}
+						</select>
+					</div>
+				</div>
+			</section>
+
+			<section class="{card} space-y-4">
+				<h2 class="flex items-center gap-2 font-semibold text-neutral-900 dark:text-white"><Users class="h-4 w-4" /> Penerima</h2>
+
+				<div class="space-y-2 rounded-lg border border-neutral-100 p-3 dark:border-white/5">
+					<label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" bind:checked={form.filter.lead.aktif} /> Lead</label>
+					{#if form.filter.lead.aktif}
+						<div class="space-y-2 pl-6 text-sm">
+							<div><span class={label}>Sumber lead (kosong = semua)</span>
+								<div class="flex flex-wrap gap-1.5">{#each opsi(props.referensi.sumber) as o (o.id)}<button type="button" class={chip(form.filter.lead.sumber_ids.includes(o.id))} onclick={() => (form.filter.lead.sumber_ids = toggle(form.filter.lead.sumber_ids, o.id))}>{o.nama}</button>{/each}</div></div>
+							<div><span class={label}>Program yang diminati (kosong = semua)</span>
+								<div class="flex flex-wrap gap-1.5">{#each opsi(props.referensi.program) as o (o.id)}<button type="button" class={chip(form.filter.lead.program_ids.includes(o.id))} onclick={() => (form.filter.lead.program_ids = toggle(form.filter.lead.program_ids, o.id))}>{o.nama}</button>{/each}</div></div>
+							<div><span class={label}>Tahap (kosong = semua)</span>
+								<div class="flex flex-wrap gap-1.5">{#each Object.entries(STAGE_LABELS).filter(([k]) => k !== "won") as [k, v] (k)}<button type="button" class={chip(form.filter.lead.tahap.includes(k))} onclick={() => (form.filter.lead.tahap = toggle(form.filter.lead.tahap, k))}>{v}</button>{/each}</div></div>
+							<div><span class={label}>Status (kosong = semua)</span>
+								<div class="flex flex-wrap gap-1.5">{#each ["open", "won", "lost"] as k (k)}<button type="button" class={chip(form.filter.lead.status.includes(k))} onclick={() => (form.filter.lead.status = toggle(form.filter.lead.status, k))}>{STATUS_LABELS[k]}</button>{/each}</div></div>
+							{#if opsi(props.referensi.label).length}
+								<div><span class={label}>Label (kosong = semua)</span>
+									<div class="flex flex-wrap gap-1.5">{#each opsi(props.referensi.label) as o (o.id)}<button type="button" class={chip(form.filter.lead.label_ids.includes(o.id))} onclick={() => (form.filter.lead.label_ids = toggle(form.filter.lead.label_ids, o.id))}>{o.nama}</button>{/each}</div></div>
+							{/if}
+							<div class="grid gap-2 sm:grid-cols-2">
+								<div><label class={label} for="lg">Jenis kelamin</label>
+									<select id="lg" class={input} bind:value={form.filter.lead.gender}><option value="">Semua</option><option value="L">Ikhwan</option><option value="P">Akhwat</option></select></div>
+								<div><label class={label} for="lc">Chat terakhir dalam (hari, 0 = kapan saja)</label>
+									<input id="lc" type="number" min="0" max="3650" class={input} bind:value={form.filter.lead.chat_hari} /></div>
+							</div>
+						</div>
+					{/if}
+				</div>
+
+				<div class="space-y-2 rounded-lg border border-neutral-100 p-3 dark:border-white/5">
+					<label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" bind:checked={form.filter.santri.aktif} /> Santri</label>
+					{#if form.filter.santri.aktif}
+						<div class="space-y-2 pl-6">
+							<div class="flex flex-wrap gap-1.5">{#each Object.entries(SANTRI_STATUS) as [k, v] (k)}<button type="button" class={chip(form.filter.santri.status.includes(k))} onclick={() => (form.filter.santri.status = toggle(form.filter.santri.status, k))}>{v}</button>{/each}</div>
+							<select class="{input} sm:w-56" aria-label="Jenis kelamin santri" bind:value={form.filter.santri.gender}><option value="">Ikhwan dan akhwat</option><option value="L">Ikhwan</option><option value="P">Akhwat</option></select>
+						</div>
+					{/if}
+				</div>
+
+				<div class="space-y-2 rounded-lg border border-neutral-100 p-3 dark:border-white/5">
+					<label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" bind:checked={form.filter.peserta.aktif} /> Peserta program</label>
+					{#if form.filter.peserta.aktif}
+						<div class="pl-6"><span class={label}>Program (kosong = semua program)</span>
+							<div class="flex flex-wrap gap-1.5">{#each opsi(props.referensi.program_pendek) as o (o.id)}<button type="button" class={chip(form.filter.peserta.program_ids.includes(o.id))} onclick={() => (form.filter.peserta.program_ids = toggle(form.filter.peserta.program_ids, o.id))}>{o.nama}</button>{/each}</div></div>
+					{/if}
+				</div>
+
+				<div class="grid gap-3 sm:grid-cols-2">
+					<div><label class={label} for="kh">Lewati nomor yang sudah dapat broadcast dalam (hari, 0 = tidak)</label>
+						<input id="kh" type="number" min="0" max="365" class={input} bind:value={form.kecualikan_hari} /></div>
+					<div class="flex items-end"><button type="button" class={btnBiasa} disabled={pratinjauLoading} onclick={cekPenerima}><Users class="h-4 w-4" /> {pratinjauLoading ? "Menghitung..." : "Cek penerima"}</button></div>
+				</div>
+
+				{#if pratinjauError}<p class="text-sm text-error">{pratinjauError}</p>{/if}
+				{#if pratinjau}
+					<div class="rounded-lg bg-neutral-50 p-3 text-sm dark:bg-white/[0.03]">
+						<p class="font-semibold text-neutral-900 dark:text-white">{pratinjau.total} penerima
+							{#if pratinjau.estimasi_hari > 1}<span class="font-normal text-neutral-600 dark:text-neutral-400"> · sekitar {pratinjau.estimasi_hari} hari kirim dengan batas harian</span>{/if}</p>
+						<p class="mt-1 text-xs text-neutral-600 dark:text-neutral-400">
+							{#each Object.entries(pratinjau.per_jenis ?? {}) as [k, v] (k)}{JENIS_LABEL[k] ?? k}: {v} · {/each}
+							Dilewati: {pratinjau.dobel} nomor ganda, {pratinjau.optout} minta berhenti atau tidak mau dihubungi, {pratinjau.baru_dikirim} baru dapat broadcast, {pratinjau.tanpa_nomor} tanpa nomor valid.
+						</p>
+						{#if pratinjau.contoh?.length}
+							<ul class="mt-2 space-y-0.5 text-xs text-neutral-700 dark:text-neutral-300">
+								{#each pratinjau.contoh as c (c.phone)}<li>{c.nama || "(tanpa nama)"} · {JENIS_LABEL[c.jenis]} · {c.program || "-"} · {c.phone}</li>{/each}
+							</ul>
+						{/if}
+					</div>
+				{/if}
+			</section>
+
+			<section class="{card} space-y-3">
+				<h2 class="font-semibold text-neutral-900 dark:text-white">Isi pesan</h2>
+				<p class="text-xs text-neutral-600 dark:text-neutral-400">
+					Pakai <code>{"{nama}"}</code> dan <code>{"{program}"}</code>. Tambahkan beberapa variasi; tiap penerima mendapat satu variasi secara acak dan dua penerima berurutan tidak mendapat variasi yang sama. Fakta (harga, tanggal) sebaiknya sama di semua variasi.
+				</p>
+				{#each form.varian as _, i (i)}
+					<div>
+						<div class="mb-1 flex items-center justify-between">
+							<span class={label}>Variasi {i + 1}</span>
+							{#if form.varian.length > 1}<button type="button" class="text-xs text-error hover:underline" onclick={() => (form.varian = form.varian.filter((_, j) => j !== i))}>Hapus</button>{/if}
+						</div>
+						<textarea class="{input} min-h-28" maxlength="4000" bind:value={form.varian[i]}></textarea>
+					</div>
+				{/each}
+				{#if form.varian.length < 5}<button type="button" class={btnBiasa} onclick={() => (form.varian = [...form.varian, ""])}><Plus class="h-4 w-4" /> Tambah variasi</button>{/if}
+				<label class="flex items-start gap-2 text-sm"><input type="checkbox" class="mt-0.5" bind:checked={form.sertakan_stop} />
+					<span>Tambahkan kalimat berhenti di akhir pesan: <em class="text-neutral-600 dark:text-neutral-400">{props.pengaturan.teks_stop}</em></span></label>
+				<div><span class={label}>Contoh hasil (variasi 1)</span>
+					<pre class="whitespace-pre-wrap rounded-lg bg-emerald-50 p-3 font-sans text-sm text-neutral-800 dark:bg-emerald-500/10 dark:text-neutral-100">{contohPesan}</pre></div>
+			</section>
+
+			<section class="{card} space-y-3">
+				<h2 class="flex items-center gap-2 font-semibold text-neutral-900 dark:text-white"><CalendarClock class="h-4 w-4" /> Jadwal</h2>
+				<div class="grid gap-3 sm:grid-cols-2">
+					<div><label class={label} for="mulai">Mulai kirim (WIB, kosong = secepatnya)</label>
+						<input id="mulai" type="datetime-local" class={input} bind:value={form.mulai_at} /></div>
+					<p class="self-end text-xs text-neutral-600 dark:text-neutral-400">Kiriman pertama mundur acak sampai 60 detik dari jam mulai, lalu tiap pesan berikutnya berjeda acak {props.pengaturan.jeda_min_detik}–{props.pengaturan.jeda_max_detik} detik (beda menit dan detik), hanya {props.pengaturan.jam_mulai}–{props.pengaturan.jam_selesai} WIB.</p>
+				</div>
+				<div class="flex flex-wrap gap-2">
+					<button type="button" class={btnUtama} disabled={busy} onclick={simpan}><Save class="h-4 w-4" /> {b ? "Simpan draf" : "Simpan dan lanjut"}</button>
+					{#if b}<button type="button" class="{btn} text-error hover:bg-error/10" disabled={busy} onclick={hapusDraf}><Trash2 class="h-4 w-4" /> Hapus draf</button>{/if}
+				</div>
+			</section>
+
+			{#if b}
+				<section class="{card} space-y-3">
+					<h2 class="flex items-center gap-2 font-semibold text-neutral-900 dark:text-white"><Paperclip class="h-4 w-4" /> Lampiran (opsional)</h2>
+					{#if b.media_jenis}
+						<div class="flex flex-wrap items-center gap-3 text-sm">
+							{#if b.media_jenis === "gambar"}<img src={`/app/broadcast/${b.id}/media`} alt="Lampiran" class="h-24 rounded-lg object-cover" />{/if}
+							<span>{MEDIA_LABEL[b.media_jenis]}: {b.media_nama} ({ukuran(b.media_ukuran)})</span>
+							<a class="text-xs underline" href={`/app/broadcast/${b.id}/media`} target="_blank" rel="noopener">Buka</a>
+							<button type="button" class="text-xs text-error hover:underline" disabled={busy} onclick={() => post(`/app/broadcast/${b!.id}/media/hapus`)}>Hapus lampiran</button>
+						</div>
+						<p class="text-xs text-neutral-600 dark:text-neutral-400">Isi pesan dikirim sebagai keterangan (caption) di bawah lampiran.</p>
+					{:else}
+						<p class="text-xs text-neutral-600 dark:text-neutral-400">Gambar JPG/PNG/WEBP maks 5 MB, video MP4, atau file PDF/DOC/XLS/PPT/TXT/CSV/ZIP maks 16 MB.</p>
+						<div class="flex flex-wrap items-center gap-2">
+							<input type="file" accept=".jpg,.jpeg,.png,.webp,.mp4,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.txt,.csv" bind:files={berkas} class="text-sm" />
+							<button type="button" class={btnBiasa} disabled={busy || !berkas?.length} onclick={unggah}>Unggah</button>
+						</div>
+					{/if}
+				</section>
+
+				<section class="{card} space-y-3">
+					<h2 class="flex items-center gap-2 font-semibold text-neutral-900 dark:text-white"><Send class="h-4 w-4" /> Kirim tes lalu jadwalkan</h2>
+					<p class="text-xs text-neutral-600 dark:text-neutral-400">Pesan tes memakai variasi 1 dan lampiran yang sudah tersimpan. Simpan draf dulu bila ada perubahan.</p>
+					<div class="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+						<input class={input} placeholder="Nomor WA tes, mis. 0812..." bind:value={tes.nomor} />
+						<input class={input} placeholder="Nama untuk {'{nama}'} (opsional)" bind:value={tes.nama} />
+						<button type="button" class={btnBiasa} disabled={busy || !tes.nomor.trim()} onclick={() => post(`/app/broadcast/${b!.id}/tes`, tes)}>Kirim tes</button>
+					</div>
+					<div class="border-t border-neutral-100 pt-3 dark:border-white/5">
+						<button type="button" class={btnUtama} disabled={busy} onclick={jadwalkan}><CalendarClock class="h-4 w-4" /> Jadwalkan broadcast</button>
+					</div>
+				</section>
+			{/if}
+		{:else if b}
+			<!-- Running / finished broadcast -->
+			<section class="{card} space-y-3">
+				<div class="grid gap-3 text-sm sm:grid-cols-4">
+					<div><div class={label}>Penerima</div><div class="text-lg font-bold">{b.jumlah}</div></div>
+					<div><div class={label}>Terkirim</div><div class="text-lg font-bold">{n("terkirim")}</div></div>
+					<div><div class={label}>Antre</div><div class="text-lg font-bold">{n("antre") + n("mengirim")}</div></div>
+					<div><div class={label}>Dibalas</div><div class="text-lg font-bold">{b.dibalas}</div></div>
+				</div>
+				{#if b.jumlah}
+					<div class="h-2 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/10">
+						<div class="h-full bg-emerald-500" style="width: {Math.round(((b.jumlah - n('antre') - n('mengirim')) / b.jumlah) * 100)}%"></div>
+					</div>
+				{/if}
+				<p class="text-xs text-neutral-600 dark:text-neutral-400">
+					Device {b.device_id} · {b.mulai_at ? `mulai ${b.mulai_at} WIB` : "mulai secepatnya"}{b.selesai_at ? ` · selesai ${b.selesai_at} WIB` : ""}{b.media_jenis ? ` · ${MEDIA_LABEL[b.media_jenis]} ${b.media_nama}` : ""}
+					{#if n("gagal") || n("tidak_pasti") || n("dilewati")}<br />Gagal {n("gagal")} · belum pasti {n("tidak_pasti")} · dilewati {n("dilewati")}{/if}
+				</p>
+				<div class="flex flex-wrap gap-2">
+					{#if b.status === "terjadwal" || b.status === "berjalan"}<button type="button" class={btnBiasa} disabled={busy} onclick={() => post(`/app/broadcast/${b!.id}/jeda`)}><Pause class="h-4 w-4" /> Jeda</button>{/if}
+					{#if b.status === "dijeda"}<button type="button" class={btnUtama} disabled={busy} onclick={() => post(`/app/broadcast/${b!.id}/lanjutkan`)}><Play class="h-4 w-4" /> Lanjutkan</button>{/if}
+					{#if b.status === "terjadwal" || b.status === "berjalan" || b.status === "dijeda"}<button type="button" class="{btn} text-error hover:bg-error/10" disabled={busy} onclick={batalkan}><X class="h-4 w-4" /> Batalkan</button>{/if}
+					{#if n("gagal") && b.status !== "dibatalkan"}<button type="button" class={btnBiasa} disabled={busy} onclick={() => post(`/app/broadcast/${b!.id}/kirim-ulang`)}><RotateCcw class="h-4 w-4" /> Kirim ulang {n("gagal")} yang gagal</button>{/if}
+				</div>
+				{#if n("tidak_pasti")}<p class="text-xs text-amber-700 dark:text-amber-300">Status "belum pasti" tidak dikirim ulang otomatis agar tidak dobel. Cek chat penerimanya di WhatsApp.</p>{/if}
+			</section>
+
+			<section class="{card} space-y-3">
+				<div class="flex flex-wrap gap-1.5">
+					<button type="button" class={chip(!props.filterStatus)} onclick={() => filterStatus("")}>Semua</button>
+					{#each Object.entries(PENERIMA_STATUS) as [k, v] (k)}{#if n(k)}<button type="button" class={chip(props.filterStatus === k)} onclick={() => filterStatus(k)}>{v} ({n(k)})</button>{/if}{/each}
+				</div>
+				<div class="overflow-x-auto">
+					<table class="w-full text-sm">
+						<thead class="text-left text-xs uppercase text-neutral-500"><tr><th class="py-2 pr-3">Penerima</th><th class="py-2 pr-3">Status</th><th class="py-2 pr-3">Waktu kirim</th><th class="py-2">Balasan</th></tr></thead>
+						<tbody class="divide-y divide-neutral-100 dark:divide-white/5">
+							{#each penerima as p (p.id)}
+								<tr>
+									<td class="py-2 pr-3">
+										{#if p.lead_id}<a href={`/app/leads/${p.lead_id}`} use:inertia class="font-medium hover:underline">{p.nama || p.phone}</a>{:else}<span class="font-medium">{p.nama || p.phone}</span>{/if}
+										<div class="text-xs text-neutral-500">{JENIS_LABEL[p.jenis]} · {p.program || "-"} · {p.phone} · variasi {p.varian_ke}</div>
+									</td>
+									<td class="py-2 pr-3"><span class="rounded-full px-2 py-0.5 text-xs font-semibold {statusClass(p.status)}">{PENERIMA_STATUS[p.status] ?? p.status}</span>
+										{#if p.alasan}<div class="mt-0.5 max-w-xs text-xs text-neutral-500">{p.alasan}</div>{/if}</td>
+									<td class="py-2 pr-3 text-xs text-neutral-600 dark:text-neutral-400">{p.terkirim_at || "-"}</td>
+									<td class="py-2 text-xs">{p.dibalas_at || "-"}</td>
+								</tr>
+							{:else}
+								<tr><td colspan="4" class="py-4 text-center text-neutral-500">Tidak ada penerima untuk filter ini.</td></tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+				{#if totalHalaman > 1}
+					<div class="flex items-center justify-end gap-2 text-sm">
+						<button type="button" class={btnBiasa} disabled={halaman <= 1} onclick={() => filterStatus(props.filterStatus ?? "", halaman - 1)}>Sebelumnya</button>
+						<span>{halaman} / {totalHalaman}</span>
+						<button type="button" class={btnBiasa} disabled={halaman >= totalHalaman} onclick={() => filterStatus(props.filterStatus ?? "", halaman + 1)}>Berikutnya</button>
+					</div>
+				{/if}
+			</section>
+
+			<section class="{card} space-y-2">
+				<h2 class="font-semibold text-neutral-900 dark:text-white">Isi pesan</h2>
+				{#each b.varian ?? [] as v, i (i)}
+					<div><span class={label}>Variasi {i + 1}</span><pre class="whitespace-pre-wrap rounded-lg bg-neutral-50 p-3 font-sans text-sm dark:bg-white/[0.03]">{v}</pre></div>
+				{/each}
+			</section>
+		{/if}
+	</div>
+</AppLayout>

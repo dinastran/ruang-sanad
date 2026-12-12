@@ -434,6 +434,19 @@ func (s *LeadService) applyMessageIn(ctx context.Context, q *queries.Querier, le
 		payload["followups_cancelled"] = n
 	}
 
+	// A reply counts for the broadcasts this number got in the last days.
+	if p := broadcastNomor(lead.Phone); p != "" || lead.WaChatID != "" {
+		if p == "" {
+			p = broadcastNomor(lead.WaChatID)
+		}
+		if p != "" {
+			at := occurred.UTC().Truncate(time.Second)
+			if _, err := q.MarkBroadcastDibalas(ctx, p, at.Add(-broadcastBalasanHari*24*time.Hour), at); err != nil {
+				return err
+			}
+		}
+	}
+
 	if IsLeadStopRequest(data.Body) {
 		lead.FollowupPermission = "no"
 		if err := writeLeadEvent(ctx, q, lead.ID, ev.EventID+":optout", "optout.detected", "bridge",
