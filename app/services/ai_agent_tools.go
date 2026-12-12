@@ -227,7 +227,7 @@ func (s *AIAgentService) buildTools() []AITool {
 			Roles: []string{"super_admin", "admin_kelas", "koordinator_guru"},
 			run:   s.toolCariCatatan,
 		},
-	}, append(append(append(append(append(append(s.daftarTools(), s.onboardingTools()...), s.sapaTools()...), s.crmTools()...), s.crmMenuTools()...), s.tulisTools()...), append(s.alasanTools(), s.todoRiayahTools()...)...)...)
+	}, append(append(append(append(append(append(s.daftarTools(), s.onboardingTools()...), s.sapaTools()...), s.crmTools()...), s.crmMenuTools()...), s.tulisTools()...), append(append(s.alasanTools(), s.todoRiayahTools()...), s.broadcastTools()...)...)...)
 }
 
 // --- ringkasan_kondisi -------------------------------------------------------

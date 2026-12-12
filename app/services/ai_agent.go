@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -103,6 +104,8 @@ type AIAgentService struct {
 	izin   *IzinService
 	outbox *AdminKelasOutboxService
 	rapor  *RaporService
+	// bc backs the Broadcast WhatsApp planning tools (SetLayananBroadcast); nil = not offered.
+	bc     *BroadcastService
 	ambang AIAmbang
 	now    func() time.Time
 	tools  []AITool
@@ -233,10 +236,17 @@ func (s *AIAgentService) call(ctx context.Context, p *models.AIPrincipal, name s
 // and rules for answering from this data.
 func (s *AIAgentService) Instructions(p *models.AIPrincipal) string {
 	akses := "Akses bersifat BACA SAJA."
+	broadcast := s.bc != nil && slices.Contains(aiRolesBroadcast, p.Role)
+	hapusBC, waBC := "", " (yang boleh hanya kirim_ulang_pesan_gagal dan kirim_rapor_sekarang, dengan isi dari sistem, bila tool itu tersedia)"
+	if broadcast {
+		hapusBC = ", kecuali hapus_draf_broadcast untuk draf broadcast buatan AI yang belum disetujui"
+		waBC = " (yang boleh hanya kirim_ulang_pesan_gagal dan kirim_rapor_sekarang dengan isi dari sistem, kirim_tes_broadcast ke nomor tes pemilik token, " +
+			"dan draf broadcast yang baru terkirim setelah manusia menyetujuinya di dashboard, bila tool itu tersedia)"
+	}
 	if tulis := s.aiTulisRingkas(p); p.CanWrite && tulis != "" {
 		akses = "Akses BACA, plus TULIS TERBATAS lewat tool: " + tulis + ". " +
-			"Tool tulis memakai aturan yang sama dengan tombol di dashboard dan tidak menghapus data (menonaktifkan, bukan menghapus). " +
-			"Anda tidak bisa mengubah status won/lost, memverifikasi pembayaran, mengonversi jadi santri, menulis atau membalas pesan WhatsApp (yang boleh hanya kirim_ulang_pesan_gagal dan kirim_rapor_sekarang, dengan isi dari sistem, bila tool itu tersedia), menyetujui follow-up, mengubah tagihan/ujroh, sinkron iklan, atau retry CAPI; itu wewenang manusia. " +
+			"Tool tulis memakai aturan yang sama dengan tombol di dashboard dan tidak menghapus data (menonaktifkan, bukan menghapus)" + hapusBC + ". " +
+			"Anda tidak bisa mengubah status won/lost, memverifikasi pembayaran, mengonversi jadi santri, menulis atau membalas pesan WhatsApp" + waBC + ", menyetujui follow-up, mengubah tagihan/ujroh, sinkron iklan, atau retry CAPI; itu wewenang manusia. " +
 			"Sebelum menulis, cek data yang ada dengan tool daftar agar tidak dobel; ubah data hanya bila permintaan atau buktinya jelas, lalu sebutkan apa yang Anda buat/ubah beserta link-nya."
 	}
 	kontak := "5. Nomor HP, email, dan voice note memang tidak tersedia lewat akses ini. Jangan meminta atau menebaknya."
@@ -244,6 +254,14 @@ func (s *AIAgentService) Instructions(p *models.AIPrincipal) string {
 		kontak = "5. Token ini punya IZIN KONTAK untuk keperluan internal (mis. broadcast WA): daftar_lead/detail_lead memberi nama lengkap, no_wa, dan domisili; " +
 			"daftar_santri/detail_santri/cari_santri memberi no_wa dan domisili; transkrip chat dan catatan tidak disensor. Voice note tetap tidak tersedia. " +
 			"Tampilkan data kontak hanya sebanyak yang diminta pengguna, dan jangan memasukkan nomor lead berstatus do_not_contact ke daftar broadcast."
+	}
+	aturanBC := ""
+	if broadcast {
+		aturanBC = "\n14. Broadcast WhatsApp (menu Broadcast): mulai dari referensi_broadcast (device, pengaturan kirim, id filter, data program/produk untuk copy) lalu cek_audiens_broadcast sebelum membuat draf. " +
+			"buat_draf_broadcast, buat_rangkaian_followup (follow-up berjenjang ke audiens yang sama, berhenti per orang bila membalas/pindah tahap/closing/STOP), dan rencana_kampanye_broadcast (beberapa broadcast/hari sekaligus) hanya membuat DRAF. " +
+			"Draf yang diajukan berstatus menunggu_persetujuan dan TIDAK terkirim ke siapa pun sampai manusia menekan Setujui di dashboard; Anda tidak bisa menyetujui, melanjutkan broadcast yang dijeda, mengubah jeda/batas harian/jam kirim, atau mengeluarkan nomor dari daftar berhenti. " +
+			"Tulis copy dari data program/produk dan jangan mengarang harga, tanggal, atau janji. Buat 2–5 variasi yang beda kalimat pembuka dan susunan, pakai {nama}/{program}, dan biarkan teks STOP aktif. " +
+			"Setelah membuat draf, sebutkan jumlah penerima, jadwal, dan link tiap draf agar pengguna bisa memeriksa dan menyetujuinya. Pakai laporan_broadcast (per variasi, dibalas, bayar & closing setelahnya) untuk merencanakan broadcast berikutnya."
 	}
 	return fmt.Sprintf(`Anda terhubung ke dashboard Ruang Sanad (lembaga belajar Al-Qur'an/tahsin) sebagai %s (role: %s). %s
 
@@ -276,7 +294,7 @@ Aturan menjawab:
 10. Angka iklan dalam Rupiah. CPL dan biaya per santri hanya menghitung kampanye yang sudah dipetakan ke sumber lead; sebutkan spend yang belum dipetakan bila besar.
 11. Onboarding & kuota: ringkasan_onboarding (SLA mulai kelas maks H+7, santri terlambat/rawan), daftar_onboarding (rincian per santri), kuota_kelas_onboarding (kuota & kesiapan kelas), jadwal_penawaran (sisa kuota per jadwal). Saat menilai santri yang belum masuk kelas, hubungkan sisa hari menuju batas dengan kuota kelas/jadwal yang tersedia, dan sebutkan bila tidak ada kelas atau jadwal yang masih punya kursi.
 12. Sapa Mahasantri: ringkasan_sapa (sapaan harian Admin Kelas, balasan santri, masalah, usulan, risiko berhenti) dan temuan_sapa (analisis per santri, tindak lanjut terbuka). Masalah, sentimen, usulan, dan risiko berhenti adalah dugaan AI; sebut sebagai sinyal, bukan fakta.
-13. Todo Admin Kelas & Riayah: todo_admin_kelas (antrean tugas Admin Kelas dengan id per item), ringkasan_riayah (penanda per santri dan monitoring per guru), tindak_lanjut_alpa, rapor_riayah_santri. Untuk tool tulis: baca item dari todo_admin_kelas/tindak_lanjut_alpa dulu, pakai id dari situ, dan jangan mencatat kontak atau menandai selesai untuk tindakan yang belum benar-benar dilakukan. Sebelum kirim_ulang_pesan_gagal atau kirim_rapor_sekarang, sebutkan ke pengguna santri dan pesan mana yang akan dikirim.`, p.UserName, p.Role, akses, kontak)
+13. Todo Admin Kelas & Riayah: todo_admin_kelas (antrean tugas Admin Kelas dengan id per item), ringkasan_riayah (penanda per santri dan monitoring per guru), tindak_lanjut_alpa, rapor_riayah_santri. Untuk tool tulis: baca item dari todo_admin_kelas/tindak_lanjut_alpa dulu, pakai id dari situ, dan jangan mencatat kontak atau menandai selesai untuk tindakan yang belum benar-benar dilakukan. Sebelum kirim_ulang_pesan_gagal atau kirim_rapor_sekarang, sebutkan ke pengguna santri dan pesan mana yang akan dikirim.%s`, p.UserName, p.Role, akses, kontak, aturanBC)
 }
 
 // --- argument helpers --------------------------------------------------------

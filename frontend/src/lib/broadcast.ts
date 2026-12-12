@@ -7,6 +7,7 @@ export interface BroadcastRingkas {
 	id: number; judul: string; device_id: string; status: string; media_jenis: string;
 	mulai_at: string; created_at: string; selesai_at: string; pembuat: string;
 	jumlah: number; per_status: Record<string, number> | null; dibalas: number;
+	ai: boolean; persetujuan: "" | "menunggu" | "ditolak"; rangkaian_id: number; langkah_ke: number; jeda_hari: number;
 }
 
 export interface LeadFilter { aktif: boolean; sumber_ids: number[]; program_ids: number[]; tahap: string[]; status: string[]; label_ids: number[]; gender: string; chat_hari: number }
@@ -17,6 +18,28 @@ export interface BroadcastFilter { lead: LeadFilter; santri: SantriFilter; peser
 export interface BroadcastDetail extends BroadcastRingkas {
 	varian: string[] | null; filter: BroadcastFilter; sertakan_stop: boolean; kecualikan_hari: number;
 	media_nama: string; media_mime: string; media_ukuran: number; mulai_input: string;
+	ai_token_nama: string; diajukan_at: string; disetujui_oleh: string; disetujui_at: string; ditolak_alasan: string;
+	rangkaian: BroadcastRangkaian | null;
+}
+
+export interface BroadcastRangkaian {
+	id: number; judul: string;
+	berhenti: { dibalas: boolean; pindah_tahap: boolean; closing: boolean };
+	langkah: BroadcastRingkas[] | null;
+}
+
+export const PERSETUJUAN_LABEL: Record<string, string> = { menunggu: "Menunggu persetujuan", ditolak: "Ditolak" };
+
+/** Status label that also shows an AI draft waiting for, or refused, approval. */
+export function labelStatus(b: BroadcastRingkas): string {
+	if (b.status === "draf" && b.persetujuan) return PERSETUJUAN_LABEL[b.persetujuan] ?? b.persetujuan;
+	return BROADCAST_STATUS[b.status] ?? b.status;
+}
+
+export function kelasStatus(b: BroadcastRingkas): string {
+	if (b.status === "draf" && b.persetujuan === "menunggu") return statusClass("tidak_pasti");
+	if (b.status === "draf" && b.persetujuan === "ditolak") return statusClass("gagal");
+	return statusClass(b.status);
 }
 
 export interface Penerima {

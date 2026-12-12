@@ -2,7 +2,7 @@
 	import { inertia } from "@inertiajs/svelte";
 	import AppLayout from "@layouts/AppLayout.svelte";
 	import type { User } from "@lib/types";
-	import { BROADCAST_STATUS, MEDIA_LABEL, statusClass, type BroadcastRingkas, type Perangkat, type Pengaturan } from "@lib/broadcast";
+	import { MEDIA_LABEL, labelStatus, kelasStatus, type BroadcastRingkas, type Perangkat, type Pengaturan } from "@lib/broadcast";
 	import { Megaphone, Plus, Settings, Smartphone, MessageCircleReply } from "lucide-svelte";
 
 	interface Props { user?: User; broadcasts: BroadcastRingkas[] | null; perangkat: Perangkat[] | null; pengaturan: Pengaturan }
@@ -73,10 +73,10 @@
 									<td class="px-3 py-2">
 										<a href={`/app/broadcast/${b.id}`} use:inertia class="font-semibold text-neutral-900 hover:underline dark:text-white">{b.judul}</a>
 										<div class="text-xs text-neutral-500">
-											{b.device_id}{b.media_jenis ? ` · ${MEDIA_LABEL[b.media_jenis]}` : ""} · oleh {b.pembuat || "-"}
+											{b.device_id}{b.media_jenis ? ` · ${MEDIA_LABEL[b.media_jenis]}` : ""}{b.rangkaian_id ? ` · langkah ${b.langkah_ke}${b.langkah_ke > 1 ? ` (+${b.jeda_hari} hari)` : ""}` : ""} · oleh {b.pembuat || "-"}
 										</div>
 									</td>
-									<td class="px-3 py-2"><span class="rounded-full px-2 py-0.5 text-xs font-semibold {statusClass(b.status)}">{BROADCAST_STATUS[b.status] ?? b.status}</span></td>
+									<td class="px-3 py-2"><span class="rounded-full px-2 py-0.5 text-xs font-semibold {kelasStatus(b)}">{labelStatus(b)}</span></td>
 									<td class="px-3 py-2 text-xs text-neutral-700 dark:text-neutral-300">
 										{#if b.jumlah}
 											{n(b, "terkirim")}/{b.jumlah} terkirim

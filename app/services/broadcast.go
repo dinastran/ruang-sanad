@@ -38,6 +38,8 @@ const (
 	broadcastSisaUlang    = 5 // replays of an ambiguous text send with the same key
 	broadcastMacetSetelah = 10 * time.Minute
 	broadcastBalasanHari  = 7 // a reply counts for broadcasts of the last 7 days
+	broadcastMaxJedaHari  = 60
+	broadcastMaxLangkah   = 8
 )
 
 var (
@@ -106,9 +108,10 @@ type BroadcastService struct {
 	// acak returns a random number in [0, n).
 	acak func(n int64) int64
 
-	mu   sync.Mutex
-	siap map[string]broadcastSiapCache
-	tick sync.Mutex
+	mu    sync.Mutex
+	siap  map[string]broadcastSiapCache
+	tesAI map[int64][]time.Time // AI test sends per user, last hour
+	tick  sync.Mutex
 }
 
 func NewBroadcastService(q *queries.Querier, mediaDir string, devices []BroadcastDevice) *BroadcastService {
@@ -395,6 +398,9 @@ func (s *BroadcastService) siapkanInput(in models.BroadcastInput, adaMedia bool)
 	if in.KecualikanHari < 0 || in.KecualikanHari > 365 {
 		return b, broadcastInvalid("kecualikan hari harus 0–365")
 	}
+	if in.JedaHari < 0 || in.JedaHari > broadcastMaxJedaHari {
+		return b, broadcastInvalid(fmt.Sprintf("jeda follow-up harus 1–%d hari", broadcastMaxJedaHari))
+	}
 	var mulai sql.NullTime
 	if in.MulaiAt = strings.TrimSpace(in.MulaiAt); in.MulaiAt != "" {
 		if !broadcastMulaiPattern.MatchString(in.MulaiAt) {
@@ -409,7 +415,7 @@ func (s *BroadcastService) siapkanInput(in models.BroadcastInput, adaMedia bool)
 	rawVarian, _ := json.Marshal(varian)
 	rawFilter, _ := json.Marshal(in.Filter)
 	b = queries.Broadcast{Judul: in.Judul, DeviceID: in.DeviceID, Varian: string(rawVarian), Filter: string(rawFilter),
-		SertakanStop: boolInt(in.SertakanStop), KecualikanHari: in.KecualikanHari, MulaiAt: mulai}
+		SertakanStop: boolInt(in.SertakanStop), KecualikanHari: in.KecualikanHari, MulaiAt: mulai, JedaHari: in.JedaHari}
 	return b, nil
 }
 
@@ -433,6 +439,14 @@ func (s *BroadcastService) Ubah(ctx context.Context, id int64, in models.Broadca
 		return err
 	}
 	b.ID, b.UpdatedAt = id, s.t()
+	b.JedaHari = lama.JedaHari
+	if lama.RangkaianID.Valid {
+		// All steps of a follow-up sequence send from one device.
+		b.DeviceID = lama.DeviceID
+	}
+	if lama.LangkahKe > 1 && in.JedaHari > 0 {
+		b.JedaHari = in.JedaHari
+	}
 	n, err := s.q.UpdateBroadcastDraft(ctx, b)
 	if err == nil && n == 0 {
 		return ErrBroadcastStatus
@@ -444,6 +458,9 @@ func (s *BroadcastService) HapusDraf(ctx context.Context, id int64) error {
 	b, err := s.q.GetBroadcast(ctx, id)
 	if err != nil {
 		return err
+	}
+	if b.RangkaianID.Valid {
+		return s.hapusRangkaian(ctx, b.RangkaianID.Int64)
 	}
 	n, err := s.q.DeleteBroadcastDraft(ctx, id)
 	if err != nil {
@@ -652,9 +669,16 @@ func (s *BroadcastService) pilihVarian(n, sebelum int) int {
 // Jadwalkan freezes the recipients and queues the broadcast. Without a start
 // time it starts at once (within the sending hours).
 func (s *BroadcastService) Jadwalkan(ctx context.Context, id, userID int64) (int, error) {
+	b, err := s.q.GetBroadcast(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	if b.RangkaianID.Valid {
+		return s.jadwalkanRangkaian(ctx, b.RangkaianID.Int64, userID)
+	}
 	now := s.t()
 	jumlah := 0
-	err := s.withTx(ctx, func(q *queries.Querier) error {
+	err = s.withTx(ctx, func(q *queries.Querier) error {
 		b, err := q.GetBroadcast(ctx, id)
 		if err != nil {
 			return err
@@ -665,19 +689,9 @@ func (s *BroadcastService) Jadwalkan(ctx context.Context, id, userID int64) (int
 		if _, ok := s.devices[b.DeviceID]; !ok {
 			return ErrBroadcastNoDevice
 		}
-		var varian []string
 		var f models.BroadcastFilter
-		if err := json.Unmarshal([]byte(b.Varian), &varian); err != nil {
-			return err
-		}
 		if err := json.Unmarshal([]byte(b.Filter), &f); err != nil {
 			return err
-		}
-		if len(varian) == 0 {
-			if b.MediaJenis == "" {
-				return broadcastInvalid("isi minimal satu pesan")
-			}
-			varian = []string{""}
 		}
 		set, err := q.GetBroadcastPengaturan(ctx)
 		if err != nil {
@@ -690,43 +704,88 @@ func (s *BroadcastService) Jadwalkan(ctx context.Context, id, userID int64) (int
 		if len(h.daftar) == 0 {
 			return ErrBroadcastKosong
 		}
-		daftar := h.daftar
-		for i := len(daftar) - 1; i > 0; i-- {
-			j := int(s.acak(int64(i + 1)))
-			daftar[i], daftar[j] = daftar[j], daftar[i]
-		}
-		teksStop := ""
-		if b.SertakanStop == 1 {
-			teksStop = strings.TrimSpace(set.TeksStop)
-		}
-		sebelum := -1
-		for i, k := range daftar {
-			v := s.pilihVarian(len(varian), sebelum)
-			sebelum = v
-			isi := renderBroadcast(varian[v], k.Nama, k.Program, teksStop)
-			if err := q.InsertBroadcastPenerima(ctx, queries.BroadcastPenerima{
-				BroadcastID: id, Phone: k.Phone, Nama: k.Nama, Program: k.Program, Jenis: k.Jenis,
-				LeadID: sql0(k.LeadID), SantriID: sql0(k.SantriID), OrderID: sql0(k.OrderID),
-				Urutan: int64(i + 1), VarianKe: int64(v + 1), Isi: isi, UpdatedAt: now,
-			}); err != nil {
-				return err
-			}
+		daftar := s.acakUrutan(h.daftar)
+		if err := s.bekukan(ctx, q, b, daftar, set, nil, nil, now); err != nil {
+			return err
 		}
 		mulai := now
 		if b.MulaiAt.Valid && b.MulaiAt.Time.After(now) {
 			mulai = b.MulaiAt.Time.UTC()
 		}
-		n, err := q.ScheduleBroadcast(ctx, id, mulai, int64(len(daftar)), userID, now)
-		if err != nil {
+		if err := s.tandaiDijadwalkan(ctx, q, b, mulai, int64(len(daftar)), userID, now); err != nil {
 			return err
-		}
-		if n == 0 {
-			return ErrBroadcastStatus
 		}
 		jumlah = len(daftar)
 		return nil
 	})
 	return jumlah, err
+}
+
+func (s *BroadcastService) acakUrutan(daftar []models.BroadcastKandidat) []models.BroadcastKandidat {
+	for i := len(daftar) - 1; i > 0; i-- {
+		j := int(s.acak(int64(i + 1)))
+		daftar[i], daftar[j] = daftar[j], daftar[i]
+	}
+	return daftar
+}
+
+// bekukan writes the recipients of one broadcast. siap (follow-up steps) holds
+// the rows until the previous step resolves; awal is the lead stage/status
+// snapshot used by the stop conditions.
+func (s *BroadcastService) bekukan(ctx context.Context, q *queries.Querier, b queries.Broadcast, daftar []models.BroadcastKandidat,
+	set queries.BroadcastPengaturan, siap *time.Time, awal map[int64][2]string, now time.Time) error {
+	var varian []string
+	if err := json.Unmarshal([]byte(b.Varian), &varian); err != nil {
+		return err
+	}
+	if len(varian) == 0 {
+		if b.MediaJenis == "" {
+			return broadcastInvalid("isi minimal satu pesan")
+		}
+		varian = []string{""}
+	}
+	teksStop := ""
+	if b.SertakanStop == 1 {
+		teksStop = strings.TrimSpace(set.TeksStop)
+	}
+	var siapAt sql.NullTime
+	if siap != nil {
+		siapAt = sql.NullTime{Time: *siap, Valid: true}
+	}
+	sebelum := -1
+	for i, k := range daftar {
+		v := s.pilihVarian(len(varian), sebelum)
+		sebelum = v
+		isi := renderBroadcast(varian[v], k.Nama, k.Program, teksStop)
+		row := queries.BroadcastPenerima{
+			BroadcastID: b.ID, Phone: k.Phone, Nama: k.Nama, Program: k.Program, Jenis: k.Jenis,
+			LeadID: sql0(k.LeadID), SantriID: sql0(k.SantriID), OrderID: sql0(k.OrderID),
+			Urutan: int64(i + 1), VarianKe: int64(v + 1), Isi: isi, UpdatedAt: now, SiapAt: siapAt,
+		}
+		if a, ok := awal[k.LeadID]; ok && k.LeadID > 0 {
+			row.TahapAwal, row.StatusAwal = a[0], a[1]
+		}
+		if err := q.InsertBroadcastPenerima(ctx, row); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// tandaiDijadwalkan moves a draft to 'terjadwal'; an AI draft is recorded as
+// approved by the person who scheduled it.
+func (s *BroadcastService) tandaiDijadwalkan(ctx context.Context, q *queries.Querier, b queries.Broadcast, mulai time.Time, jumlah, userID int64, now time.Time) error {
+	n, err := q.ScheduleBroadcast(ctx, b.ID, mulai, jumlah, userID, now)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrBroadcastStatus
+	}
+	if b.AiTokenID.Valid {
+		return q.SetujuiBroadcast(ctx, b.ID, userID, now)
+	}
+	return nil
 }
 
 func (s *BroadcastService) Jeda(ctx context.Context, id int64) error {
@@ -811,7 +870,8 @@ func (s *BroadcastService) ringkas(b queries.Broadcast, per map[string]int64, di
 	}
 	return models.BroadcastRingkas{ID: b.ID, Judul: b.Judul, DeviceID: b.DeviceID, Status: b.Status, MediaJenis: b.MediaJenis,
 		MulaiAt: fmtWIB(b.MulaiAt), CreatedAt: b.CreatedAt.In(wib).Format("2006-01-02 15:04"), SelesaiAt: fmtWIB(b.SelesaiAt),
-		Pembuat: pembuat, Jumlah: b.JumlahPenerima, PerStatus: per, Dibalas: dibalas}
+		Pembuat: pembuat, Jumlah: b.JumlahPenerima, PerStatus: per, Dibalas: dibalas,
+		AI: b.AiTokenID.Valid, Persetujuan: b.Persetujuan, RangkaianID: b.RangkaianID.Int64, LangkahKe: b.LangkahKe, JedaHari: b.JedaHari}
 }
 
 func (s *BroadcastService) Daftar(ctx context.Context) ([]models.BroadcastRingkas, error) {
@@ -847,6 +907,9 @@ func (s *BroadcastService) Detail(ctx context.Context, id int64) (models.Broadca
 	if b.MulaiAt.Valid {
 		d.MulaiInput = b.MulaiAt.Time.In(wib).Format("2006-01-02T15:04")
 	}
+	if err := s.lengkapiDetail(ctx, b, &d); err != nil {
+		return d, err
+	}
 	return d, nil
 }
 
@@ -872,11 +935,20 @@ func (s *BroadcastService) Penerima(ctx context.Context, id int64, status string
 
 // KirimTes sends the first variant (with its attachment) to one number right
 // away. It is not counted in the report.
-func (s *BroadcastService) KirimTes(ctx context.Context, id int64, nomor, nama string) (string, error) {
+func (s *BroadcastService) KirimTes(ctx context.Context, id int64, nomor, nama string, userID int64) (string, error) {
 	phone := broadcastNomor(nomor)
 	if phone == "" {
 		return "", broadcastInvalid("nomor tes tidak valid")
 	}
+	if userID > 0 {
+		if err := s.q.SimpanBroadcastNomorTes(ctx, userID, phone, s.t()); err != nil {
+			return "", err
+		}
+	}
+	return s.kirimTes(ctx, id, phone, nama)
+}
+
+func (s *BroadcastService) kirimTes(ctx context.Context, id int64, phone, nama string) (string, error) {
 	b, err := s.q.GetBroadcast(ctx, id)
 	if err != nil {
 		return "", err
@@ -970,6 +1042,9 @@ func (s *BroadcastService) CatatBalasan(ctx context.Context, nomor, isi string, 
 	if _, err := s.q.MarkBroadcastDibalas(ctx, phone, at.Add(-broadcastBalasanHari*24*time.Hour), at.UTC().Truncate(time.Second)); err != nil {
 		return false, err
 	}
+	if _, err := s.q.MarkBroadcastRangkaianDibalas(ctx, phone, at.UTC().Truncate(time.Second)); err != nil {
+		return false, err
+	}
 	if !IsLeadStopRequest(isi) {
 		return false, nil
 	}
@@ -994,11 +1069,14 @@ func (s *BroadcastService) Tick(ctx context.Context) error {
 	if err := s.pulihkanMacet(ctx, now); err != nil {
 		return err
 	}
+	if err := s.rilisLangkah(ctx, now); err != nil {
+		return err
+	}
 	set, err := s.q.GetBroadcastPengaturan(ctx)
 	if err != nil {
 		return err
 	}
-	devices, err := s.q.BroadcastDevicesWithWork(ctx)
+	devices, err := s.q.BroadcastDevicesWithWork(ctx, now)
 	if err != nil {
 		return err
 	}
@@ -1068,7 +1146,7 @@ func (s *BroadcastService) kirimSatu(ctx context.Context, dev BroadcastDevice, s
 	if n >= set.BatasHarian {
 		return nil
 	}
-	p, err := s.q.NextBroadcastPenerima(ctx, dev.ID)
+	p, err := s.q.NextBroadcastPenerima(ctx, dev.ID, now)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -1132,7 +1210,7 @@ func (s *BroadcastService) harusDilewati(ctx context.Context, p queries.Broadcas
 			return "lead minta tidak dihubungi", nil
 		}
 	}
-	return "", nil
+	return s.berhentiRangkaian(ctx, p)
 }
 
 func (s *BroadcastService) kirim(ctx context.Context, dev BroadcastDevice, b queries.Broadcast, p queries.BroadcastPenerima, now time.Time) error {

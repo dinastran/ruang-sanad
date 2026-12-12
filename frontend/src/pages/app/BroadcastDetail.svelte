@@ -7,10 +7,10 @@
 	import { getCSRFToken } from "@lib/utils/csrf";
 	import { STAGE_LABELS, STATUS_LABELS } from "@lib/leads";
 	import {
-		BROADCAST_STATUS, PENERIMA_STATUS, JENIS_LABEL, MEDIA_LABEL, SANTRI_STATUS, statusClass, rapikanFilter,
+		PENERIMA_STATUS, JENIS_LABEL, MEDIA_LABEL, SANTRI_STATUS, statusClass, rapikanFilter, labelStatus, kelasStatus,
 		type BroadcastDetail, type Penerima, type Pengaturan, type Perangkat, type Referensi, type Pratinjau, type Opsi,
 	} from "@lib/broadcast";
-	import { ArrowLeft, Plus, Trash2, Users, Paperclip, Send, CalendarClock, Pause, Play, X, RotateCcw, Save } from "lucide-svelte";
+	import { ArrowLeft, Plus, Trash2, Users, Paperclip, Send, CalendarClock, Pause, Play, X, RotateCcw, Save, Bot, Check, ListOrdered } from "lucide-svelte";
 
 	interface Props {
 		user?: User; referensi: Referensi; perangkat: Perangkat[] | null; pengaturan: Pengaturan;
@@ -23,6 +23,11 @@
 	let penerima = $derived(props.penerima ?? []);
 	let halaman = $derived(props.halaman ?? 1);
 	let totalHalaman = $derived(Math.max(1, Math.ceil((props.penerimaTotal ?? 0) / 50)));
+	// Follow-up sequence: step 1 holds the audience and start time; later steps only their gap in days.
+	let rangkaian = $derived(b?.rangkaian ?? null);
+	let langkahLanjut = $derived(!!b && b.langkah_ke > 1);
+	let menunggu = $derived(!!b && b.status === "draf" && b.persetujuan === "menunggu");
+	let alasanTolak = $state("");
 
 	// The form is seeded once; a save reloads the page with fresh props.
 	const awal = untrack(() => props.broadcast);
@@ -35,6 +40,7 @@
 		sertakan_stop: awal ? awal.sertakan_stop : true,
 		kecualikan_hari: awal?.kecualikan_hari ?? 7,
 		mulai_at: awal?.mulai_input ?? "",
+		jeda_hari: awal?.jeda_hari ?? 0,
 	});
 	let busy = $state(false);
 	let pratinjau = $state<Pratinjau | null>(null);
@@ -103,8 +109,22 @@
 		if (!b) return;
 		const kapan = b.mulai_at ? `mulai ${b.mulai_at} WIB` : "secepatnya";
 		const jumlah = pratinjau ? `${pratinjau.total} penerima` : "semua penerima yang cocok";
-		if (!confirm(`Jadwalkan "${b.judul}" ke ${jumlah}, ${kapan}?\n\nPesan akan benar-benar terkirim lewat ${b.device_id}. Simpan draf dulu bila ada perubahan.`)) return;
+		const isi = rangkaian ? `seluruh rangkaian "${rangkaian.judul}"` : `"${b.judul}"`;
+		if (!confirm(`Jadwalkan ${isi} ke ${jumlah}, ${kapan}?\n\nPesan akan benar-benar terkirim lewat ${b.device_id}. Simpan draf dulu bila ada perubahan.`)) return;
 		post(`/app/broadcast/${b.id}/jadwalkan`);
+	}
+
+	function setujui() {
+		if (!b) return;
+		const isi = rangkaian ? `seluruh rangkaian "${rangkaian.judul}" (${rangkaian.langkah?.length ?? 0} langkah)` : `"${b.judul}"`;
+		const kapan = b.mulai_at ? `mulai ${b.mulai_at} WIB` : "secepatnya";
+		if (!confirm(`Setujui ${isi} dan jadwalkan ${kapan}?\n\nPesan akan benar-benar terkirim lewat ${b.device_id} ke penerima yang cocok saat ini.`)) return;
+		post(`/app/broadcast/${b.id}/setujui`);
+	}
+
+	function tolak() {
+		if (!b || !confirm("Tolak pengajuan ini? Draf tetap ada dan tidak dikirim.")) return;
+		post(`/app/broadcast/${b.id}/tolak`, { alasan: alasanTolak.trim() }, { onSuccess: () => (alasanTolak = "") });
 	}
 
 	function batalkan() {
@@ -113,7 +133,7 @@
 	}
 
 	function hapusDraf() {
-		if (!b || !confirm("Hapus draf ini?")) return;
+		if (!b || !confirm(rangkaian ? "Hapus seluruh rangkaian follow-up ini (semua langkah)?" : "Hapus draf ini?")) return;
 		post(`/app/broadcast/${b.id}/hapus`);
 	}
 
@@ -150,8 +170,50 @@
 
 		<header class="flex flex-wrap items-center justify-between gap-3">
 			<h1 class="text-xl font-bold text-neutral-900 dark:text-white">{b ? b.judul : "Broadcast baru"}</h1>
-			{#if b}<span class="rounded-full px-2.5 py-1 text-xs font-semibold {statusClass(b.status)}">{BROADCAST_STATUS[b.status] ?? b.status}</span>{/if}
+			{#if b}<span class="rounded-full px-2.5 py-1 text-xs font-semibold {kelasStatus(b)}">{labelStatus(b)}</span>{/if}
 		</header>
+
+		{#if b?.ai}
+			<!-- Made through MCP: a person approves before anything is sent -->
+			<section class="{card} space-y-3 border-amber-300 dark:border-amber-500/40">
+				<p class="flex items-start gap-2 text-sm text-neutral-800 dark:text-neutral-200">
+					<Bot class="mt-0.5 h-4 w-4 shrink-0" />
+					<span>Dibuat lewat AI{b.ai_token_nama ? ` (token "${b.ai_token_nama}")` : ""} atas nama {b.pembuat.split(" lewat AI")[0] || "-"}.
+						{#if menunggu}Diajukan {b.diajukan_at} WIB. Belum ada pesan terkirim; periksa penerima, isi, dan jadwal, lalu setujui atau tolak.
+						{:else if b.persetujuan === "ditolak"}Pengajuan ditolak{b.disetujui_oleh ? ` oleh ${b.disetujui_oleh}` : ""}{b.ditolak_alasan ? `: ${b.ditolak_alasan}` : ""}.
+						{:else if b.disetujui_oleh}Disetujui oleh {b.disetujui_oleh} pada {b.disetujui_at} WIB.
+						{:else if b.status === "draf"}Masih draf, belum diajukan.{/if}</span>
+				</p>
+				{#if menunggu}
+					<div class="flex flex-wrap items-center gap-2">
+						<button type="button" class={btnUtama} disabled={busy} onclick={setujui}><Check class="h-4 w-4" /> {rangkaian ? "Setujui dan jadwalkan rangkaian" : "Setujui dan jadwalkan"}</button>
+						<input class="{input} sm:w-72" maxlength="500" placeholder="Alasan menolak (opsional)" bind:value={alasanTolak} />
+						<button type="button" class="{btn} text-error hover:bg-error/10" disabled={busy} onclick={tolak}><X class="h-4 w-4" /> Tolak</button>
+					</div>
+				{/if}
+			</section>
+		{/if}
+
+		{#if rangkaian}
+			<section class="{card} space-y-2">
+				<h2 class="flex items-center gap-2 font-semibold text-neutral-900 dark:text-white"><ListOrdered class="h-4 w-4" /> Rangkaian follow-up: {rangkaian.judul}</h2>
+				<p class="text-xs text-neutral-600 dark:text-neutral-400">
+					Penerima ditentukan dari langkah 1 saat dijadwalkan. Tiap langkah berikutnya dikirim sekian hari setelah langkah sebelumnya terkirim ke orang yang sama, dan berhenti untuk orang yang
+					{[rangkaian.berhenti.dibalas && "membalas", rangkaian.berhenti.pindah_tahap && "pindah tahap/status lead", rangkaian.berhenti.closing && "sudah closing", "membalas STOP"].filter(Boolean).join(", ")}.
+				</p>
+				<ol class="space-y-1 text-sm">
+					{#each rangkaian.langkah ?? [] as l (l.id)}
+						<li class="flex flex-wrap items-center gap-2">
+							<span class="w-20 text-xs text-neutral-500">Langkah {l.langkah_ke}</span>
+							<a href={`/app/broadcast/${l.id}`} use:inertia class="hover:underline {l.id === b?.id ? 'font-semibold' : ''}">{l.judul}</a>
+							<span class="text-xs text-neutral-500">{l.langkah_ke === 1 ? (l.mulai_at ? `mulai ${l.mulai_at} WIB` : "mulai secepatnya") : `+${l.jeda_hari} hari`}</span>
+							<span class="rounded-full px-2 py-0.5 text-xs font-semibold {kelasStatus(l)}">{labelStatus(l)}</span>
+							{#if l.jumlah}<span class="text-xs text-neutral-500">{l.per_status?.terkirim ?? 0}/{l.jumlah} terkirim · {l.dibalas} dibalas</span>{/if}
+						</li>
+					{/each}
+				</ol>
+			</section>
+		{/if}
 
 		{#if draf}
 			<!-- Draft form -->
@@ -170,6 +232,16 @@
 				</div>
 			</section>
 
+			{#if langkahLanjut}
+			<section class="{card} space-y-3">
+				<h2 class="flex items-center gap-2 font-semibold text-neutral-900 dark:text-white"><CalendarClock class="h-4 w-4" /> Jeda dari langkah sebelumnya</h2>
+				<div class="grid gap-3 sm:grid-cols-2">
+					<div><label class={label} for="jeda">Kirim berapa hari setelah langkah {b!.langkah_ke - 1} terkirim (1–60)</label>
+						<input id="jeda" type="number" min="1" max="60" class={input} bind:value={form.jeda_hari} /></div>
+					<p class="self-end text-xs text-neutral-600 dark:text-neutral-400">Penerima, device, dan jam mulai mengikuti langkah 1.</p>
+				</div>
+			</section>
+			{:else}
 			<section class="{card} space-y-4">
 				<h2 class="flex items-center gap-2 font-semibold text-neutral-900 dark:text-white"><Users class="h-4 w-4" /> Penerima</h2>
 
@@ -240,6 +312,7 @@
 					</div>
 				{/if}
 			</section>
+			{/if}
 
 			<section class="{card} space-y-3">
 				<h2 class="font-semibold text-neutral-900 dark:text-white">Isi pesan</h2>
@@ -263,15 +336,17 @@
 			</section>
 
 			<section class="{card} space-y-3">
-				<h2 class="flex items-center gap-2 font-semibold text-neutral-900 dark:text-white"><CalendarClock class="h-4 w-4" /> Jadwal</h2>
+				<h2 class="flex items-center gap-2 font-semibold text-neutral-900 dark:text-white"><CalendarClock class="h-4 w-4" /> {langkahLanjut ? "Simpan" : "Jadwal"}</h2>
+				{#if !langkahLanjut}
 				<div class="grid gap-3 sm:grid-cols-2">
 					<div><label class={label} for="mulai">Mulai kirim (WIB, kosong = secepatnya)</label>
 						<input id="mulai" type="datetime-local" class={input} bind:value={form.mulai_at} /></div>
 					<p class="self-end text-xs text-neutral-600 dark:text-neutral-400">Kiriman pertama mundur acak sampai 60 detik dari jam mulai, lalu tiap pesan berikutnya berjeda acak {props.pengaturan.jeda_min_detik}–{props.pengaturan.jeda_max_detik} detik (beda menit dan detik), hanya {props.pengaturan.jam_mulai}–{props.pengaturan.jam_selesai} WIB.</p>
 				</div>
+				{/if}
 				<div class="flex flex-wrap gap-2">
 					<button type="button" class={btnUtama} disabled={busy} onclick={simpan}><Save class="h-4 w-4" /> {b ? "Simpan draf" : "Simpan dan lanjut"}</button>
-					{#if b}<button type="button" class="{btn} text-error hover:bg-error/10" disabled={busy} onclick={hapusDraf}><Trash2 class="h-4 w-4" /> Hapus draf</button>{/if}
+					{#if b}<button type="button" class="{btn} text-error hover:bg-error/10" disabled={busy} onclick={hapusDraf}><Trash2 class="h-4 w-4" /> {rangkaian ? "Hapus rangkaian" : "Hapus draf"}</button>{/if}
 				</div>
 			</section>
 
@@ -303,9 +378,11 @@
 						<input class={input} placeholder="Nama untuk {'{nama}'} (opsional)" bind:value={tes.nama} />
 						<button type="button" class={btnBiasa} disabled={busy || !tes.nomor.trim()} onclick={() => post(`/app/broadcast/${b!.id}/tes`, tes)}>Kirim tes</button>
 					</div>
-					<div class="border-t border-neutral-100 pt-3 dark:border-white/5">
-						<button type="button" class={btnUtama} disabled={busy} onclick={jadwalkan}><CalendarClock class="h-4 w-4" /> Jadwalkan broadcast</button>
-					</div>
+					{#if !menunggu}
+						<div class="border-t border-neutral-100 pt-3 dark:border-white/5">
+							<button type="button" class={btnUtama} disabled={busy} onclick={jadwalkan}><CalendarClock class="h-4 w-4" /> {rangkaian ? "Jadwalkan seluruh rangkaian" : "Jadwalkan broadcast"}</button>
+						</div>
+					{/if}
 				</section>
 			{/if}
 		{:else if b}
