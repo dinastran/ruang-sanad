@@ -452,6 +452,9 @@ func (s *BroadcastService) jadwalkanRangkaian(ctx context.Context, rangkaianID, 
 			if l.Status != "draf" {
 				return ErrBroadcastStatus
 			}
+			if err := cekMediaBisaDikirim(l); err != nil {
+				return err
+			}
 		}
 		awal := list[0]
 		if _, ok := s.devices[awal.DeviceID]; !ok {
