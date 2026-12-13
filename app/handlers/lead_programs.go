@@ -32,6 +32,15 @@ const leadProgramsPath = "/app/leads/program"
 
 func leadProgramPath(id int64) string { return fmt.Sprintf("%s/%d", leadProgramsPath, id) }
 
+// leadProgramBatchPath reopens the program page on a batch tab. The batch
+// comes from the ?batch= query the page sends with its actions.
+func leadProgramBatchPath(c *fiber.Ctx, id int64) string {
+	if b, err := strconv.ParseInt(c.Query("batch"), 10, 64); err == nil && b >= 0 {
+		return fmt.Sprintf("%s?batch=%d", leadProgramPath(id), b)
+	}
+	return leadProgramPath(id)
+}
+
 func (h *LeadProgramHandler) canEdit(c *fiber.Ctx) bool {
 	role := roleOf(c)
 	for _, r := range h.editorRoles {
@@ -92,7 +101,11 @@ func (h *LeadProgramHandler) Show(c *fiber.Ctx) error {
 	if err != nil {
 		return h.inertiaService.Redirect(c, leadProgramsPath)
 	}
-	detail, err := h.programs.Detail(id)
+	batch, err := strconv.ParseInt(c.Query("batch"), 10, 64)
+	if err != nil {
+		batch = -1
+	}
+	detail, err := h.programs.DetailBatch(id, batch)
 	if err != nil {
 		h.store.Flash(c, "error", "Program tidak ditemukan")
 		return h.inertiaService.Redirect(c, leadProgramsPath)
@@ -107,6 +120,7 @@ func (h *LeadProgramHandler) Show(c *fiber.Ctx) error {
 	}
 	return h.inertiaService.Render(c, "app/LeadProgramDetail", fiber.Map{
 		"user": sessionUser(sess), "program": detail.Program, "sesi": detail.Sesi, "peserta": detail.Peserta, "kelas": detail.Kelas, "menunggu_verifikasi": detail.MenungguVerifikasi,
+		"batches": detail.Batches, "batch_id": detail.BatchID,
 		"sources": sources, "produk": produk, "can_edit": h.canEdit(c),
 	})
 }
@@ -150,7 +164,7 @@ func (h *LeadProgramHandler) CreateSesi(c *fiber.Ctx) error {
 		return h.done(c, leadProgramsPath, errors.New("data tidak valid"), "")
 	}
 	_, err = h.programs.CreateSesi(id, req)
-	return h.done(c, leadProgramPath(id), err, "Sesi ditambahkan beserta link absensinya")
+	return h.done(c, fmt.Sprintf("%s?batch=%d", leadProgramPath(id), req.BatchID), err, "Sesi ditambahkan beserta link absensinya")
 }
 
 func (h *LeadProgramHandler) UpdateSesi(c *fiber.Ctx) error {
@@ -160,7 +174,11 @@ func (h *LeadProgramHandler) UpdateSesi(c *fiber.Ctx) error {
 	if err != nil || c.BodyParser(&req) != nil {
 		return h.done(c, leadProgramPath(pid), errors.New("data tidak valid"), "")
 	}
-	return h.done(c, leadProgramPath(pid), h.programs.UpdateSesi(sid, req), "Sesi disimpan")
+	if err := h.programs.UpdateSesi(sid, req); err != nil {
+		return h.done(c, leadProgramBatchPath(c, pid), err, "")
+	}
+	// The session may have moved: open the tab of its batch.
+	return h.done(c, fmt.Sprintf("%s?batch=%d", leadProgramPath(pid), req.BatchID), nil, "Sesi disimpan")
 }
 
 func (h *LeadProgramHandler) DeleteSesi(c *fiber.Ctx) error {
@@ -172,7 +190,7 @@ func (h *LeadProgramHandler) DeleteSesi(c *fiber.Ctx) error {
 	if pid == 0 {
 		pid, _ = strconv.ParseInt(c.Query("program"), 10, 64)
 	}
-	return h.done(c, leadProgramPath(pid), err, "Sesi dihapus")
+	return h.done(c, leadProgramBatchPath(c, pid), err, "Sesi dihapus")
 }
 
 // SetHadir is the admin correction of one participant's attendance (JSON,
@@ -201,7 +219,7 @@ func (h *LeadProgramHandler) leadDone(c *fiber.Ctx, id int64, err error, success
 		h.store.Flash(c, "success", success)
 	}
 	if pid, _ := strconv.ParseInt(c.Query("program"), 10, 64); pid > 0 {
-		return h.inertiaService.Redirect(c, leadProgramPath(pid))
+		return h.inertiaService.Redirect(c, leadProgramBatchPath(c, pid))
 	}
 	return h.inertiaService.Redirect(c, leadPath(id))
 }

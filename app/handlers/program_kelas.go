@@ -32,7 +32,7 @@ func (h *ProgramKelasHandler) done(c *fiber.Ctx, programID int64, err error, suc
 	if programID <= 0 {
 		return h.inertiaService.Redirect(c, leadProgramsPath)
 	}
-	return h.inertiaService.Redirect(c, leadProgramPath(programID))
+	return h.inertiaService.Redirect(c, leadProgramBatchPath(c, programID))
 }
 
 func programQuery(c *fiber.Ctx) int64 {

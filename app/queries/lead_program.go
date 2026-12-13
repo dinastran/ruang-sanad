@@ -185,12 +185,14 @@ func (q *Queries) GetLeadProgramOrder(ctx context.Context, leadID int64) (*model
 }
 
 // ListProgramPeserta returns active orders for the program's product (and
-// batch when set), oldest first.
+// batch when set; 0 = every batch), oldest first. BatchID is the order's
+// batch of that product (0 = none).
 func (q *Queries) ListProgramPeserta(ctx context.Context, produkID, batchID int64) ([]models.ProgramPeserta, error) {
-	rows, err := q.db.QueryContext(ctx, `SELECT o.id, COALESCE(o.order_no, ''), o.nama_pembeli, o.no_wa, CAST(o.tanggal AS TEXT), COALESCE(o.lead_id, 0), COALESCE(l.status, ''), COALESCE(l.jenis_kelamin, '')
+	rows, err := q.db.QueryContext(ctx, `SELECT o.id, COALESCE(o.order_no, ''), o.nama_pembeli, o.no_wa, CAST(o.tanggal AS TEXT), COALESCE(o.lead_id, 0), COALESCE(l.status, ''), COALESCE(l.jenis_kelamin, ''),
+	   COALESCE((SELECT i.produk_batch_id FROM product_order_items i WHERE i.order_id = o.id AND i.produk_id = ? ORDER BY i.id LIMIT 1), 0)
 	 FROM product_orders o LEFT JOIN leads l ON l.id = o.lead_id
 	 WHERE o.status = 'aktif' AND EXISTS (SELECT 1 FROM product_order_items i WHERE i.order_id = o.id AND i.produk_id = ? AND (? = 0 OR i.produk_batch_id = ?))
-	 ORDER BY o.id`, produkID, batchID, batchID)
+	 ORDER BY o.id`, produkID, produkID, batchID, batchID)
 	if err != nil {
 		return nil, err
 	}
@@ -198,7 +200,7 @@ func (q *Queries) ListProgramPeserta(ctx context.Context, produkID, batchID int6
 	out := make([]models.ProgramPeserta, 0)
 	for rows.Next() {
 		var p models.ProgramPeserta
-		if err := rows.Scan(&p.OrderID, &p.OrderNo, &p.Nama, &p.NoWA, &p.Tanggal, &p.LeadID, &p.LeadStatus, &p.LeadJenisKelamin); err != nil {
+		if err := rows.Scan(&p.OrderID, &p.OrderNo, &p.Nama, &p.NoWA, &p.Tanggal, &p.LeadID, &p.LeadStatus, &p.LeadJenisKelamin, &p.BatchID); err != nil {
 			return nil, err
 		}
 		if len(p.Tanggal) > 10 {
@@ -210,17 +212,17 @@ func (q *Queries) ListProgramPeserta(ctx context.Context, produkID, batchID int6
 	return out, rows.Err()
 }
 
-const programSesiSelect = `SELECT s.id, s.program_id, s.ke, s.judul, s.tanggal, s.jam_mulai, s.token,
+const programSesiSelect = `SELECT s.id, s.program_id, s.produk_batch_id, s.ke, s.judul, s.tanggal, s.jam_mulai, s.token,
 	(SELECT COUNT(*) FROM program_kehadiran k WHERE k.sesi_id = s.id) FROM program_sesi s`
 
 func scanProgramSesi(row interface{ Scan(...any) error }) (models.ProgramSesi, error) {
 	var s models.ProgramSesi
-	err := row.Scan(&s.ID, &s.ProgramID, &s.Ke, &s.Judul, &s.Tanggal, &s.JamMulai, &s.Token, &s.Hadir)
+	err := row.Scan(&s.ID, &s.ProgramID, &s.BatchID, &s.Ke, &s.Judul, &s.Tanggal, &s.JamMulai, &s.Token, &s.Hadir)
 	return s, err
 }
 
 func (q *Queries) ListProgramSesi(ctx context.Context, programID int64) ([]models.ProgramSesi, error) {
-	rows, err := q.db.QueryContext(ctx, programSesiSelect+` WHERE s.program_id = ? ORDER BY s.ke`, programID)
+	rows, err := q.db.QueryContext(ctx, programSesiSelect+` WHERE s.program_id = ? ORDER BY s.produk_batch_id, s.ke`, programID)
 	if err != nil {
 		return nil, err
 	}
@@ -254,13 +256,13 @@ func (q *Queries) GetProgramSesiByToken(ctx context.Context, token string) (*mod
 
 func (q *Queries) CreateProgramSesi(ctx context.Context, programID int64, r models.ProgramSesiRequest, token string) (int64, error) {
 	var id int64
-	err := q.db.QueryRowContext(ctx, `INSERT INTO program_sesi (program_id, ke, judul, tanggal, jam_mulai, token) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
-		programID, r.Ke, r.Judul, r.Tanggal, r.JamMulai, token).Scan(&id)
+	err := q.db.QueryRowContext(ctx, `INSERT INTO program_sesi (program_id, produk_batch_id, ke, judul, tanggal, jam_mulai, token) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		programID, r.BatchID, r.Ke, r.Judul, r.Tanggal, r.JamMulai, token).Scan(&id)
 	return id, err
 }
 
 func (q *Queries) UpdateProgramSesi(ctx context.Context, id int64, r models.ProgramSesiRequest) error {
-	_, err := q.db.ExecContext(ctx, `UPDATE program_sesi SET ke = ?, judul = ?, tanggal = ?, jam_mulai = ? WHERE id = ?`, r.Ke, r.Judul, r.Tanggal, r.JamMulai, id)
+	_, err := q.db.ExecContext(ctx, `UPDATE program_sesi SET produk_batch_id = ?, ke = ?, judul = ?, tanggal = ?, jam_mulai = ? WHERE id = ?`, r.BatchID, r.Ke, r.Judul, r.Tanggal, r.JamMulai, id)
 	return err
 }
 
@@ -356,6 +358,26 @@ func (q *Queries) LatestProofByLead(ctx context.Context, leadIDs []int64) (map[i
 			return nil, err
 		}
 		out[lid] = pid
+	}
+	return out, rows.Err()
+}
+
+// ListProgramBatches lists a product's batches, oldest start first (batches
+// without a start date last).
+func (q *Queries) ListProgramBatches(ctx context.Context, produkID int64) ([]models.ProgramBatch, error) {
+	rows, err := q.db.QueryContext(ctx, `SELECT id, nama, COALESCE(strftime('%Y-%m-%d', tanggal_mulai), ''), is_aktif FROM produk_batch
+	 WHERE produk_id = ? ORDER BY COALESCE(strftime('%Y-%m-%d', tanggal_mulai), '9999-12-31'), id`, produkID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]models.ProgramBatch, 0)
+	for rows.Next() {
+		var b models.ProgramBatch
+		if err := rows.Scan(&b.ID, &b.Nama, &b.Mulai, &b.IsAktif); err != nil {
+			return nil, err
+		}
+		out = append(out, b)
 	}
 	return out, rows.Err()
 }

@@ -1218,14 +1218,15 @@ type ProgramPesertaKela struct {
 }
 
 type ProgramSesi struct {
-	ID        int64
-	ProgramID int64
-	Ke        int64
-	Judul     string
-	Tanggal   string
-	JamMulai  string
-	Token     string
-	CreatedAt time.Time
+	ID            int64
+	ProgramID     int64
+	ProdukBatchID int64
+	Ke            int64
+	Judul         string
+	Tanggal       string
+	JamMulai      string
+	Token         string
+	CreatedAt     time.Time
 }
 
 type RapatAbsen struct {

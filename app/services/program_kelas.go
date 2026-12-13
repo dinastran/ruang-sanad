@@ -144,8 +144,9 @@ func (s *LeadProgramService) withTx(ctx context.Context, fn func(q *queries.Quer
 	return tx.Commit()
 }
 
-// syncKelas places new participants of a short program (no-op otherwise).
-func (s *LeadProgramService) syncKelas(ctx context.Context, p *models.LeadProgram) ([]models.ProgramKelas, map[int64]models.ProgramPesertaKelas, []models.ProgramPeserta, error) {
+// syncKelas places new participants of one batch of a short program (no-op
+// otherwise). Classes are shared by all batches; counts are per batch.
+func (s *LeadProgramService) syncKelas(ctx context.Context, p *models.LeadProgram, batchID int64) ([]models.ProgramKelas, map[int64]models.ProgramPesertaKelas, []models.ProgramPeserta, error) {
 	if p.Jenis != LeadProgramJenisProgram || p.ProdukID <= 0 {
 		return []models.ProgramKelas{}, map[int64]models.ProgramPesertaKelas{}, []models.ProgramPeserta{}, nil
 	}
@@ -156,7 +157,7 @@ func (s *LeadProgramService) syncKelas(ctx context.Context, p *models.LeadProgra
 	)
 	err := s.withTx(ctx, func(q *queries.Querier) error {
 		var err error
-		if peserta, err = q.ListProgramPeserta(ctx, p.ProdukID, p.ProdukBatchID); err != nil {
+		if peserta, err = pesertaBatch(ctx, q, p, batchID); err != nil {
 			return err
 		}
 		kelas, rows, err = syncProgramKelas(ctx, q, p, peserta, s.now)
@@ -177,17 +178,21 @@ func (s *LeadProgramService) SetPesertaKelas(programID, orderID int64, r models.
 		return errors.New("kelas hanya untuk program pendek yang sudah punya produk")
 	}
 	return s.withTx(ctx, func(q *queries.Querier) error {
-		peserta, err := q.ListProgramPeserta(ctx, p.ProdukID, p.ProdukBatchID)
+		all, err := q.ListProgramPeserta(ctx, p.ProdukID, 0)
 		if err != nil {
 			return err
 		}
-		found := false
-		for _, x := range peserta {
-			found = found || x.OrderID == orderID
+		batchID, found := int64(0), false
+		for _, x := range all {
+			if x.OrderID == orderID {
+				batchID, found = x.BatchID, true
+			}
 		}
 		if !found {
 			return errors.New("peserta tidak ditemukan di program ini")
 		}
+		// Class quotas count the participant's own batch.
+		peserta := filterPesertaBatch(all, batchID)
 		if r.KelasID <= 0 {
 			jk := normalJK(r.JenisKelamin)
 			if jk == "" {
@@ -256,14 +261,25 @@ func (s *LeadProgramService) DeleteKelas(kelasID int64) (int64, error) {
 	if err != nil {
 		return k.ProgramID, err
 	}
-	kelas, _, _, err := s.syncKelas(ctx, p)
-	if err != nil {
-		return k.ProgramID, err
-	}
-	for _, x := range kelas {
-		if x.ID == kelasID && x.Jumlah > 0 {
-			return k.ProgramID, fmt.Errorf("%s masih berisi %d peserta; pindahkan dulu", x.Nama, x.Jumlah)
+	// A class is shared by every batch: it must be empty in all of them.
+	var jumlah int64
+	if p.ProdukID > 0 {
+		all, err := s.querier.ListProgramPeserta(ctx, p.ProdukID, 0)
+		if err != nil {
+			return k.ProgramID, err
 		}
+		rows, err := s.querier.ListProgramPesertaKelas(ctx, p.ID)
+		if err != nil {
+			return k.ProgramID, err
+		}
+		for _, x := range all {
+			if rows[x.OrderID].KelasID == kelasID {
+				jumlah++
+			}
+		}
+	}
+	if jumlah > 0 {
+		return k.ProgramID, fmt.Errorf("%s masih berisi %d peserta (semua batch); pindahkan dulu", ProgramKelasNama(k.JenisKelamin, k.Urutan), jumlah)
 	}
 	return k.ProgramID, s.querier.DeleteProgramKelas(ctx, kelasID)
 }

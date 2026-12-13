@@ -44,17 +44,21 @@ type LeadProgramOption struct {
 }
 
 type ProgramSesi struct {
-	ID        int64  `json:"id"`
-	ProgramID int64  `json:"program_id"`
-	Ke        int64  `json:"ke"`
-	Judul     string `json:"judul"`
-	Tanggal   string `json:"tanggal"`
-	JamMulai  string `json:"jam_mulai"`
-	Token     string `json:"token"`
-	Hadir     int64  `json:"hadir"`
+	ID        int64 `json:"id"`
+	ProgramID int64 `json:"program_id"`
+	// BatchID: the product batch (produk_batch) this session belongs to; 0 =
+	// no batch (product without batches).
+	BatchID  int64  `json:"batch_id"`
+	Ke       int64  `json:"ke"`
+	Judul    string `json:"judul"`
+	Tanggal  string `json:"tanggal"`
+	JamMulai string `json:"jam_mulai"`
+	Token    string `json:"token"`
+	Hadir    int64  `json:"hadir"`
 }
 
 type ProgramSesiRequest struct {
+	BatchID  int64  `json:"batch_id"`
 	Ke       int64  `json:"ke"`
 	Judul    string `json:"judul"`
 	Tanggal  string `json:"tanggal"`
@@ -71,7 +75,8 @@ type ProgramPeserta struct {
 	Tanggal    string  `json:"tanggal"`
 	LeadID     int64   `json:"lead_id"`
 	LeadStatus string  `json:"lead_status"`
-	Hadir      []int64 `json:"hadir"` // sesi ids attended
+	BatchID    int64   `json:"batch_id"` // order's product batch (0 = none)
+	Hadir      []int64 `json:"hadir"`    // sesi ids attended
 	// LeadJenisKelamin is the lead's L/P (source for auto class assignment).
 	LeadJenisKelamin string `json:"-"`
 	// JenisKelamin and KelasID: the participant's class ("" / 0 = none yet).
@@ -148,4 +153,16 @@ type LeadPesertaRequest struct {
 	Tanggal string `json:"tanggal"`
 	// JenisKelamin L/P places the participant in an ikhwan/akhwat class.
 	JenisKelamin string `json:"jenis_kelamin"`
+}
+
+// ProgramBatch is one batch of a short program's product, shown as a tab on
+// the program page. ID 0 = "Tanpa batch".
+type ProgramBatch struct {
+	ID      int64  `json:"id"`
+	Nama    string `json:"nama"`
+	Mulai   string `json:"mulai"` // YYYY-MM-DD or ""
+	IsAktif bool   `json:"is_aktif"`
+	// Filled by the service.
+	JumlahSesi    int64 `json:"jumlah_sesi"`
+	JumlahPeserta int64 `json:"jumlah_peserta"`
 }
