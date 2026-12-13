@@ -11,18 +11,22 @@
 		ada_foto: boolean;
 		foto_versi: number;
 		nama_ijazah: string;
+		sumber: "manual" | "otomatis";
 	}
 </script>
 
 <script lang="ts">
 	import { router } from "@inertiajs/svelte";
 	import { Toast } from "@lib/notifications/toast";
-	import { Check, Download, GraduationCap, Link2, MessageSquareText, RotateCcw, X } from "lucide-svelte";
+	import { cocokPeserta } from "@lib/utils/cariPeserta";
+	import { Check, Download, GraduationCap, Link2, MessageSquareText, RotateCcw, Search, Send, X } from "lucide-svelte";
 
-	// Ijazah for graduates of a short program: staff mark participants as
-	// lulus, send each one a private form link, review and approve the data,
-	// then export names + 3x4 photos as a ZIP for the designer.
-	interface PesertaIjazah { order_id: number; order_no: string; nama: string; ijazah?: Ijazah | null }
+	// Ijazah for graduates of a short program: participants who attend 3
+	// sessions in a row are marked lulus automatically (staff can also mark or
+	// cancel by hand), the private form links go out as a draft broadcast that
+	// staff check and send, staff review and approve the data, then export
+	// names + 3x4 photos as a ZIP for the designer.
+	interface PesertaIjazah { order_id: number; order_no: string; nama: string; no_wa: string; ijazah?: Ijazah | null }
 	interface Props {
 		programId: number;
 		programNama: string;
@@ -30,8 +34,12 @@
 		batchID: number;
 		peserta: PesertaIjazah[];
 		canEdit: boolean;
+		// Draft broadcast with this batch's links (0 = none); broadcastSiap:
+		// WhatsApp broadcast is set up, so one can be prepared.
+		broadcastId: number;
+		broadcastSiap: boolean;
 	}
-	let { programId, programNama, batchNama, batchID, peserta, canEdit }: Props = $props();
+	let { programId, programNama, batchNama, batchID, peserta, canEdit, broadcastId, broadcastSiap }: Props = $props();
 
 	let busy = $state(false);
 	const opts = (onSuccess?: () => void) => ({ preserveScroll: true, onFinish: () => (busy = false), onSuccess });
@@ -40,6 +48,10 @@
 
 	const lulus = $derived(peserta.filter((p) => p.ijazah));
 	const belumLulus = $derived(peserta.filter((p) => !p.ijazah));
+	let cari = $state("");
+	const cocok = (p: PesertaIjazah) => cocokPeserta(cari, p, p.ijazah?.nama_ijazah);
+	const lulusTampil = $derived(lulus.filter(cocok));
+	const belumLulusTampil = $derived(belumLulus.filter(cocok));
 	const hitung = $derived({
 		belum_isi: lulus.filter((p) => p.ijazah!.status === "belum_isi").length,
 		sudah_isi: lulus.filter((p) => p.ijazah!.status === "sudah_isi").length,
@@ -65,7 +77,12 @@
 		memilih = false;
 		dipilih = [];
 		perbaikan = null;
+		cari = "";
 	});
+	function siapkanBroadcast() {
+		busy = true;
+		router.post(`${base}/broadcast?${qBatch}`, {}, opts());
+	}
 	function tandaiLulus() {
 		if (!dipilih.length) return;
 		busy = true;
@@ -84,7 +101,7 @@
 		router.put(`${base}/${perbaikan.order_id}/perbaikan?${qBatch}`, { alasan: perbaikan.alasan }, opts(() => (perbaikan = null)));
 	}
 	function batalLulus(p: PesertaIjazah) {
-		if (!confirm(`Batalkan status lulus ${p.nama}? Link data ijazahnya tidak berlaku lagi dan data yang sudah diisi ikut terhapus.`)) return;
+		if (!confirm(`Batalkan status lulus ${p.nama}? Link data ijazahnya tidak berlaku lagi, data yang sudah diisi ikut terhapus, dan sistem tidak akan menandainya lulus otomatis lagi.`)) return;
 		busy = true;
 		router.delete(`${base}/${p.order_id}?${qBatch}`, opts());
 	}
@@ -123,7 +140,7 @@
 	<div class="flex flex-wrap items-start justify-between gap-3 p-4 sm:p-5">
 		<div class="min-w-0">
 			<h2 id="ijazah-title" class="flex items-center gap-2 text-base font-semibold text-neutral-950 dark:text-white"><GraduationCap size={18} aria-hidden="true" /> Ijazah <span class="text-sm font-normal text-neutral-500">({lulus.length} lulus{batchNama ? ` · ${batchNama}` : ""})</span></h2>
-			<p class="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">Tandai peserta yang lulus, lalu salin link data ijazah tiap peserta dan kirimkan lewat WhatsApp. Peserta mengisi nama, bin/binti, nama Arab, dan pas foto 3x4. Data terkunci setelah disetujui.</p>
+			<p class="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">Peserta yang hadir 3 sesi berturut-turut di batch ini otomatis ditandai lulus; admin tetap bisa menandai atau membatalkan. Link data ijazah tiap peserta disiapkan sebagai draf broadcast yang tinggal dicek lalu dikirim. Peserta mengisi nama, bin/binti, nama Arab, dan pas foto 3x4. Data terkunci setelah disetujui.</p>
 			{#if lulus.length}
 				<p class="mt-2 flex flex-wrap gap-1.5 text-[11px] font-medium">
 					{#each URUTAN as s (s)}
@@ -134,6 +151,11 @@
 		</div>
 		{#if canEdit}
 			<div class="flex flex-wrap gap-2">
+				{#if broadcastId}
+					<a href={`/app/broadcast/${broadcastId}`} class={btnPrimary}><Send size={13} /> Cek & kirim broadcast link</a>
+				{:else if broadcastSiap && hitung.belum_isi}
+					<button type="button" class={btnGhost} disabled={busy} onclick={siapkanBroadcast} title="Draf untuk peserta lulus yang belum dikirimi link"><Send size={13} /> Siapkan broadcast link</button>
+				{/if}
 				{#if belumLulus.length && !memilih}
 					<button type="button" class={btnGhost} onclick={() => (memilih = true)}><GraduationCap size={13} /> Tandai lulus</button>
 				{/if}
@@ -150,15 +172,15 @@
 	{#if memilih}
 		<div class="border-t border-neutral-100 bg-neutral-50/60 p-4 sm:px-5 dark:border-white/[0.05] dark:bg-white/[0.02]">
 			<div class="flex flex-wrap items-center justify-between gap-2">
-				<p class="text-sm font-medium text-neutral-800 dark:text-neutral-200">Pilih peserta yang lulus</p>
+				<p class="text-sm font-medium text-neutral-800 dark:text-neutral-200">Pilih peserta yang lulus{#if cari.trim()} <span class="font-normal text-neutral-500">(hasil pencarian)</span>{/if}</p>
 				<div class="flex gap-2">
-					<button type="button" class={btnGhost} onclick={() => (dipilih = dipilih.length === belumLulus.length ? [] : belumLulus.map((p) => p.order_id))}>{dipilih.length === belumLulus.length ? "Kosongkan" : "Pilih semua"}</button>
+					<button type="button" class={btnGhost} onclick={() => (dipilih = belumLulusTampil.every((p) => dipilih.includes(p.order_id)) ? dipilih.filter((id) => !belumLulusTampil.some((p) => p.order_id === id)) : [...new Set([...dipilih, ...belumLulusTampil.map((p) => p.order_id)])])}>{belumLulusTampil.length && belumLulusTampil.every((p) => dipilih.includes(p.order_id)) ? "Kosongkan" : "Pilih semua"}</button>
 					<button type="button" class={btnGhost} onclick={() => ((memilih = false), (dipilih = []))}>Batal</button>
 					<button type="button" class={btnPrimary} disabled={busy || !dipilih.length} onclick={tandaiLulus}>Tandai {dipilih.length || ""} lulus</button>
 				</div>
 			</div>
 			<ul class="mt-3 grid gap-1.5 sm:grid-cols-2">
-				{#each belumLulus as p (p.order_id)}
+				{#each belumLulusTampil as p (p.order_id)}
 					<li>
 						<label class="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md border border-neutral-200 bg-white px-3 text-sm dark:border-white/10 dark:bg-neutral-950">
 							<input type="checkbox" class="h-4 w-4 accent-brand-600" value={p.order_id} bind:group={dipilih} />
@@ -171,11 +193,25 @@
 		</div>
 	{/if}
 
+	{#if lulus.length > 1 || memilih}
+		<div class="border-t border-neutral-100 px-4 py-3 sm:px-5 dark:border-white/[0.05]">
+			<label class="relative block sm:max-w-sm">
+				<span class="sr-only">Cari peserta ijazah</span>
+				<Search size={15} class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
+				<input type="search" bind:value={cari} placeholder="Cari nama, nomor WA, atau nomor pesanan"
+					class="h-9 w-full rounded-md border border-neutral-200 bg-white pl-8 pr-2.5 text-sm text-neutral-900 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/35 dark:border-white/10 dark:bg-neutral-950 dark:text-white" />
+			</label>
+		</div>
+	{/if}
+
 	{#if lulus.length === 0}
 		{#if !memilih}<p class="border-t border-neutral-100 px-4 py-6 text-center text-sm text-neutral-500 dark:border-white/[0.05]">Belum ada peserta yang ditandai lulus.</p>{/if}
 	{:else}
 		<ul class="divide-y divide-neutral-100 border-t border-neutral-100 dark:divide-white/[0.05] dark:border-white/[0.05]">
-			{#each lulus as p (p.order_id)}
+			{#if lulusTampil.length === 0}
+				<li class="px-4 py-6 text-center text-sm text-neutral-500">Tidak ada peserta lulus yang cocok dengan "{cari.trim()}".</li>
+			{/if}
+			{#each lulusTampil as p (p.order_id)}
 				{@const x = p.ijazah!}
 				<li class="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-start sm:px-5">
 					<div class="flex min-w-0 flex-1 gap-3">
@@ -190,6 +226,7 @@
 							<p class="flex flex-wrap items-center gap-1.5 text-sm font-medium text-neutral-900 dark:text-white">
 								{x.nama_ijazah || p.nama}
 								<span class="rounded-full px-2 py-0.5 text-[11px] font-medium {STATUS[x.status].cls}">{STATUS[x.status].label}</span>
+								{#if x.sumber === "otomatis"}<span class="rounded-full border border-neutral-200 px-2 py-0.5 text-[11px] font-normal text-neutral-500 dark:border-white/10" title="Ditandai lulus otomatis: hadir 3 sesi berturut-turut">otomatis</span>{/if}
 							</p>
 							{#if x.nama_arab}<p class="text-base text-neutral-800 dark:text-neutral-200" dir="rtl" lang="ar">{x.nama_arab}</p>{/if}
 							<p class="text-xs text-neutral-500">{x.nama_ijazah ? `${p.nama} · ` : ""}{p.order_no}</p>

@@ -17,13 +17,13 @@ var ErrProgramIjazahNotFound = errors.New("data ijazah tidak ditemukan")
 
 const programIjazahSelect = `SELECT i.order_id, i.program_id, i.token, i.status, i.nama_lengkap, i.jenis_kelamin, i.nama_ayah, i.nama_arab,
 	 i.foto_path, i.alasan_perbaikan, CAST(i.lulus_at AS TEXT), COALESCE(CAST(i.diisi_at AS TEXT), ''), COALESCE(CAST(i.disetujui_at AS TEXT), ''),
-	 CAST(i.updated_at AS TEXT)
+	 CAST(i.updated_at AS TEXT), i.sumber
 	 FROM program_ijazah i`
 
 func scanProgramIjazah(row interface{ Scan(...any) error }) (models.ProgramIjazah, error) {
 	var x models.ProgramIjazah
 	err := row.Scan(&x.OrderID, &x.ProgramID, &x.Token, &x.Status, &x.NamaLengkap, &x.JenisKelamin, &x.NamaAyah, &x.NamaArab,
-		&x.FotoPath, &x.AlasanPerbaikan, &x.LulusAt, &x.DiisiAt, &x.DisetujuiAt, &x.UpdatedAt)
+		&x.FotoPath, &x.AlasanPerbaikan, &x.LulusAt, &x.DiisiAt, &x.DisetujuiAt, &x.UpdatedAt, &x.Sumber)
 	return x, err
 }
 
@@ -61,16 +61,58 @@ func (q *Queries) GetProgramIjazahByToken(ctx context.Context, token string) (mo
 	return x, err
 }
 
-// InsertProgramIjazah marks an order lulus. Returns false when it already was.
-func (q *Queries) InsertProgramIjazah(ctx context.Context, programID, orderID int64, token string, oleh int64, now time.Time) (bool, error) {
-	res, err := q.db.ExecContext(ctx, `INSERT INTO program_ijazah (order_id, program_id, token, status, lulus_oleh, lulus_at, updated_at)
-	 VALUES (?, ?, ?, 'belum_isi', ?, ?, ?) ON CONFLICT(order_id) DO NOTHING`,
-		orderID, programID, token, nullID(oleh), now.UTC(), now.UTC())
+// InsertProgramIjazah marks an order lulus (sumber 'manual' or 'otomatis').
+// Returns false when it already was.
+func (q *Queries) InsertProgramIjazah(ctx context.Context, programID, orderID int64, token, sumber string, oleh int64, now time.Time) (bool, error) {
+	res, err := q.db.ExecContext(ctx, `INSERT INTO program_ijazah (order_id, program_id, token, status, sumber, lulus_oleh, lulus_at, updated_at)
+	 VALUES (?, ?, ?, 'belum_isi', ?, ?, ?, ?) ON CONFLICT(order_id) DO NOTHING`,
+		orderID, programID, token, sumber, nullID(oleh), now.UTC(), now.UTC())
 	if err != nil {
 		return false, err
 	}
 	n, err := res.RowsAffected()
 	return n > 0, err
+}
+
+// DeleteProgramIjazahOtomatis removes an automatic lulus mark that nobody has
+// acted on yet (attendance was unchecked again).
+func (q *Queries) DeleteProgramIjazahOtomatis(ctx context.Context, orderID int64) (int64, error) {
+	res, err := q.db.ExecContext(ctx, `DELETE FROM program_ijazah WHERE order_id = ? AND sumber = 'otomatis' AND status = 'belum_isi'`, orderID)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// ListProgramIjazahKecuali returns the orders whose lulus mark an admin
+// cancelled; they are never marked lulus automatically again.
+func (q *Queries) ListProgramIjazahKecuali(ctx context.Context, programID int64) (map[int64]bool, error) {
+	rows, err := q.db.QueryContext(ctx, `SELECT order_id FROM program_ijazah_kecuali WHERE program_id = ?`, programID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]bool{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
+func (q *Queries) InsertProgramIjazahKecuali(ctx context.Context, programID, orderID, oleh int64, now time.Time) error {
+	_, err := q.db.ExecContext(ctx, `INSERT INTO program_ijazah_kecuali (order_id, program_id, dibatalkan_oleh, dibatalkan_at) VALUES (?, ?, ?, ?)
+	 ON CONFLICT(order_id) DO UPDATE SET program_id = excluded.program_id, dibatalkan_oleh = excluded.dibatalkan_oleh, dibatalkan_at = excluded.dibatalkan_at`,
+		orderID, programID, nullID(oleh), now.UTC())
+	return err
+}
+
+func (q *Queries) DeleteProgramIjazahKecuali(ctx context.Context, orderID int64) error {
+	_, err := q.db.ExecContext(ctx, `DELETE FROM program_ijazah_kecuali WHERE order_id = ?`, orderID)
+	return err
 }
 
 // DeleteProgramIjazah cancels a lulus mark, unless the data is approved.

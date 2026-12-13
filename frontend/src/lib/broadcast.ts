@@ -12,7 +12,9 @@ export interface BroadcastRingkas {
 
 export interface LeadFilter { aktif: boolean; sumber_ids: number[]; program_ids: number[]; tahap: string[]; status: string[]; label_ids: number[]; gender: string; chat_hari: number }
 export interface SantriFilter { aktif: boolean; status: string[]; gender: string }
-export interface PesertaFilter { aktif: boolean; program_ids: number[] }
+// ijazah: only participants marked lulus who have not been sent their private
+// certificate-data link (messages use {link_ijazah}); batch_id: one batch.
+export interface PesertaFilter { aktif: boolean; program_ids: number[]; ijazah?: boolean; batch_id?: number }
 export interface BroadcastFilter { lead: LeadFilter; santri: SantriFilter; peserta: PesertaFilter }
 
 export interface BroadcastDetail extends BroadcastRingkas {

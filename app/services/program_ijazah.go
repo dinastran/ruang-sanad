@@ -12,11 +12,14 @@ import (
 	"image"
 	_ "image/jpeg" // DecodeConfig for the 3x4 photo
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -58,7 +61,14 @@ type ProgramIjazahService struct {
 	querier *queries.Querier
 	fotoDir string // private
 	now     func() time.Time
+	// bc prepares the draft broadcast that sends the private links; nil
+	// when WhatsApp broadcast is not set up.
+	bc   *BroadcastService
+	bcMu sync.Mutex
 }
+
+// SetBroadcast lets the service prepare link broadcasts as drafts.
+func (s *ProgramIjazahService) SetBroadcast(bc *BroadcastService) { s.bc = bc }
 
 func NewProgramIjazahService(q *queries.Querier, fotoDir string) *ProgramIjazahService {
 	return &ProgramIjazahService{querier: q, fotoDir: fotoDir, now: time.Now}
@@ -231,6 +241,212 @@ func ijazahToken() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(raw), nil
 }
 
+// --- Lulus otomatis --------------------------------------------------------------------
+
+// ijazahSesiBerurutan is how many sessions in a row a participant must
+// attend to pass.
+const ijazahSesiBerurutan = 3
+
+// hadirBerurutan reports whether the participant attended n sessions in a
+// row. sesi is one batch's sessions in session-number order, so a missed
+// session breaks the run.
+func hadirBerurutan(sesi []models.ProgramSesi, hadir map[int64]bool, n int) bool {
+	run := 0
+	for _, x := range sesi {
+		if !hadir[x.ID] {
+			run = 0
+			continue
+		}
+		if run++; run >= n {
+			return true
+		}
+	}
+	return false
+}
+
+// CekLulusOtomatis marks lulus the participants of one batch (orderID 0 = all
+// of them) who attended 3 sessions in a row, unless an admin cancelled their
+// mark. An automatic mark nobody has acted on is removed again when the
+// attendance no longer qualifies (an attendance correction), as long as its
+// link has not been sent. Returns how many were newly marked.
+func (s *ProgramIjazahService) CekLulusOtomatis(ctx context.Context, programID, batchID, orderID int64) (int, error) {
+	p, err := s.querier.GetLeadProgram(ctx, programID)
+	if err != nil {
+		return 0, err
+	}
+	if p.Jenis != LeadProgramJenisProgram || p.ProdukID <= 0 {
+		return 0, nil
+	}
+	semuaSesi, err := s.querier.ListProgramSesi(ctx, programID)
+	if err != nil {
+		return 0, err
+	}
+	sesi := []models.ProgramSesi{}
+	for _, x := range semuaSesi {
+		if x.BatchID == batchID {
+			sesi = append(sesi, x)
+		}
+	}
+	sort.SliceStable(sesi, func(i, j int) bool { return sesi[i].Ke < sesi[j].Ke })
+	peserta, err := pesertaBatch(ctx, s.querier, p, batchID)
+	if err != nil {
+		return 0, err
+	}
+	kehadiran, err := s.querier.ListProgramKehadiran(ctx, programID)
+	if err != nil {
+		return 0, err
+	}
+	hadir := map[int64]map[int64]bool{}
+	for _, k := range kehadiran {
+		if hadir[k.OrderID] == nil {
+			hadir[k.OrderID] = map[int64]bool{}
+		}
+		hadir[k.OrderID][k.SesiID] = true
+	}
+	rows, err := s.querier.ListProgramIjazah(ctx, programID)
+	if err != nil {
+		return 0, err
+	}
+	kecuali, err := s.querier.ListProgramIjazahKecuali(ctx, programID)
+	if err != nil {
+		return 0, err
+	}
+	now := s.now()
+	baru := 0
+	for _, x := range peserta {
+		if orderID > 0 && x.OrderID != orderID {
+			continue
+		}
+		lulus := hadirBerurutan(sesi, hadir[x.OrderID], ijazahSesiBerurutan)
+		row, ada := rows[x.OrderID]
+		switch {
+		case lulus && !ada && !kecuali[x.OrderID]:
+			token, err := ijazahToken()
+			if err != nil {
+				return baru, err
+			}
+			ok, err := s.querier.InsertProgramIjazah(ctx, programID, x.OrderID, token, models.IjazahOtomatis, 0, now)
+			if err != nil {
+				return baru, err
+			}
+			if ok {
+				baru++
+			}
+		case !lulus && ada && row.Sumber == models.IjazahOtomatis && row.Status == models.IjazahBelumIsi:
+			terkirim, err := s.querier.IjazahLinkTerkirim(ctx, row.Token)
+			if err != nil {
+				return baru, err
+			}
+			if !terkirim {
+				if _, err := s.querier.DeleteProgramIjazahOtomatis(ctx, x.OrderID); err != nil {
+					return baru, err
+				}
+			}
+		}
+	}
+	if baru > 0 {
+		s.siapkanBroadcastDiam(ctx, p, batchID, 0)
+	}
+	return baru, nil
+}
+
+// --- Broadcast link ijazah ----------------------------------------------------------
+
+const ijazahPesanBroadcast = `Assalamu'alaikum Kak {nama},
+
+Alhamdulillah, Kakak lulus {program} dan berhak mendapat ijazah. Mohon isi data untuk ijazah (nama lengkap, bin/binti, nama dalam tulisan Arab, dan foto formal 3x4) lewat link pribadi berikut:
+{link_ijazah}
+
+Link ini khusus untuk Kakak, mohon tidak dibagikan. Jazakumullahu khairan.`
+
+// BroadcastSiap reports whether link broadcasts can be prepared.
+func (s *ProgramIjazahService) BroadcastSiap() bool {
+	return s.bc != nil && s.bc.Aktif() && s.bc.appURL != ""
+}
+
+// DrafBroadcast returns the draft that sends one batch's links, or 0.
+func (s *ProgramIjazahService) DrafBroadcast(ctx context.Context, programID, batchID int64) (int64, error) {
+	if !s.BroadcastSiap() {
+		return 0, nil
+	}
+	return s.querier.DrafBroadcastIjazah(ctx, programID, batchID)
+}
+
+// SiapkanBroadcast returns the draft broadcast that sends the private link to
+// every lulus participant of the batch who has not received it yet, creating
+// it when there is none. It is only a draft: an admin or CS checks it and
+// presses Kirim on the broadcast page.
+func (s *ProgramIjazahService) SiapkanBroadcast(ctx context.Context, programID, batchID, oleh int64) (int64, error) {
+	p, err := s.program(ctx, programID)
+	if err != nil {
+		return 0, err
+	}
+	return s.siapkanBroadcast(ctx, p, batchID, oleh)
+}
+
+func (s *ProgramIjazahService) siapkanBroadcast(ctx context.Context, p *models.LeadProgram, batchID, oleh int64) (int64, error) {
+	if s.bc == nil || !s.bc.Aktif() {
+		return 0, ijazahErr("Broadcast WhatsApp belum diatur, jadi link perlu dikirim lewat tombol Salin pesan")
+	}
+	if s.bc.appURL == "" {
+		return 0, ijazahErr("APP_URL belum diatur, jadi link ijazah belum bisa dikirim lewat broadcast")
+	}
+	s.bcMu.Lock()
+	defer s.bcMu.Unlock()
+	if id, err := s.querier.DrafBroadcastIjazah(ctx, p.ID, batchID); err != nil || id > 0 {
+		return id, err
+	}
+	b := batchID
+	f := models.BroadcastFilter{Peserta: models.BroadcastPesertaFilter{Aktif: true, Program: []int64{p.ID}, Ijazah: true, BatchID: &b}}
+	info, err := s.bc.Pratinjau(ctx, f, 0)
+	if err != nil {
+		return 0, err
+	}
+	if info.Total == 0 {
+		return 0, ijazahErr("Semua peserta lulus di batch ini sudah dikirimi link atau sudah mengisi data")
+	}
+	judul := "Link ijazah " + p.Nama
+	if nama := s.namaBatch(ctx, p, batchID); nama != "" {
+		judul += " · " + nama
+	}
+	if r := []rune(judul); len(r) > 120 {
+		judul = string(r[:120])
+	}
+	return s.bc.Buat(ctx, models.BroadcastInput{
+		Judul: judul, DeviceID: s.bc.urutan[0], Varian: []string{ijazahPesanBroadcast}, Filter: f,
+	}, oleh)
+}
+
+// siapkanBroadcastDiam prepares the draft after new lulus marks; failures are
+// only logged (the marks stand, and the page offers the button again).
+func (s *ProgramIjazahService) siapkanBroadcastDiam(ctx context.Context, p *models.LeadProgram, batchID, oleh int64) {
+	if !s.BroadcastSiap() {
+		return
+	}
+	if _, err := s.siapkanBroadcast(ctx, p, batchID, oleh); err != nil {
+		var ie *IjazahError
+		if !errors.As(err, &ie) {
+			slog.Error("siapkan broadcast link ijazah", "program", p.ID, "batch", batchID, "error", err)
+		}
+	}
+}
+
+func (s *ProgramIjazahService) namaBatch(ctx context.Context, p *models.LeadProgram, batchID int64) string {
+	if batchID == 0 {
+		return ""
+	}
+	batches, err := s.querier.ListProgramBatches(ctx, p.ProdukID)
+	if err != nil {
+		return ""
+	}
+	for _, b := range batches {
+		if b.ID == batchID {
+			return b.Nama
+		}
+	}
+	return ""
+}
+
 // TandaiLulus marks participants (orders of the program's product) lulus and
 // gives each a private form link. Returns how many were newly marked.
 func (s *ProgramIjazahService) TandaiLulus(ctx context.Context, programID int64, orderIDs []int64, oleh int64) (int, error) {
@@ -246,11 +462,14 @@ func (s *ProgramIjazahService) TandaiLulus(ctx context.Context, programID int64,
 		return 0, err
 	}
 	sah := map[int64]bool{}
+	batchOf := map[int64]int64{}
 	for _, x := range peserta {
 		sah[x.OrderID] = true
+		batchOf[x.OrderID] = x.BatchID
 	}
 	now := s.now()
 	baru := 0
+	batchBaru := map[int64]bool{}
 	for _, oid := range orderIDs {
 		if !sah[oid] {
 			return baru, ijazahErr("Ada peserta yang tidak terdaftar aktif di program ini; muat ulang halaman")
@@ -259,20 +478,29 @@ func (s *ProgramIjazahService) TandaiLulus(ctx context.Context, programID int64,
 		if err != nil {
 			return baru, err
 		}
-		ok, err := s.querier.InsertProgramIjazah(ctx, programID, oid, token, oleh, now)
+		ok, err := s.querier.InsertProgramIjazah(ctx, programID, oid, token, models.IjazahManual, oleh, now)
 		if err != nil {
 			// The order may already be lulus in another program of the same product.
 			return baru, err
 		}
+		// Marked by hand: the automatic rule may apply to it again.
+		if err := s.querier.DeleteProgramIjazahKecuali(ctx, oid); err != nil {
+			return baru, err
+		}
 		if ok {
 			baru++
+			batchBaru[batchOf[oid]] = true
 		}
+	}
+	for b := range batchBaru {
+		s.siapkanBroadcastDiam(ctx, p, b, oleh)
 	}
 	return baru, nil
 }
 
-// BatalLulus removes a lulus mark and the data filled in (not when approved).
-func (s *ProgramIjazahService) BatalLulus(ctx context.Context, programID, orderID int64) error {
+// BatalLulus cancels a lulus mark (and deletes the form data and photo). The
+// participant is then never marked lulus automatically again.
+func (s *ProgramIjazahService) BatalLulus(ctx context.Context, programID, orderID, oleh int64) error {
 	x, err := s.row(ctx, programID, orderID)
 	if err != nil {
 		return err
@@ -288,7 +516,7 @@ func (s *ProgramIjazahService) BatalLulus(ctx context.Context, programID, orderI
 		return ijazahErr("Data ijazah ini baru saja disetujui; muat ulang halaman")
 	}
 	s.hapusFoto(x.FotoPath)
-	return nil
+	return s.querier.InsertProgramIjazahKecuali(ctx, programID, orderID, oleh, s.now())
 }
 
 func (s *ProgramIjazahService) Setujui(ctx context.Context, programID, orderID, oleh int64) error {

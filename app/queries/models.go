@@ -1207,6 +1207,14 @@ type ProgramIjazah struct {
 	DisetujuiOleh   sql.NullInt64
 	DisetujuiAt     sql.NullTime
 	UpdatedAt       time.Time
+	Sumber          string
+}
+
+type ProgramIjazahKecuali struct {
+	OrderID        int64
+	ProgramID      int64
+	DibatalkanOleh sql.NullInt64
+	DibatalkanAt   time.Time
 }
 
 type ProgramKehadiran struct {
