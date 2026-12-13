@@ -125,7 +125,7 @@ Hasil yang benar: `{"catatan":"bukan event pesan","ok":true}`. Bila hasilnya "ta
 1. Masuk sebagai CS atau super admin, lalu buka **CRM → Broadcast WhatsApp**. Kartu device harus tampil dengan label dari Langkah 2.
 2. Klik **Broadcast baru**, isi judul, pilih device, pilih penerima, tulis pesan, lalu **Simpan dan lanjut**. Draf belum mengirim apa pun.
 3. Klik **Cek penerima** untuk melihat jumlah dan contoh penerima. Ini hanya menghitung, tidak mengirim.
-4. Bila memakai lampiran, unggah filenya. Batasnya: gambar JPG, PNG, atau WEBP maksimal 5 MB, video MP4, atau file PDF, DOC, XLS, PPT, TXT, CSV, atau ZIP maksimal 16 MB.
+4. Bila memakai lampiran, unggah filenya. Batasnya: gambar JPG atau PNG maksimal 5 MB, video MP4, atau file PDF, DOC, XLS, PPT, TXT, CSV, atau ZIP maksimal 16 MB.
 5. Di bagian **Kirim tes**, isi nomor WhatsApp kamu sendiri, lalu klik **Kirim tes**. Ini pesan WhatsApp sungguhan, hanya ke nomor itu. Pesan tes memakai variasi 1, lampiran yang tersimpan, dan kalimat STOP bila dicentang.
 6. Pastikan pesan tes masuk ke HP kamu dan lampirannya terbuka.
 7. Bila webhook dari Langkah 5 dipasang, balas pesan tes itu dengan STOP dari HP kamu. Nomor kamu akan muncul di **Pengaturan → Nomor yang tidak menerima broadcast** dengan sumber "Balas STOP". Super admin lalu bisa klik **Izinkan lagi**.

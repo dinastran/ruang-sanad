@@ -523,7 +523,7 @@ func (s *BroadcastService) HapusDraf(ctx context.Context, id int64) error {
 // --- Media ---------------------------------------------------------------------------
 
 var broadcastMediaEkstensi = map[string]struct{ jenis, mime string }{
-	".jpg": {"gambar", "image/jpeg"}, ".jpeg": {"gambar", "image/jpeg"}, ".png": {"gambar", "image/png"}, ".webp": {"gambar", "image/webp"},
+	".jpg": {"gambar", "image/jpeg"}, ".jpeg": {"gambar", "image/jpeg"}, ".png": {"gambar", "image/png"},
 	".mp4": {"video", "video/mp4"},
 	".pdf": {"file", "application/pdf"}, ".doc": {"file", "application/msword"},
 	".docx": {"file", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"},
@@ -542,8 +542,6 @@ func cocokIsiMedia(ext string, data []byte) bool {
 		return sniff == "image/jpeg"
 	case ".png":
 		return sniff == "image/png"
-	case ".webp":
-		return sniff == "image/webp"
 	case ".mp4":
 		return sniff == "video/mp4"
 	case ".pdf":
@@ -556,6 +554,15 @@ func cocokIsiMedia(ext string, data []byte) bool {
 		return strings.HasPrefix(sniff, "text/plain")
 	}
 	return false
+}
+
+// cekMediaBisaDikirim refuses an attachment GOWA would reject. WebP images were
+// accepted before GOWA's /send/image (JPG/PNG only) was known to refuse them.
+func cekMediaBisaDikirim(b queries.Broadcast) error {
+	if b.MediaJenis == "gambar" && b.MediaMime != "image/jpeg" && b.MediaMime != "image/png" {
+		return broadcastInvalid("gambar lampiran harus JPG atau PNG agar bisa dikirim WhatsApp; unggah ulang gambarnya")
+	}
+	return nil
 }
 
 func namaFileAman(nama string) string {
@@ -588,7 +595,7 @@ func (s *BroadcastService) SimpanMedia(ctx context.Context, id int64, namaAsli s
 	ext := strings.ToLower(filepath.Ext(namaAsli))
 	jenis, ok := broadcastMediaEkstensi[ext]
 	if !ok {
-		return broadcastInvalid("format file tidak didukung (gambar JPG/PNG/WEBP, video MP4, atau PDF/Office/TXT/CSV/ZIP)")
+		return broadcastInvalid("format file tidak didukung (gambar JPG/PNG, video MP4, atau PDF/Office/TXT/CSV/ZIP)")
 	}
 	if len(data) == 0 || len(data) > broadcastMaxMedia {
 		return broadcastInvalid("ukuran file maksimal 16 MB")
@@ -732,6 +739,9 @@ func (s *BroadcastService) Jadwalkan(ctx context.Context, id, userID int64) (int
 		}
 		if b.Status != "draf" {
 			return ErrBroadcastStatus
+		}
+		if err := cekMediaBisaDikirim(b); err != nil {
+			return err
 		}
 		if _, ok := s.devices[b.DeviceID]; !ok {
 			return ErrBroadcastNoDevice
@@ -1004,6 +1014,9 @@ func (s *BroadcastService) kirimTes(ctx context.Context, id int64, phone, nama s
 	if err != nil {
 		return "", err
 	}
+	if err := cekMediaBisaDikirim(b); err != nil {
+		return "", err
+	}
 	dev, ok := s.devices[b.DeviceID]
 	if !ok {
 		return "", ErrBroadcastNoDevice
@@ -1030,7 +1043,7 @@ func (s *BroadcastService) kirimTes(ctx context.Context, id int64, phone, nama s
 		if err != nil {
 			return "", broadcastInvalid("file lampiran tidak ditemukan")
 		}
-		res, err = dev.Gateway.SendMedia(ctx, GowaMediaRequest{DeviceID: dev.ID, Phone: phone, Caption: isi, Jenis: b.MediaJenis, NamaFile: b.MediaNama, Data: data})
+		res, err = dev.Gateway.SendMedia(ctx, GowaMediaRequest{DeviceID: dev.ID, Phone: phone, Caption: isi, Jenis: b.MediaJenis, NamaFile: b.MediaNama, Mime: b.MediaMime, Data: data})
 		if err != nil {
 			return "", err
 		}
@@ -1279,7 +1292,7 @@ func (s *BroadcastService) kirim(ctx context.Context, dev BroadcastDevice, b que
 			hasil.Status, hasil.Alasan = "gagal", "file lampiran tidak ditemukan"
 			return s.q.SetBroadcastPenerimaHasil(ctx, hasil)
 		}
-		res, err = dev.Gateway.SendMedia(sendCtx, GowaMediaRequest{DeviceID: dev.ID, Phone: p.Phone, Caption: p.Isi, Jenis: b.MediaJenis, NamaFile: b.MediaNama, Data: data})
+		res, err = dev.Gateway.SendMedia(sendCtx, GowaMediaRequest{DeviceID: dev.ID, Phone: p.Phone, Caption: p.Isi, Jenis: b.MediaJenis, NamaFile: b.MediaNama, Mime: b.MediaMime, Data: data})
 	} else {
 		res, err = dev.Gateway.Send(sendCtx, GowaSendRequest{DeviceID: dev.ID, Phone: p.Phone, Text: p.Isi, IdempotencyKey: p.Kunci})
 	}

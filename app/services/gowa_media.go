@@ -7,6 +7,8 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"net/textproto"
+	"path/filepath"
 	"strings"
 )
 
@@ -18,6 +20,7 @@ type GowaMediaRequest struct {
 	DeviceID, Phone, Caption string
 	Jenis                    string // gambar | video | file
 	NamaFile                 string
+	Mime                     string // MIME of the file, e.g. video/mp4; guessed when empty
 	Data                     []byte
 }
 
@@ -26,6 +29,21 @@ var gowaMediaPath = map[string][2]string{
 	"video":  {"/send/video", "video"},
 	"file":   {"/send/file", "file"},
 }
+
+// gowaMediaMime picks the Content-Type of the uploaded part. GOWA checks the
+// part's own Content-Type for images (jpeg/png) and videos (mp4/mkv/avi), so
+// the generic application/octet-stream from CreateFormFile is refused.
+func gowaMediaMime(r GowaMediaRequest) string {
+	if m := strings.TrimSpace(r.Mime); m != "" {
+		return m
+	}
+	if m, ok := broadcastMediaEkstensi[strings.ToLower(filepath.Ext(r.NamaFile))]; ok {
+		return m.mime
+	}
+	return http.DetectContentType(r.Data)
+}
+
+var gowaQuoteEscaper = strings.NewReplacer("\\", "\\\\", `"`, "\\\"", "\r", "", "\n", "")
 
 type gowaLegacyBody struct {
 	Code    string `json:"code"`
@@ -47,7 +65,10 @@ func (c *GowaAPIClient) SendMedia(ctx context.Context, r GowaMediaRequest) (Gowa
 	if r.Caption != "" {
 		_ = w.WriteField("caption", r.Caption)
 	}
-	part, err := w.CreateFormFile(route[1], r.NamaFile)
+	h := make(textproto.MIMEHeader)
+	h.Set("Content-Disposition", `form-data; name="`+route[1]+`"; filename="`+gowaQuoteEscaper.Replace(r.NamaFile)+`"`)
+	h.Set("Content-Type", gowaMediaMime(r))
+	part, err := w.CreatePart(h)
 	if err != nil {
 		return GowaSendResult{}, &GowaAPIError{Code: "BAD_REQUEST", Msg: err.Error(), Permanent: true}
 	}

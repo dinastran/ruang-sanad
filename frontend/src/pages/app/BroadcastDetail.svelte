@@ -364,9 +364,9 @@
 						</div>
 						<p class="text-xs text-neutral-600 dark:text-neutral-400">Isi pesan dikirim sebagai keterangan (caption) di bawah lampiran.</p>
 					{:else}
-						<p class="text-xs text-neutral-600 dark:text-neutral-400">Gambar JPG/PNG/WEBP maks 5 MB, video MP4, atau file PDF/DOC/XLS/PPT/TXT/CSV/ZIP maks 16 MB.</p>
+						<p class="text-xs text-neutral-600 dark:text-neutral-400">Gambar JPG/PNG maks 5 MB, video MP4, atau file PDF/DOC/XLS/PPT/TXT/CSV/ZIP maks 16 MB.</p>
 						<div class="flex flex-wrap items-center gap-2">
-							<input type="file" accept=".jpg,.jpeg,.png,.webp,.mp4,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.txt,.csv" bind:files={berkas} class="text-sm" />
+							<input type="file" accept=".jpg,.jpeg,.png,.mp4,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.txt,.csv" bind:files={berkas} class="text-sm" />
 							<button type="button" class={btnBiasa} disabled={busy || !berkas?.length} onclick={unggah}>Unggah</button>
 						</div>
 					{/if}
