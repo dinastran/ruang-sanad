@@ -85,6 +85,8 @@ type ProgramPeserta struct {
 	KelasManual  bool   `json:"kelas_manual"`
 	// BuktiPaymentID: the lead's latest transfer proof (0 = none).
 	BuktiPaymentID int64 `json:"bukti_payment_id"`
+	// Ijazah: certificate data once marked lulus (nil = not lulus).
+	Ijazah *ProgramIjazah `json:"ijazah"`
 }
 
 // ProgramMenungguVerifikasi is a registrant whose transfer proof waits for

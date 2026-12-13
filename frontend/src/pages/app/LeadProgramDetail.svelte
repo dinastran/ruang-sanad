@@ -5,6 +5,7 @@
 	import { Toast } from "@lib/notifications/toast";
 	import { getCSRFToken } from "@lib/utils/csrf";
 	import { fmt } from "@components/lead-dashboard/types";
+	import ProgramIjazah, { type Ijazah } from "@components/program/ProgramIjazah.svelte";
 	import { ArrowLeft, Check, Copy, ExternalLink, FileImage, Pencil, Plus, Trash2, TriangleAlert, UserRoundPlus, Video } from "lucide-svelte";
 
 	interface Program {
@@ -24,7 +25,7 @@
 	interface Kelas { id: number; jenis_kelamin: "L" | "P"; urutan: number; nama: string; pengajar: string; zoom_url: string; jumlah: number }
 	interface Sesi { id: number; batch_id: number; ke: number; judul: string; tanggal: string; jam_mulai: string; token: string; hadir: number }
 	interface Batch { id: number; nama: string; mulai: string; is_aktif: boolean; jumlah_sesi: number; jumlah_peserta: number }
-	interface Peserta { order_id: number; order_no: string; nama: string; no_wa: string; tanggal: string; lead_id: number; lead_status: string; hadir: number[]; jenis_kelamin: "" | "L" | "P"; kelas_id: number; kelas_manual: boolean; bukti_payment_id: number }
+	interface Peserta { order_id: number; order_no: string; nama: string; no_wa: string; tanggal: string; lead_id: number; lead_status: string; hadir: number[]; jenis_kelamin: "" | "L" | "P"; kelas_id: number; kelas_manual: boolean; bukti_payment_id: number; ijazah?: Ijazah | null }
 	interface Menunggu { lead_id: number; nama: string; phone: string; jenis_kelamin: string; payment_id: number; amount: number; diunggah: string; perlu_tinjau: boolean }
 	interface Produk { id: number; nama: string; harga: number; is_aktif: boolean; batches: { id: number; nama: string }[] }
 	interface Props {
@@ -517,6 +518,10 @@
 					</div>
 				{/if}
 			</section>
+
+			{#if peserta.length}
+				<ProgramIjazah programId={program.id} programNama={program.nama} batchNama={batchAktif?.nama ?? ""} {batchID} {peserta} canEdit={props.can_edit} />
+			{/if}
 		{:else}
 			<section class={panel + " p-4 text-sm text-neutral-600 sm:p-5 dark:text-neutral-300"}>
 				<p>Semua lead yang sumbernya tidak dipetakan ke program pendek masuk ke <strong>{program.nama}</strong>. Closing lewat tombol <strong>Jadikan santri</strong> di halaman lead (kelas, SPP, dan onboarding seperti biasa).</p>

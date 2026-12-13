@@ -316,6 +316,7 @@ func main() {
 		Affiliate:                   handlers.NewAffiliateHandler(affiliateService, sessionStore, inertiaService),
 		RegistrationLinks:           handlers.NewRegistrationLinkHandler(registrationService, sessionStore, inertiaService),
 		XenditWebhook:               handlers.NewXenditWebhookHandler(registrationService, cfg.XenditCallbackToken),
+		ProgramIjazah:               handlers.NewProgramIjazahHandler(services.NewProgramIjazahService(querier, filepath.Join(filepath.Dir(cfg.DBPath), "ijazah-foto")), sessionStore, inertiaService),
 		LeadPrograms:                handlers.NewLeadProgramHandler(leadService, leadProgramService, productCRMService, sessionStore, inertiaService, routes.LeadSourceEditorRoles),
 		ProgramKelas:                handlers.NewProgramKelasHandler(leadProgramService, sessionStore, inertiaService),
 		LeadClosing:                 handlers.NewLeadClosingHandler(leadService, sessionStore, inertiaService),

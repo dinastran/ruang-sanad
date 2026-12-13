@@ -1,0 +1,153 @@
+package queries
+
+// Handwritten queries for the certificate (ijazah) data of short-program
+// participants who passed. One row per participant order, created when an
+// admin marks the participant lulus; the participant fills it in through a
+// private link.
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+
+	"github.com/maulanashalihin/laju-go/app/models"
+)
+
+var ErrProgramIjazahNotFound = errors.New("data ijazah tidak ditemukan")
+
+const programIjazahSelect = `SELECT i.order_id, i.program_id, i.token, i.status, i.nama_lengkap, i.jenis_kelamin, i.nama_ayah, i.nama_arab,
+	 i.foto_path, i.alasan_perbaikan, CAST(i.lulus_at AS TEXT), COALESCE(CAST(i.diisi_at AS TEXT), ''), COALESCE(CAST(i.disetujui_at AS TEXT), ''),
+	 CAST(i.updated_at AS TEXT)
+	 FROM program_ijazah i`
+
+func scanProgramIjazah(row interface{ Scan(...any) error }) (models.ProgramIjazah, error) {
+	var x models.ProgramIjazah
+	err := row.Scan(&x.OrderID, &x.ProgramID, &x.Token, &x.Status, &x.NamaLengkap, &x.JenisKelamin, &x.NamaAyah, &x.NamaArab,
+		&x.FotoPath, &x.AlasanPerbaikan, &x.LulusAt, &x.DiisiAt, &x.DisetujuiAt, &x.UpdatedAt)
+	return x, err
+}
+
+// ListProgramIjazah maps order id → certificate row for one program.
+func (q *Queries) ListProgramIjazah(ctx context.Context, programID int64) (map[int64]models.ProgramIjazah, error) {
+	rows, err := q.db.QueryContext(ctx, programIjazahSelect+` WHERE i.program_id = ?`, programID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]models.ProgramIjazah{}
+	for rows.Next() {
+		x, err := scanProgramIjazah(rows)
+		if err != nil {
+			return nil, err
+		}
+		out[x.OrderID] = x
+	}
+	return out, rows.Err()
+}
+
+func (q *Queries) GetProgramIjazah(ctx context.Context, orderID int64) (models.ProgramIjazah, error) {
+	x, err := scanProgramIjazah(q.db.QueryRowContext(ctx, programIjazahSelect+` WHERE i.order_id = ?`, orderID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return x, ErrProgramIjazahNotFound
+	}
+	return x, err
+}
+
+func (q *Queries) GetProgramIjazahByToken(ctx context.Context, token string) (models.ProgramIjazah, error) {
+	x, err := scanProgramIjazah(q.db.QueryRowContext(ctx, programIjazahSelect+` WHERE i.token = ?`, token))
+	if errors.Is(err, sql.ErrNoRows) {
+		return x, ErrProgramIjazahNotFound
+	}
+	return x, err
+}
+
+// InsertProgramIjazah marks an order lulus. Returns false when it already was.
+func (q *Queries) InsertProgramIjazah(ctx context.Context, programID, orderID int64, token string, oleh int64, now time.Time) (bool, error) {
+	res, err := q.db.ExecContext(ctx, `INSERT INTO program_ijazah (order_id, program_id, token, status, lulus_oleh, lulus_at, updated_at)
+	 VALUES (?, ?, ?, 'belum_isi', ?, ?, ?) ON CONFLICT(order_id) DO NOTHING`,
+		orderID, programID, token, nullID(oleh), now.UTC(), now.UTC())
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
+// DeleteProgramIjazah cancels a lulus mark, unless the data is approved.
+func (q *Queries) DeleteProgramIjazah(ctx context.Context, orderID int64) (int64, error) {
+	res, err := q.db.ExecContext(ctx, `DELETE FROM program_ijazah WHERE order_id = ? AND status <> 'disetujui'`, orderID)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// SubmitProgramIjazah stores the participant's data (status sudah_isi),
+// unless it is approved (locked).
+func (q *Queries) SubmitProgramIjazah(ctx context.Context, orderID int64, d models.ProgramIjazahData, fotoPath string, now time.Time) (int64, error) {
+	res, err := q.db.ExecContext(ctx, `UPDATE program_ijazah SET status = 'sudah_isi', nama_lengkap = ?, jenis_kelamin = ?, nama_ayah = ?, nama_arab = ?,
+	   foto_path = ?, diisi_at = ?, updated_at = ?
+	 WHERE order_id = ? AND status <> 'disetujui'`,
+		d.NamaLengkap, d.JenisKelamin, d.NamaAyah, d.NamaArab, fotoPath, now.UTC(), now.UTC(), orderID)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// SetujuiProgramIjazah approves (locks) filled-in data that has a photo.
+func (q *Queries) SetujuiProgramIjazah(ctx context.Context, orderID, oleh int64, now time.Time) (int64, error) {
+	res, err := q.db.ExecContext(ctx, `UPDATE program_ijazah SET status = 'disetujui', alasan_perbaikan = '', disetujui_oleh = ?, disetujui_at = ?, updated_at = ?
+	 WHERE order_id = ? AND status = 'sudah_isi' AND foto_path <> ''`, nullID(oleh), now.UTC(), now.UTC(), orderID)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// PerbaikanProgramIjazah sends filled-in or approved data back to the
+// participant with a reason (and unlocks it).
+func (q *Queries) PerbaikanProgramIjazah(ctx context.Context, orderID int64, alasan string, now time.Time) (int64, error) {
+	res, err := q.db.ExecContext(ctx, `UPDATE program_ijazah SET status = 'perlu_perbaikan', alasan_perbaikan = ?, disetujui_oleh = NULL, disetujui_at = NULL, updated_at = ?
+	 WHERE order_id = ? AND status IN ('sudah_isi', 'disetujui')`, alasan, now.UTC(), orderID)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// ProgramIjazahPeserta is what the private form shows about its participant.
+type ProgramIjazahPeserta struct {
+	Nama        string
+	NoWA        string
+	OrderNo     string
+	OrderAktif  bool
+	ProgramNama string
+	ProdukID    int64
+	BatchNama   string
+	// JenisKelamin recorded by staff: the class assignment, else the lead.
+	JenisKelamin string
+}
+
+func (q *Queries) GetProgramIjazahPeserta(ctx context.Context, programID, orderID int64) (ProgramIjazahPeserta, error) {
+	var p ProgramIjazahPeserta
+	var aktif int64
+	err := q.db.QueryRowContext(ctx, `SELECT o.nama_pembeli, o.no_wa, COALESCE(o.order_no, ''), CASE WHEN o.status = 'aktif' THEN 1 ELSE 0 END,
+	   lp.nama, COALESCE(lp.produk_id, 0),
+	   COALESCE((SELECT b.nama FROM product_order_items it JOIN produk_batch b ON b.id = it.produk_batch_id
+	      WHERE it.order_id = o.id AND it.produk_id = lp.produk_id ORDER BY it.id LIMIT 1), ''),
+	   COALESCE(NULLIF((SELECT k.jenis_kelamin FROM program_peserta_kelas k WHERE k.program_id = lp.id AND k.order_id = o.id), ''),
+	            NULLIF(l.jenis_kelamin, ''), '')
+	 FROM product_orders o JOIN lead_programs lp ON lp.id = ?
+	 LEFT JOIN leads l ON l.id = o.lead_id
+	 WHERE o.id = ?`, programID, orderID).
+		Scan(&p.Nama, &p.NoWA, &p.OrderNo, &aktif, &p.ProgramNama, &p.ProdukID, &p.BatchNama, &p.JenisKelamin)
+	if errors.Is(err, sql.ErrNoRows) {
+		return p, ErrProgramIjazahNotFound
+	}
+	p.OrderAktif = aktif == 1
+	if p.JenisKelamin != "L" && p.JenisKelamin != "P" {
+		p.JenisKelamin = ""
+	}
+	return p, err
+}

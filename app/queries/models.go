@@ -1190,6 +1190,25 @@ type ProdukVarian struct {
 	UpdatedAt time.Time
 }
 
+type ProgramIjazah struct {
+	OrderID         int64
+	ProgramID       int64
+	Token           string
+	Status          string
+	NamaLengkap     string
+	JenisKelamin    string
+	NamaAyah        string
+	NamaArab        string
+	FotoPath        string
+	AlasanPerbaikan string
+	LulusOleh       sql.NullInt64
+	LulusAt         time.Time
+	DiisiAt         sql.NullTime
+	DisetujuiOleh   sql.NullInt64
+	DisetujuiAt     sql.NullTime
+	UpdatedAt       time.Time
+}
+
 type ProgramKehadiran struct {
 	ID        int64
 	SesiID    int64
