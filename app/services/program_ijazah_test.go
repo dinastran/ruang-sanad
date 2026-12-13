@@ -3,6 +3,7 @@ package services
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -103,7 +104,7 @@ func TestIjazahLulusIsiSetujuiEkspor(t *testing.T) {
 	require.ErrorContains(t, err, "disetujui")
 	require.NoError(t, svc.Setujui(ctx, f.programID, orderID, f.csID))
 	require.ErrorIs(t, svc.Kirim(ctx, token, dataIjazah(), nil), ErrIjazahTerkunci)
-	require.ErrorContains(t, svc.BatalLulus(ctx, f.programID, orderID), "sudah disetujui")
+	require.ErrorContains(t, svc.BatalLulus(ctx, f.programID, orderID, 0), "sudah disetujui")
 
 	e, err := svc.SiapkanEkspor(ctx, f.programID, 0, false)
 	require.NoError(t, err)
@@ -139,7 +140,7 @@ func TestIjazahLulusIsiSetujuiEkspor(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, dir, filepath.Dir(path))
 
-	require.NoError(t, svc.BatalLulus(ctx, f.programID, orderID))
+	require.NoError(t, svc.BatalLulus(ctx, f.programID, orderID, 0))
 	files, _ = os.ReadDir(dir)
 	require.Empty(t, files)
 	_, err = svc.Publik(ctx, token)
@@ -168,4 +169,118 @@ func TestIjazahNamaArabDanBinBinti(t *testing.T) {
 	require.NoError(t, cekNamaLatin("Nama", "Nur'aini A. Siregar"))
 	require.Error(t, cekNamaLatin("Nama", "Ahmad 2"))
 	require.Error(t, cekNamaLatin("Nama", "احمد"))
+}
+
+func TestIjazahLulusOtomatisDanBroadcastLink(t *testing.T) {
+	f := setupSBAF(t)
+	ctx := t.Context()
+	orderID, err := f.service.DaftarkanPeserta(ctx, f.leadID, f.csID, models.LeadPesertaRequest{JenisKelamin: "L"})
+	require.NoError(t, err)
+
+	gw := newFakeBroadcastGowa()
+	bc := NewBroadcastService(f.querier, t.TempDir(), []BroadcastDevice{{ID: "cs-ai", Label: "CS AI", Gateway: gw}})
+	svc := NewProgramIjazahService(f.querier, t.TempDir())
+	svc.SetBroadcast(bc)
+	f.programs.SetIjazah(svc)
+	require.False(t, svc.BroadcastSiap(), "no APP_URL yet")
+	bc.SetAppURL("https://dash.test/")
+	require.True(t, svc.BroadcastSiap())
+
+	sesi := make([]int64, 4)
+	for i := range sesi {
+		sesi[i], err = f.programs.CreateSesi(f.programID, models.ProgramSesiRequest{Ke: int64(i + 1), Tanggal: "2026-11-2" + string(rune('2'+i))})
+		require.NoError(t, err)
+	}
+	hadir := func(i int, v bool) {
+		t.Helper()
+		_, err := f.programs.SetHadir(sesi[i], orderID, v)
+		require.NoError(t, err)
+	}
+	ijazah := func() *models.ProgramIjazah {
+		t.Helper()
+		d, err := f.programs.Detail(f.programID)
+		require.NoError(t, err)
+		require.Len(t, d.Peserta, 1)
+		return d.Peserta[0].Ijazah
+	}
+
+	// S1, S2, S4: a missed session breaks the run.
+	hadir(0, true)
+	hadir(1, true)
+	hadir(3, true)
+	require.Nil(t, ijazah())
+
+	// S3 completes S2–S3–S4: lulus at once, and the link broadcast is drafted.
+	hadir(2, true)
+	x := ijazah()
+	require.NotNil(t, x)
+	require.Equal(t, models.IjazahOtomatis, x.Sumber)
+	draf, err := svc.DrafBroadcast(ctx, f.programID, 0)
+	require.NoError(t, err)
+	require.NotZero(t, draf)
+	d, err := f.programs.Detail(f.programID)
+	require.NoError(t, err)
+	require.Equal(t, draf, d.IjazahBroadcastID)
+	again, err := svc.SiapkanBroadcast(ctx, f.programID, 0, f.csID)
+	require.NoError(t, err)
+	require.Equal(t, draf, again, "one draft per batch")
+
+	// An attendance correction removes an automatic mark nobody acted on.
+	hadir(2, false)
+	require.Nil(t, ijazah())
+	hadir(2, true)
+	x = ijazah()
+	require.NotNil(t, x)
+
+	// The draft sends each participant their own link.
+	n, err := bc.Jadwalkan(ctx, draf, f.csID)
+	require.NoError(t, err)
+	require.Equal(t, 1, n)
+	rows, _, err := f.querier.ListBroadcastPenerima(ctx, draf, "", 10, 0)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	require.Contains(t, rows[0].Isi, "https://dash.test/ijazah/"+x.Token)
+	require.Contains(t, rows[0].Isi, "Kak Ahmad Budi")
+	_, err = svc.SiapkanBroadcast(ctx, f.programID, 0, f.csID)
+	require.ErrorContains(t, err, "sudah dikirimi link")
+
+	// Once the link went out, a correction keeps the mark (the link stays valid).
+	hadir(2, false)
+	require.NotNil(t, ijazah())
+	hadir(2, true)
+
+	// An admin's cancel sticks: the rule does not mark them again.
+	require.NoError(t, svc.BatalLulus(ctx, f.programID, orderID, f.csID))
+	hadir(0, false)
+	hadir(0, true)
+	require.Nil(t, ijazah())
+
+	// Marking by hand still works and lifts the exception.
+	n, err = svc.TandaiLulus(ctx, f.programID, []int64{orderID}, f.csID)
+	require.NoError(t, err)
+	require.Equal(t, 1, n)
+	x = ijazah()
+	require.Equal(t, models.IjazahManual, x.Sumber)
+	kecuali, err := f.querier.ListProgramIjazahKecuali(ctx, f.programID)
+	require.NoError(t, err)
+	require.Empty(t, kecuali)
+}
+
+func TestBroadcastLinkIjazahValidasi(t *testing.T) {
+	f := setupBroadcast(t)
+	ctx := context.Background()
+	f.svc.SetAppURL("https://dash.test")
+	batch := int64(0)
+	ijazah := models.BroadcastFilter{Peserta: models.BroadcastPesertaFilter{Aktif: true, Program: []int64{1}, Ijazah: true, BatchID: &batch}}
+	_, err := f.svc.Buat(ctx, models.BroadcastInput{Judul: "x", DeviceID: "cs-ai", Varian: []string{"Link: {link_ijazah}"},
+		Filter: models.BroadcastFilter{Peserta: models.BroadcastPesertaFilter{Aktif: true}}}, 0)
+	require.ErrorContains(t, err, "hanya bisa dipakai")
+	_, err = f.svc.Buat(ctx, models.BroadcastInput{Judul: "x", DeviceID: "cs-ai", Varian: []string{"Tanpa link"}, Filter: ijazah}, 0)
+	require.ErrorContains(t, err, "wajib memuat {link_ijazah}")
+	mix := ijazah
+	mix.Santri.Aktif = true
+	_, err = f.svc.Buat(ctx, models.BroadcastInput{Judul: "x", DeviceID: "cs-ai", Varian: []string{"{link_ijazah}"}, Filter: mix}, 0)
+	require.ErrorContains(t, err, "hanya peserta program")
+	_, err = f.svc.Buat(ctx, models.BroadcastInput{Judul: "x", DeviceID: "cs-ai", Varian: []string{"Isi data: {link_ijazah}"}, Filter: ijazah}, 0)
+	require.NoError(t, err)
 }

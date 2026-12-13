@@ -8,6 +8,9 @@ const (
 	IjazahSudahIsi       = "sudah_isi"
 	IjazahDisetujui      = "disetujui"
 	IjazahPerluPerbaikan = "perlu_perbaikan"
+
+	IjazahManual   = "manual"
+	IjazahOtomatis = "otomatis"
 )
 
 // ProgramIjazah is one participant's certificate data.
@@ -28,6 +31,9 @@ type ProgramIjazah struct {
 	DiisiAt     string `json:"diisi_at"`
 	DisetujuiAt string `json:"disetujui_at"`
 	UpdatedAt   string `json:"-"`
+	// Sumber: "manual" (marked by an admin) or "otomatis" (3 consecutive
+	// sessions attended).
+	Sumber string `json:"sumber"`
 	// Filled by the service.
 	AdaFoto    bool   `json:"ada_foto"`
 	FotoVersi  int64  `json:"foto_versi"` // cache-busting for the photo URL

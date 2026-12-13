@@ -29,6 +29,11 @@ type BroadcastSantriFilter struct {
 type BroadcastPesertaFilter struct {
 	Aktif   bool    `json:"aktif"`
 	Program []int64 `json:"program_ids"`
+	// Ijazah: only participants marked lulus who have not been sent their
+	// private certificate-data link; messages may use {link_ijazah}.
+	Ijazah bool `json:"ijazah,omitempty"`
+	// BatchID: only one product batch (0 = orders without a batch).
+	BatchID *int64 `json:"batch_id,omitempty"`
 }
 
 type BroadcastFilter struct {
@@ -46,6 +51,8 @@ type BroadcastKandidat struct {
 	LeadID   int64  `json:"lead_id,omitempty"`
 	SantriID int64  `json:"santri_id,omitempty"`
 	OrderID  int64  `json:"order_id,omitempty"`
+	// IjazahToken: private certificate-link token (ijazah filter only).
+	IjazahToken string `json:"-"`
 }
 
 // BroadcastInput is what the form sends to save a draft.

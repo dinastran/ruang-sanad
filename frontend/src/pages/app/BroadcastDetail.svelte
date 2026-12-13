@@ -158,7 +158,7 @@
 	const opsi = (l: Opsi[] | null | undefined) => l ?? [];
 	const n = (k: string) => b?.per_status?.[k] ?? 0;
 	let contohPesan = $derived(
-		(form.varian[0] ?? "").replaceAll("{nama}", "Fulan").replaceAll("{program}", "Tahsin Dasar") +
+		(form.varian[0] ?? "").replaceAll("{nama}", "Fulan").replaceAll("{program}", "Tahsin Dasar").replaceAll("{link_ijazah}", `${location.origin}/ijazah/link-pribadi-peserta`) +
 			(form.sertakan_stop && props.pengaturan.teks_stop ? `\n\n${props.pengaturan.teks_stop}` : ""),
 	);
 </script>
@@ -286,6 +286,8 @@
 					{#if form.filter.peserta.aktif}
 						<div class="pl-6"><span class={label}>Program (kosong = semua program)</span>
 							<div class="flex flex-wrap gap-1.5">{#each opsi(props.referensi.program_pendek) as o (o.id)}<button type="button" class={chip(form.filter.peserta.program_ids.includes(o.id))} onclick={() => (form.filter.peserta.program_ids = toggle(form.filter.peserta.program_ids, o.id))}>{o.nama}</button>{/each}</div></div>
+						<label class="flex items-start gap-2 pl-6 text-sm"><input type="checkbox" class="mt-0.5" bind:checked={form.filter.peserta.ijazah} />
+							<span>Hanya peserta lulus yang belum dikirimi link data ijazah{#if form.filter.peserta.ijazah && form.filter.peserta.batch_id !== undefined} (satu batch){/if}. Tiap pesan wajib memuat <code>{"{link_ijazah}"}</code>.</span></label>
 					{/if}
 				</div>
 
@@ -317,7 +319,7 @@
 			<section class="{card} space-y-3">
 				<h2 class="font-semibold text-neutral-900 dark:text-white">Isi pesan</h2>
 				<p class="text-xs text-neutral-600 dark:text-neutral-400">
-					Pakai <code>{"{nama}"}</code> dan <code>{"{program}"}</code>. Tambahkan beberapa variasi; tiap penerima mendapat satu variasi secara acak dan dua penerima berurutan tidak mendapat variasi yang sama. Fakta (harga, tanggal) sebaiknya sama di semua variasi.
+					Pakai <code>{"{nama}"}</code> dan <code>{"{program}"}</code>{#if form.filter.peserta.ijazah}, plus <code>{"{link_ijazah}"}</code> untuk link pribadi isi data ijazah tiap peserta{/if}. Tambahkan beberapa variasi; tiap penerima mendapat satu variasi secara acak dan dua penerima berurutan tidak mendapat variasi yang sama. Fakta (harga, tanggal) sebaiknya sama di semua variasi.
 				</p>
 				{#each form.varian as _, i (i)}
 					<div>

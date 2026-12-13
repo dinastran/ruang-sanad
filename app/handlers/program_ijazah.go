@@ -66,11 +66,31 @@ func (h *ProgramIjazahHandler) TandaiLulus(c *fiber.Ctx) error {
 		return h.done(c, pid, errors.New("data tidak valid"), "")
 	}
 	n, err := h.ijazah.TandaiLulus(c.UserContext(), pid, req.OrderIDs, c.Locals("user_id").(int64))
-	msg := fmt.Sprintf("%d peserta ditandai lulus. Salin link data ijazah masing-masing lalu kirimkan ke peserta.", n)
+	msg := fmt.Sprintf("%d peserta ditandai lulus.", n)
+	if h.ijazah.BroadcastSiap() {
+		msg += " Broadcast link ijazah sudah disiapkan sebagai draf; buka, cek, lalu Kirim."
+	} else {
+		msg += " Salin link data ijazah masing-masing lalu kirimkan ke peserta."
+	}
 	if n == 0 && err == nil {
 		msg = "Peserta yang dipilih sudah ditandai lulus sebelumnya"
 	}
 	return h.done(c, pid, err, msg)
+}
+
+// SiapkanBroadcast opens (or first prepares) the draft broadcast that sends
+// the batch's private links. Nothing is sent until someone presses Kirim there.
+func (h *ProgramIjazahHandler) SiapkanBroadcast(c *fiber.Ctx) error {
+	pid, err := sourceIDParam(c, "pid")
+	if err != nil {
+		return h.done(c, pid, errors.New("data tidak valid"), "")
+	}
+	batch, _ := strconv.ParseInt(c.Query("batch"), 10, 64)
+	id, err := h.ijazah.SiapkanBroadcast(c.UserContext(), pid, batch, c.Locals("user_id").(int64))
+	if err != nil {
+		return h.done(c, pid, err, "")
+	}
+	return h.inertiaService.Redirect(c, fmt.Sprintf("/app/broadcast/%d", id))
 }
 
 func (h *ProgramIjazahHandler) BatalLulus(c *fiber.Ctx) error {
@@ -78,7 +98,7 @@ func (h *ProgramIjazahHandler) BatalLulus(c *fiber.Ctx) error {
 	if err != nil {
 		return h.done(c, pid, errors.New("data tidak valid"), "")
 	}
-	return h.done(c, pid, h.ijazah.BatalLulus(c.UserContext(), pid, oid), "Tanda lulus dibatalkan; link dan data ijazah peserta itu dihapus")
+	return h.done(c, pid, h.ijazah.BatalLulus(c.UserContext(), pid, oid, c.Locals("user_id").(int64)), "Tanda lulus dibatalkan; link dan data ijazah peserta itu dihapus")
 }
 
 func (h *ProgramIjazahHandler) Setujui(c *fiber.Ctx) error {

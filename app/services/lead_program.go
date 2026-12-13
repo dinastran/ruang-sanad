@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -39,6 +40,24 @@ var (
 type LeadProgramService struct {
 	querier *queries.Querier
 	now     func() time.Time
+	// ijazah marks participants lulus automatically after attendance; nil
+	// in tests that do not need it.
+	ijazah *ProgramIjazahService
+}
+
+// SetIjazah turns on automatic lulus marks (3 sessions in a row).
+func (s *LeadProgramService) SetIjazah(ij *ProgramIjazahService) { s.ijazah = ij }
+
+// cekLulus applies the automatic lulus rule after attendance changed. A
+// failure never undoes the attendance; it is logged, and the program page
+// applies the rule again when it is opened.
+func (s *LeadProgramService) cekLulus(ctx context.Context, programID, batchID, orderID int64) {
+	if s.ijazah == nil {
+		return
+	}
+	if _, err := s.ijazah.CekLulusOtomatis(ctx, programID, batchID, orderID); err != nil {
+		slog.Error("lulus otomatis", "program", programID, "batch", batchID, "order", orderID, "error", err)
+	}
 }
 
 func NewLeadProgramService(q *queries.Querier) *LeadProgramService {
@@ -236,6 +255,11 @@ type ProgramDetail struct {
 	// is the batch shown (0 = no batch).
 	Batches []models.ProgramBatch `json:"batches"`
 	BatchID int64                 `json:"batch_id"`
+	// IjazahBroadcastID: draft broadcast that sends this batch's private
+	// certificate links (0 = none); IjazahBroadcastSiap: WhatsApp broadcast
+	// and APP_URL are set up, so such a draft can be prepared.
+	IjazahBroadcastID   int64 `json:"ijazah_broadcast_id"`
+	IjazahBroadcastSiap bool  `json:"ijazah_broadcast_siap"`
 	// MenungguVerifikasi: proofs uploaded, waiting for staff verification.
 	MenungguVerifikasi []models.ProgramMenungguVerifikasi `json:"menunggu_verifikasi"`
 }
@@ -384,11 +408,6 @@ func (s *LeadProgramService) DetailBatch(id, batchID int64) (*ProgramDetail, err
 	for i := range d.Peserta {
 		d.Peserta[i].BuktiPaymentID = bukti[d.Peserta[i].LeadID]
 	}
-	if p.Jenis == LeadProgramJenisProgram {
-		if err := attachIjazah(ctx, s.querier, id, d.Peserta); err != nil {
-			return nil, err
-		}
-	}
 	hadir, err := s.querier.ListProgramKehadiran(ctx, id)
 	if err != nil {
 		return nil, err
@@ -406,6 +425,20 @@ func (s *LeadProgramService) DetailBatch(id, batchID int64) (*ProgramDetail, err
 	for i := range d.Peserta {
 		if h := byOrder[d.Peserta[i].OrderID]; h != nil {
 			d.Peserta[i].Hadir = h
+		}
+	}
+	if p.Jenis == LeadProgramJenisProgram {
+		// Catch up the automatic rule (attendance recorded before it
+		// existed, or a check that failed).
+		s.cekLulus(ctx, id, d.BatchID, 0)
+		if err := attachIjazah(ctx, s.querier, id, d.Peserta); err != nil {
+			return nil, err
+		}
+		if s.ijazah != nil {
+			d.IjazahBroadcastSiap = s.ijazah.BroadcastSiap()
+			if d.IjazahBroadcastID, err = s.ijazah.DrafBroadcast(ctx, id, d.BatchID); err != nil {
+				return nil, err
+			}
 		}
 	}
 	return d, nil
@@ -531,10 +564,15 @@ func (s *LeadProgramService) SetHadir(sesiID, orderID int64, hadir bool) (int64,
 		return 0, err
 	}
 	if !hadir {
-		return sesi.ProgramID, s.querier.DeleteProgramKehadiran(ctx, sesiID, orderID)
+		err = s.querier.DeleteProgramKehadiran(ctx, sesiID, orderID)
+	} else {
+		_, err = s.querier.InsertProgramKehadiran(ctx, sesiID, orderID, "manual", s.now())
 	}
-	_, err = s.querier.InsertProgramKehadiran(ctx, sesiID, orderID, "manual", s.now())
-	return sesi.ProgramID, err
+	if err != nil {
+		return sesi.ProgramID, err
+	}
+	s.cekLulus(ctx, sesi.ProgramID, sesi.BatchID, orderID)
+	return sesi.ProgramID, nil
 }
 
 // ensurePeserta checks that the order is a participant of the session's batch.
@@ -652,6 +690,9 @@ func (s *LeadProgramService) Hadir(token, noWA string) (*HadirHasil, error) {
 		baru, err := s.querier.InsertProgramKehadiran(ctx, sesi.ID, x.OrderID, "link", s.now())
 		if err != nil {
 			return nil, err
+		}
+		if baru {
+			s.cekLulus(ctx, p.ID, sesi.BatchID, x.OrderID)
 		}
 		kelas, zoom := pesertaKelasInfo(ctx, s.querier, p.ID, x.OrderID)
 		return &HadirHasil{Nama: samarkanNama(x.Nama), SudahTercatat: !baru, Kelas: kelas, ZoomURL: zoom}, nil

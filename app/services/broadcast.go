@@ -102,9 +102,11 @@ type broadcastSiapCache struct {
 type BroadcastService struct {
 	q        *queries.Querier
 	mediaDir string
-	devices  map[string]BroadcastDevice
-	urutan   []string
-	now      func() time.Time
+	// appURL: public base URL for the private certificate links ({link_ijazah}).
+	appURL  string
+	devices map[string]BroadcastDevice
+	urutan  []string
+	now     func() time.Time
 	// acak returns a random number in [0, n).
 	acak func(n int64) int64
 
@@ -128,6 +130,14 @@ func NewBroadcastService(q *queries.Querier, mediaDir string, devices []Broadcas
 	}
 	return s
 }
+
+// SetAppURL sets the public base URL used for {link_ijazah}.
+func (s *BroadcastService) SetAppURL(u string) {
+	s.appURL = strings.TrimRight(strings.TrimSpace(u), "/")
+}
+
+// LinkIjazah is the private certificate-data link of one participant.
+func (s *BroadcastService) LinkIjazah(token string) string { return s.appURL + "/ijazah/" + token }
 
 // SetClock and SetRandom are for tests.
 func (s *BroadcastService) SetClock(now func() time.Time)   { s.now = now }
@@ -243,6 +253,9 @@ func (s *BroadcastService) kumpulkan(ctx context.Context, q *queries.Querier, f 
 	hasil.info.PerJenis = map[string]int{"lead": 0, "santri": 0, "peserta": 0}
 	semua := []models.BroadcastKandidat{}
 	if f.Peserta.Aktif {
+		if f.Peserta.Ijazah && s.appURL == "" {
+			return hasil, broadcastInvalid("APP_URL belum diatur, jadi link ijazah tidak bisa dibuat")
+		}
 		k, err := q.BroadcastKandidatPeserta(ctx, f.Peserta)
 		if err != nil {
 			return hasil, err
@@ -361,7 +374,38 @@ func validasiFilter(f models.BroadcastFilter) error {
 	if err := allowed(f.Lead.Status, map[string]bool{"open": true, "won": true, "lost": true}, "status lead"); err != nil {
 		return err
 	}
+	if f.Peserta.Ijazah {
+		if !f.Peserta.Aktif || f.Lead.Aktif || f.Santri.Aktif {
+			return broadcastInvalid("penerima link ijazah hanya peserta program yang lulus; matikan kelompok lead dan santri")
+		}
+		if len(f.Peserta.Program) == 0 {
+			return broadcastInvalid("pilih program untuk broadcast link ijazah")
+		}
+	}
+	if f.Peserta.BatchID != nil && *f.Peserta.BatchID < 0 {
+		return broadcastInvalid("batch tidak valid")
+	}
 	return allowed(f.Santri.Status, map[string]bool{"aktif": true, "cuti": true, "nonaktif": true, "tidak_lanjut": true}, "status santri")
+}
+
+// broadcastLinkIjazah is the placeholder for a participant's private
+// certificate-data link.
+const broadcastLinkIjazah = "{link_ijazah}"
+
+// cekLinkIjazah: {link_ijazah} only works with the lulus-participant filter,
+// and that filter needs it in every message (the link is the point, and it is
+// how the system knows who has been sent theirs).
+func cekLinkIjazah(varian []string, f models.BroadcastFilter) error {
+	for _, v := range varian {
+		ada := strings.Contains(v, broadcastLinkIjazah)
+		if ada && !f.Peserta.Ijazah {
+			return broadcastInvalid("{link_ijazah} hanya bisa dipakai untuk penerima \"peserta lulus yang belum dikirimi link ijazah\"")
+		}
+		if !ada && f.Peserta.Ijazah {
+			return broadcastInvalid("setiap variasi pesan link ijazah wajib memuat {link_ijazah}")
+		}
+	}
+	return nil
 }
 
 // --- Draf --------------------------------------------------------------------------
@@ -393,6 +437,9 @@ func (s *BroadcastService) siapkanInput(in models.BroadcastInput, adaMedia bool)
 		return b, broadcastInvalid("isi minimal satu pesan")
 	}
 	if err := validasiFilter(in.Filter); err != nil {
+		return b, err
+	}
+	if err := cekLinkIjazah(varian, in.Filter); err != nil {
 		return b, err
 	}
 	if in.KecualikanHari < 0 || in.KecualikanHari > 365 {
@@ -756,7 +803,11 @@ func (s *BroadcastService) bekukan(ctx context.Context, q *queries.Querier, b qu
 	for i, k := range daftar {
 		v := s.pilihVarian(len(varian), sebelum)
 		sebelum = v
-		isi := renderBroadcast(varian[v], k.Nama, k.Program, teksStop)
+		teks := varian[v]
+		if k.IjazahToken != "" {
+			teks = strings.ReplaceAll(teks, broadcastLinkIjazah, s.LinkIjazah(k.IjazahToken))
+		}
+		isi := renderBroadcast(teks, k.Nama, k.Program, teksStop)
 		row := queries.BroadcastPenerima{
 			BroadcastID: b.ID, Phone: k.Phone, Nama: k.Nama, Program: k.Program, Jenis: k.Jenis,
 			LeadID: sql0(k.LeadID), SantriID: sql0(k.SantriID), OrderID: sql0(k.OrderID),
@@ -970,7 +1021,9 @@ func (s *BroadcastService) kirimTes(ctx context.Context, id int64, phone, nama s
 	if b.SertakanStop == 1 {
 		teksStop = strings.TrimSpace(set.TeksStop)
 	}
-	isi := renderBroadcast(varian[0], nama, "", teksStop)
+	// A test shows where each participant's own link goes.
+	teks := strings.ReplaceAll(varian[0], broadcastLinkIjazah, s.LinkIjazah("contoh-link-pribadi-peserta"))
+	isi := renderBroadcast(teks, nama, "", teksStop)
 	var res GowaSendResult
 	if b.MediaJenis != "" {
 		data, err := os.ReadFile(filepath.Join(s.mediaDir, filepath.Base(b.MediaPath)))

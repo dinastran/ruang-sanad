@@ -119,14 +119,28 @@ func (q *Queries) BroadcastKandidatSantri(ctx context.Context, f models.Broadcas
 
 // BroadcastKandidatPeserta returns active orders of short programs (jenis
 // 'program' with a product), matching the program's batch when it has one.
+// With f.Ijazah it returns only participants marked lulus whose certificate
+// data is not filled in yet and who have not been sent their private link
+// (k.IjazahToken holds the link's token).
 func (q *Queries) BroadcastKandidatPeserta(ctx context.Context, f models.BroadcastPesertaFilter) ([]models.BroadcastKandidat, error) {
 	args := []any{}
+	kolom, join := `''`, ``
 	where := `WHERE o.status = 'aktif' AND TRIM(o.no_wa) != '' AND p.jenis = 'program'` + inInt("p.id", f.Program, &args)
-	rows, err := q.db.QueryContext(ctx, `SELECT o.id, o.no_wa, TRIM(o.nama_pembeli), COALESCE(o.lead_id, 0), p.nama
+	if f.BatchID != nil {
+		where += ` AND COALESCE(i.produk_batch_id, 0) = ?`
+		args = append(args, *f.BatchID)
+	}
+	if f.Ijazah {
+		kolom = `ij.token`
+		join = ` JOIN program_ijazah ij ON ij.order_id = o.id AND ij.program_id = p.id`
+		where += ` AND ij.status = 'belum_isi' AND NOT EXISTS (SELECT 1 FROM broadcast_penerima bp
+			WHERE bp.order_id = o.id AND bp.status IN ('antre', 'mengirim', 'terkirim', 'tidak_pasti') AND instr(bp.isi, '/ijazah/' || ij.token) > 0)`
+	}
+	rows, err := q.db.QueryContext(ctx, `SELECT o.id, o.no_wa, TRIM(o.nama_pembeli), COALESCE(o.lead_id, 0), p.nama, `+kolom+`
 		FROM product_orders o
 		JOIN product_order_items i ON i.order_id = o.id
 		JOIN lead_programs p ON p.produk_id = i.produk_id AND (p.produk_batch_id IS NULL OR p.produk_batch_id = i.produk_batch_id)
-		`+where+` ORDER BY o.id`, args...)
+		`+join+` `+where+` ORDER BY o.id`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -134,12 +148,35 @@ func (q *Queries) BroadcastKandidatPeserta(ctx context.Context, f models.Broadca
 	out := []models.BroadcastKandidat{}
 	for rows.Next() {
 		k := models.BroadcastKandidat{Jenis: "peserta"}
-		if err := rows.Scan(&k.OrderID, &k.Phone, &k.Nama, &k.LeadID, &k.Program); err != nil {
+		if err := rows.Scan(&k.OrderID, &k.Phone, &k.Nama, &k.LeadID, &k.Program, &k.IjazahToken); err != nil {
 			return nil, err
 		}
 		out = append(out, k)
 	}
 	return out, rows.Err()
+}
+
+// IjazahLinkTerkirim reports whether a broadcast has sent (or queued) the
+// private certificate link with this token.
+func (q *Queries) IjazahLinkTerkirim(ctx context.Context, token string) (bool, error) {
+	var ada bool
+	err := q.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM broadcast_penerima WHERE status IN ('antre', 'mengirim', 'terkirim', 'tidak_pasti')
+		AND instr(isi, '/ijazah/' || ?) > 0)`, token).Scan(&ada)
+	return ada, err
+}
+
+// DrafBroadcastIjazah returns the draft broadcast that sends the certificate
+// links of one program batch, or 0.
+func (q *Queries) DrafBroadcastIjazah(ctx context.Context, programID, batchID int64) (int64, error) {
+	var id int64
+	err := q.db.QueryRowContext(ctx, `SELECT id FROM broadcasts WHERE status = 'draf'
+		AND json_extract(filter, '$.peserta.ijazah') = 1 AND json_extract(filter, '$.peserta.batch_id') = ?
+		AND EXISTS (SELECT 1 FROM json_each(filter, '$.peserta.program_ids') WHERE value = ?)
+		ORDER BY id DESC LIMIT 1`, batchID, programID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return id, err
 }
 
 // BroadcastNomorDiblokirLead returns raw phones/chat ids of leads that asked

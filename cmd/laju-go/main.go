@@ -243,6 +243,10 @@ func main() {
 	aiAgentService.SetLayananTodo(todoService, izinService, adminKelasOutbox, raporService)
 	aiAgentService.SetLayananBroadcast(broadcastService)
 	leadProgramService := services.NewLeadProgramService(querier)
+	broadcastService.SetAppURL(cfg.AppURL)
+	programIjazahService := services.NewProgramIjazahService(querier, filepath.Join(filepath.Dir(cfg.DBPath), "ijazah-foto"))
+	programIjazahService.SetBroadcast(broadcastService)
+	leadProgramService.SetIjazah(programIjazahService)
 	guruHandler := handlers.NewGuruHandler(guruService, pertemuanService, riayahService, sessionStore, inertiaService, notificationService).WithRiayahSantri(riayahSantriService).WithBeranda(services.NewGuruBerandaService(querier, tsiService))
 	pertemuanHandler := handlers.NewPertemuanHandler(guruService, pertemuanService, jadwalPertemuanService, sessionStore, inertiaService)
 	pertemuanHandler.SetIzin(izinService)
@@ -316,7 +320,7 @@ func main() {
 		Affiliate:                   handlers.NewAffiliateHandler(affiliateService, sessionStore, inertiaService),
 		RegistrationLinks:           handlers.NewRegistrationLinkHandler(registrationService, sessionStore, inertiaService),
 		XenditWebhook:               handlers.NewXenditWebhookHandler(registrationService, cfg.XenditCallbackToken),
-		ProgramIjazah:               handlers.NewProgramIjazahHandler(services.NewProgramIjazahService(querier, filepath.Join(filepath.Dir(cfg.DBPath), "ijazah-foto")), sessionStore, inertiaService),
+		ProgramIjazah:               handlers.NewProgramIjazahHandler(programIjazahService, sessionStore, inertiaService),
 		LeadPrograms:                handlers.NewLeadProgramHandler(leadService, leadProgramService, productCRMService, sessionStore, inertiaService, routes.LeadSourceEditorRoles),
 		ProgramKelas:                handlers.NewProgramKelasHandler(leadProgramService, sessionStore, inertiaService),
 		LeadClosing:                 handlers.NewLeadClosingHandler(leadService, sessionStore, inertiaService),

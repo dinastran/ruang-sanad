@@ -6,7 +6,8 @@
 	import { getCSRFToken } from "@lib/utils/csrf";
 	import { fmt } from "@components/lead-dashboard/types";
 	import ProgramIjazah, { type Ijazah } from "@components/program/ProgramIjazah.svelte";
-	import { ArrowLeft, Check, Copy, ExternalLink, FileImage, Pencil, Plus, Trash2, TriangleAlert, UserRoundPlus, Video } from "lucide-svelte";
+	import { cocokPeserta } from "@lib/utils/cariPeserta";
+	import { ArrowLeft, Search, Check, Copy, ExternalLink, FileImage, Pencil, Plus, Trash2, TriangleAlert, UserRoundPlus, Video } from "lucide-svelte";
 
 	interface Program {
 		id: number;
@@ -37,6 +38,8 @@
 		batches?: Batch[];
 		batch_id?: number;
 		menunggu_verifikasi?: Menunggu[];
+		ijazah_broadcast_id?: number;
+		ijazah_broadcast_siap?: boolean;
 		sources: { id: number; nama: string; is_aktif: boolean }[];
 		produk: Produk[];
 		can_edit: boolean;
@@ -156,8 +159,11 @@
 	let kapasitas = $derived(program.kapasitas_kelas || 30);
 	let tanpaKelas = $derived(peserta.filter((p) => !p.kelas_id));
 	let filterKelas = $state<number | "semua" | "tanpa">("semua");
+	let cariPeserta = $state("");
 	let pesertaTampil = $derived(
-		filterKelas === "semua" ? peserta : filterKelas === "tanpa" ? tanpaKelas : peserta.filter((p) => p.kelas_id === filterKelas),
+		(filterKelas === "semua" ? peserta : filterKelas === "tanpa" ? tanpaKelas : peserta.filter((p) => p.kelas_id === filterKelas)).filter((p) =>
+			cocokPeserta(cariPeserta, p, p.ijazah?.nama_ijazah),
+		),
 	);
 	const kelasById = (id: number) => kelas.find((k) => k.id === id);
 	const hadirSesiTampil = (s: Sesi) => pesertaTampil.filter((p) => hadir[`${p.order_id}:${s.id}`]).length;
@@ -166,6 +172,7 @@
 	$effect.pre(() => {
 		void batchID;
 		filterKelas = "semua";
+		cariPeserta = "";
 		sesiForm = null;
 		kelasForm = null;
 	});
@@ -454,6 +461,14 @@
 							{#if tanpaKelas.length}<button type="button" class={chip(filterKelas === "tanpa")} onclick={() => (filterKelas = "tanpa")}>Belum ada kelas <span class="tabular-nums opacity-75">{tanpaKelas.length}</span></button>{/if}
 						</div>
 					{/if}
+					{#if peserta.length > 1}
+						<label class="relative mt-3 block sm:max-w-sm">
+							<span class="sr-only">Cari peserta</span>
+							<Search size={15} class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
+							<input type="search" bind:value={cariPeserta} placeholder="Cari nama, nomor WA, atau nomor pesanan"
+								class="h-9 w-full rounded-md border border-neutral-200 bg-white pl-8 pr-2.5 text-sm text-neutral-900 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/35 dark:border-white/10 dark:bg-neutral-950 dark:text-white" />
+						</label>
+					{/if}
 				</div>
 				{#if peserta.length === 0}
 					<p class="border-t border-neutral-100 px-4 py-8 text-center text-sm text-neutral-500 dark:border-white/[0.05]">Belum ada peserta{batchAktif ? ` di ${batchAktif.nama}` : ""}.</p>
@@ -464,14 +479,14 @@
 								<tr>
 									<th class="px-4 py-2.5 font-medium">Peserta</th>
 									<th class="px-3 py-2.5 font-medium">Kelas</th>
-									{#each sesi as s (s.id)}<th class="px-2 py-2.5 text-center font-medium">S{s.ke}<span class="block font-normal">{fmtTanggal(s.tanggal)}</span>{#if filterKelas !== "semua"}<span class="block font-normal tabular-nums">{hadirSesiTampil(s)}/{pesertaTampil.length}</span>{/if}</th>{/each}
+									{#each sesi as s (s.id)}<th class="px-2 py-2.5 text-center font-medium">S{s.ke}<span class="block font-normal">{fmtTanggal(s.tanggal)}</span>{#if filterKelas !== "semua" || cariPeserta.trim()}<span class="block font-normal tabular-nums">{hadirSesiTampil(s)}/{pesertaTampil.length}</span>{/if}</th>{/each}
 									<th class="px-3 py-2.5 text-center font-medium">Hadir</th>
 									<th class="px-4 py-2.5"><span class="sr-only">Aksi</span></th>
 								</tr>
 							</thead>
 							<tbody class="divide-y divide-neutral-100 dark:divide-white/[0.05]">
 								{#if pesertaTampil.length === 0}
-									<tr><td colspan={sesi.length + 4} class="px-4 py-6 text-center text-sm text-neutral-500">Tidak ada peserta di filter ini.</td></tr>
+									<tr><td colspan={sesi.length + 4} class="px-4 py-6 text-center text-sm text-neutral-500">{cariPeserta.trim() ? `Tidak ada peserta yang cocok dengan "${cariPeserta.trim()}".` : "Tidak ada peserta di filter ini."}</td></tr>
 								{/if}
 								{#each pesertaTampil as p (p.order_id)}
 									<tr>
@@ -520,7 +535,8 @@
 			</section>
 
 			{#if peserta.length}
-				<ProgramIjazah programId={program.id} programNama={program.nama} batchNama={batchAktif?.nama ?? ""} {batchID} {peserta} canEdit={props.can_edit} />
+				<ProgramIjazah programId={program.id} programNama={program.nama} batchNama={batchAktif?.nama ?? ""} {batchID} {peserta} canEdit={props.can_edit}
+					broadcastId={props.ijazah_broadcast_id ?? 0} broadcastSiap={props.ijazah_broadcast_siap ?? false} />
 			{/if}
 		{:else}
 			<section class={panel + " p-4 text-sm text-neutral-600 sm:p-5 dark:text-neutral-300"}>

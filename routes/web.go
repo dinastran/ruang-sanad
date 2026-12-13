@@ -738,6 +738,7 @@ func setupLeadRoutes(protected fiber.Router, h Handlers, store *session.Store, u
 		if h.ProgramIjazah != nil {
 			protected.Post("/leads/program/:pid/ijazah/lulus", programRole, h.ProgramIjazah.TandaiLulus)
 			protected.Get("/leads/program/:pid/ijazah/ekspor", programRole, h.ProgramIjazah.Ekspor)
+			protected.Post("/leads/program/:pid/ijazah/broadcast", programRole, h.ProgramIjazah.SiapkanBroadcast)
 			protected.Get("/leads/program/:pid/ijazah/:oid/foto", leadRole, h.ProgramIjazah.Foto)
 			protected.Put("/leads/program/:pid/ijazah/:oid/setujui", programRole, h.ProgramIjazah.Setujui)
 			protected.Put("/leads/program/:pid/ijazah/:oid/perbaikan", programRole, h.ProgramIjazah.Perbaikan)
