@@ -3,18 +3,36 @@
 	import { fly } from "svelte/transition";
 	import { ZoomIn, ZoomOut, RotateCcw } from "lucide-svelte";
 
-	// Pemotong foto profil guru. Foto tampil persegi (rounded) di semua tempat,
-	// jadi hasil crop selalu 1:1. Geser untuk mengatur posisi, zoom lewat
-	// slider, scroll, atau cubit dua jari. Hasilnya JPEG maks 640×640 px.
+	// Pemotong foto. Bawaannya untuk foto profil guru: persegi 1:1, JPEG maks
+	// 640×640 px. Rasio lain (mis. pas foto ijazah 3:4) lewat prop `rasio`
+	// (lebar/tinggi) dan `lebarMaks`. Geser untuk mengatur posisi, zoom lewat
+	// slider, scroll, atau cubit dua jari.
 	interface Props {
 		file: File;
 		onconfirm: (hasil: Blob) => void;
 		oncancel: () => void;
 		busy?: boolean;
+		rasio?: number;
+		lebarMaks?: number;
+		// Lebar minimal hasil (px). Bila area crop lebih kecil, simpan ditolak.
+		lebarMin?: number;
+		judul?: string;
+		keterangan?: string;
+		labelSimpan?: string;
 	}
-	let { file, onconfirm, oncancel, busy = false }: Props = $props();
+	let {
+		file,
+		onconfirm,
+		oncancel,
+		busy = false,
+		rasio = 1,
+		lebarMaks = 640,
+		lebarMin = 0,
+		judul = "Atur foto profil",
+		keterangan = "Geser foto dan atur zoom sampai wajah pas di bingkai.",
+		labelSimpan = "Simpan foto",
+	}: Props = $props();
 
-	const OUT = 640;
 	const ZOOM_MAKS = 4;
 
 	let src = $state("");
@@ -29,12 +47,14 @@
 	let ox = $state(0);
 	let oy = $state(0);
 
-	// Skala "cover": sisi terpendek foto pas menutup bingkai.
-	const dasar = $derived(natW && natH && frameW ? frameW / Math.min(natW, natH) : 0);
+	const frameH = $derived(frameW / rasio);
+	// Skala "cover": foto pas menutup seluruh bingkai.
+	const dasar = $derived(natW && natH && frameW ? Math.max(frameW / natW, frameH / natH) : 0);
 	const skala = $derived(dasar * zoom);
 	const dispW = $derived(natW * skala);
 	const dispH = $derived(natH * skala);
 	const siap = $derived(dasar > 0 && !gagal);
+	const kecil = $derived(siap && lebarMin > 0 && Math.round(frameW / skala) < lebarMin);
 
 	onMount(() => {
 		src = URL.createObjectURL(file);
@@ -52,7 +72,7 @@
 	function batasi(x: number, y: number, z = zoom) {
 		const s = dasar * z;
 		const maxX = Math.max(0, (natW * s - frameW) / 2);
-		const maxY = Math.max(0, (natH * s - frameW) / 2);
+		const maxY = Math.max(0, (natH * s - frameH) / 2);
 		ox = Math.min(maxX, Math.max(-maxX, x));
 		oy = Math.min(maxY, Math.max(-maxY, y));
 	}
@@ -145,15 +165,17 @@
 	}
 
 	function simpan() {
-		if (!img || !siap || busy) return;
+		if (!img || !siap || busy || kecil) return;
 		// Area bingkai dalam koordinat piksel asli foto.
 		const sw = frameW / skala;
+		const sh = frameH / skala;
 		const sx = Math.min(natW - sw, Math.max(0, (dispW / 2 - frameW / 2 - ox) / skala));
-		const sy = Math.min(natH - sw, Math.max(0, (dispH / 2 - frameW / 2 - oy) / skala));
-		const out = Math.max(1, Math.min(OUT, Math.round(sw)));
+		const sy = Math.min(natH - sh, Math.max(0, (dispH / 2 - frameH / 2 - oy) / skala));
+		const outW = Math.max(1, Math.min(lebarMaks, Math.round(sw)));
+		const outH = Math.max(1, Math.round(outW / rasio));
 		const canvas = document.createElement("canvas");
-		canvas.width = out;
-		canvas.height = out;
+		canvas.width = outW;
+		canvas.height = outH;
 		const ctx = canvas.getContext("2d");
 		if (!ctx) {
 			gagal = true;
@@ -161,9 +183,9 @@
 		}
 		// Latar putih agar PNG transparan tidak jadi hitam saat dijadikan JPEG.
 		ctx.fillStyle = "#fff";
-		ctx.fillRect(0, 0, out, out);
+		ctx.fillRect(0, 0, outW, outH);
 		ctx.imageSmoothingQuality = "high";
-		ctx.drawImage(img, sx, sy, sw, sw, 0, 0, out, out);
+		ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
 		canvas.toBlob((blob) => (blob ? onconfirm(blob) : (gagal = true)), "image/jpeg", 0.9);
 	}
 </script>
@@ -176,11 +198,11 @@
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="crop-foto-judul"
-		class="relative w-full max-w-sm rounded-2xl border border-neutral-200/80 bg-white p-5 shadow-xl dark:border-white/[0.06] dark:bg-neutral-925"
+		class="relative max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-2xl border border-neutral-200/80 bg-white p-5 shadow-xl dark:border-white/[0.06] dark:bg-neutral-925"
 		in:fly={{ y: 20, duration: 200 }}
 	>
-		<h3 id="crop-foto-judul" class="text-lg font-bold text-neutral-900 dark:text-white">Atur foto profil</h3>
-		<p class="mt-1 text-sm text-neutral-600 dark:text-neutral-400">Geser foto dan atur zoom sampai wajah pas di bingkai.</p>
+		<h3 id="crop-foto-judul" class="text-lg font-bold text-neutral-900 dark:text-white">{judul}</h3>
+		<p class="mt-1 text-sm text-neutral-600 dark:text-neutral-400">{keterangan}</p>
 
 		<!-- Bingkai bisa difokus supaya foto bisa digeser dengan tombol panah. -->
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -190,7 +212,9 @@
 			tabindex="0"
 			role="application"
 			aria-label="Bingkai foto. Panah untuk menggeser, plus dan minus untuk zoom."
-			class="relative mt-4 aspect-square w-full overflow-hidden rounded-2xl bg-neutral-100 dark:bg-neutral-800 touch-none select-none cursor-grab active:cursor-grabbing outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
+			style:aspect-ratio={rasio}
+			style:max-width={rasio < 1 ? `calc(55dvh * ${rasio})` : undefined}
+			class="relative mx-auto mt-4 w-full overflow-hidden rounded-2xl bg-neutral-100 dark:bg-neutral-800 touch-none select-none cursor-grab active:cursor-grabbing outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
 			onpointerdown={down}
 			onpointermove={move}
 			onpointerup={up}
@@ -225,6 +249,10 @@
 			{/if}
 		</div>
 
+		{#if kecil}
+			<p class="mt-3 text-sm font-medium text-red-600 dark:text-red-400" role="alert">Foto terlalu kecil di bagian ini. Kurangi zoom atau pakai foto dengan resolusi lebih besar.</p>
+		{/if}
+
 		<div class="mt-4 flex items-center gap-3">
 			<button type="button" class="p-1.5 rounded-lg text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-white/5 disabled:opacity-40" aria-label="Perkecil" disabled={!siap || zoom <= 1} onclick={() => setZoom(zoom / 1.2)}><ZoomOut class="w-4 h-4" /></button>
 			<input
@@ -244,7 +272,7 @@
 
 		<div class="mt-5 flex gap-3">
 			<button type="button" onclick={oncancel} disabled={busy} class="flex-1 rounded-xl border border-neutral-300 px-4 py-2.5 text-sm font-medium text-neutral-700 hover:bg-neutral-100 disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800">Batal</button>
-			<button type="button" onclick={simpan} disabled={!siap || busy} class="flex-1 rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400">{busy ? "Mengunggah..." : "Simpan foto"}</button>
+			<button type="button" onclick={simpan} disabled={!siap || busy || kecil} class="flex-1 rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400">{busy ? "Mengunggah..." : labelSimpan}</button>
 		</div>
 	</div>
 </div>

@@ -193,6 +193,14 @@ var (
 		Message:     "Terlalu banyak percobaan absensi, coba lagi beberapa menit lagi",
 	})
 
+	// IjazahRateLimit: certificate data form submits (private link), 20 per
+	// 10 minutes per IP: room for a few corrections, little for guessing.
+	IjazahRateLimit = NewRateLimiter(RateLimiterConfig{
+		MaxRequests: 20,
+		Window:      10 * time.Minute,
+		Message:     "Terlalu banyak percobaan, coba lagi beberapa menit lagi",
+	})
+
 	// DaftarRateLimit: public registration form submits, 20 per 10 minutes
 	// per client IP (behind the proxy). Generous because mobile carriers put
 	// many people behind one IP (CGNAT); the per-number limit (3/hour) and

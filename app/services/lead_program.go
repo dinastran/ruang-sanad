@@ -384,6 +384,11 @@ func (s *LeadProgramService) DetailBatch(id, batchID int64) (*ProgramDetail, err
 	for i := range d.Peserta {
 		d.Peserta[i].BuktiPaymentID = bukti[d.Peserta[i].LeadID]
 	}
+	if p.Jenis == LeadProgramJenisProgram {
+		if err := attachIjazah(ctx, s.querier, id, d.Peserta); err != nil {
+			return nil, err
+		}
+	}
 	hadir, err := s.querier.ListProgramKehadiran(ctx, id)
 	if err != nil {
 		return nil, err

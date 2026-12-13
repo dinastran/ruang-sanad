@@ -63,6 +63,7 @@ type Handlers struct {
 	LeadSources                 *handlers.LeadSourceHandler
 	LeadPrograms                *handlers.LeadProgramHandler
 	ProgramKelas                *handlers.ProgramKelasHandler
+	ProgramIjazah               *handlers.ProgramIjazahHandler
 	RegistrationPublic          *handlers.RegistrationPublicHandler
 	AffiliatePublic             *handlers.AffiliatePublicHandler
 	Affiliate                   *handlers.AffiliateHandler
@@ -105,6 +106,7 @@ func SetupRoutes(app *fiber.App, h Handlers, store *session.Store, userService *
 		app.Post("/integrations/gowa/broadcast", h.BroadcastWebhook.Receive)
 	}
 	setupProgramPublicRoutes(app, h.LeadPrograms)
+	setupIjazahPublicRoutes(app, h.ProgramIjazah)
 	setupRegistrationPublicRoutes(app, h.RegistrationPublic)
 	if h.AffiliatePublic != nil {
 		app.Get("/r/:kode", middlewares.AffiliateClickRateLimit.Limit(), h.AffiliatePublic.Redirect)
@@ -145,6 +147,18 @@ func setupProgramPublicRoutes(app *fiber.App, h *handlers.LeadProgramHandler) {
 	}
 	app.Get("/hadir/:token", h.HadirPage)
 	app.Post("/hadir/:token", middlewares.HadirRateLimit.Limit(), h.HadirSubmit)
+}
+
+// setupIjazahPublicRoutes exposes the private certificate data form a
+// participant who passed a short program opens from their own link. No
+// login: the unguessable per-participant token is the key.
+func setupIjazahPublicRoutes(app *fiber.App, h *handlers.ProgramIjazahHandler) {
+	if h == nil {
+		return
+	}
+	app.Get("/ijazah/:token", h.Page)
+	app.Get("/ijazah/:token/foto", h.PublicFoto)
+	app.Post("/ijazah/:token", middlewares.IjazahRateLimit.Limit(), h.Submit)
 }
 
 // setupIntegrationRoutes exposes machine-to-machine endpoints. They sit
@@ -720,6 +734,14 @@ func setupLeadRoutes(protected fiber.Router, h Handlers, store *session.Store, u
 			protected.Put("/leads/program/kelas/:kid", programRole, h.ProgramKelas.Update)
 			protected.Delete("/leads/program/kelas/:kid", programRole, h.ProgramKelas.Delete)
 			protected.Put("/leads/program/:pid/peserta/:oid/kelas", programRole, h.ProgramKelas.SetPeserta)
+		}
+		if h.ProgramIjazah != nil {
+			protected.Post("/leads/program/:pid/ijazah/lulus", programRole, h.ProgramIjazah.TandaiLulus)
+			protected.Get("/leads/program/:pid/ijazah/ekspor", programRole, h.ProgramIjazah.Ekspor)
+			protected.Get("/leads/program/:pid/ijazah/:oid/foto", leadRole, h.ProgramIjazah.Foto)
+			protected.Put("/leads/program/:pid/ijazah/:oid/setujui", programRole, h.ProgramIjazah.Setujui)
+			protected.Put("/leads/program/:pid/ijazah/:oid/perbaikan", programRole, h.ProgramIjazah.Perbaikan)
+			protected.Delete("/leads/program/:pid/ijazah/:oid", programRole, h.ProgramIjazah.BatalLulus)
 		}
 		protected.Get("/leads/program/:pid", leadRole, h.LeadPrograms.Show)
 		protected.Put("/leads/program/:pid", programRole, h.LeadPrograms.Update)
