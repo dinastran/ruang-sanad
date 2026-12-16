@@ -89,9 +89,13 @@ func (h *KoordinatorGuruDirectoryHandler) Detail(c *fiber.Ctx) error {
 	var profil models.GuruProfil
 	dokumen := []models.GuruDokumen{}
 	rekaman := []models.GuruDokumen{}
+	labelField := []string{}
 	if h.profil != nil {
 		if profil, err = h.profil.Get(c.UserContext(), id); err == nil {
 			dokumen, err = h.profil.ListDokumen(c.UserContext(), id)
+		}
+		if err == nil {
+			labelField, err = h.profil.LabelFieldTambahan(c.UserContext())
 		}
 		if err == nil {
 			rekaman, err = h.profil.ListRekaman(c.UserContext(), id)
@@ -105,6 +109,7 @@ func (h *KoordinatorGuruDirectoryHandler) Detail(c *fiber.Ctx) error {
 		"profil":         profil,
 		"dokumen":        dokumen,
 		"rekaman":        rekaman,
+		"labelField":     labelField,
 		"user":           user,
 		"guru":           guru,
 		"linkableUsers":  linkableUsers,

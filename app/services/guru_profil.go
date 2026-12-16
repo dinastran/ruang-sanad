@@ -76,7 +76,7 @@ func NewGuruProfilService(querier *queries.Querier, fotoDir, dokumenDir string) 
 func (s *GuruProfilService) Get(ctx context.Context, guruID int64) (models.GuruProfil, error) {
 	row, err := s.querier.GetGuruProfil(ctx, guruID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return models.GuruProfil{Bahasa: []models.GuruBahasa{}, HafalanJuzDaftar: []int{}}, nil
+		return models.GuruProfil{Bahasa: []models.GuruBahasa{}, HafalanJuzDaftar: []int{}, FieldTambahan: []models.GuruFieldTambahan{}}, nil
 	}
 	if err != nil {
 		return models.GuruProfil{}, err
@@ -85,7 +85,7 @@ func (s *GuruProfilService) Get(ctx context.Context, guruID int64) (models.GuruP
 		TempatLahir: row.TempatLahir, TanggalLahir: row.TanggalLahir, StatusNikah: row.StatusNikah, Domisili: row.Domisili,
 		Ringkasan: row.Ringkasan, PengalamanMengajar: row.PengalamanMengajar, RiwayatPendidikan: row.RiwayatPendidikan,
 		Sanad: row.Sanad, Sumber: row.Sumber, UpdatedAt: row.UpdatedAt, Bahasa: []models.GuruBahasa{},
-		HafalanJuzDaftar: []int{},
+		HafalanJuzDaftar: []int{}, FieldTambahan: []models.GuruFieldTambahan{},
 	}
 	if row.HafalanJuz.Valid {
 		v := row.HafalanJuz.Float64
@@ -95,6 +95,10 @@ func (s *GuruProfilService) Get(ctx context.Context, guruID int64) (models.GuruP
 	_ = json.Unmarshal([]byte(row.HafalanJuzDaftar), &p.HafalanJuzDaftar)
 	if p.HafalanJuzDaftar == nil {
 		p.HafalanJuzDaftar = []int{}
+	}
+	_ = json.Unmarshal([]byte(row.FieldTambahan), &p.FieldTambahan)
+	if p.FieldTambahan == nil {
+		p.FieldTambahan = []models.GuruFieldTambahan{}
 	}
 	return p, nil
 }
@@ -165,7 +169,94 @@ func (s *GuruProfilService) normalisasi(p models.GuruProfil) (models.GuruProfil,
 		return p, guruProfilErr("Maksimal 10 bahasa")
 	}
 	p.Bahasa = bahasa
+	if p.FieldTambahan != nil {
+		field, err := normalisasiFieldTambahan(p.FieldTambahan)
+		if err != nil {
+			return p, err
+		}
+		p.FieldTambahan = field
+	}
 	return p, nil
+}
+
+const (
+	guruFieldTambahanMaks = 20
+	guruFieldLabelMaks    = 60
+	guruFieldIsiMaks      = 4000
+)
+
+// normalisasiFieldTambahan trims free-form fields, drops fully empty rows and
+// rejects a filled value without a label or a label used twice.
+func normalisasiFieldTambahan(in []models.GuruFieldTambahan) ([]models.GuruFieldTambahan, error) {
+	out := make([]models.GuruFieldTambahan, 0, len(in))
+	seen := map[string]bool{}
+	for _, f := range in {
+		f.Label = strings.Join(strings.Fields(f.Label), " ")
+		f.Isi = strings.TrimSpace(strings.ReplaceAll(f.Isi, "\r\n", "\n"))
+		if f.Label == "" && f.Isi == "" {
+			continue
+		}
+		if f.Label == "" {
+			return nil, guruProfilErr("Nama field tambahan wajib diisi")
+		}
+		if utf8.RuneCountInString(f.Label) > guruFieldLabelMaks {
+			return nil, guruProfilErr(fmt.Sprintf("Nama field maksimal %d karakter", guruFieldLabelMaks))
+		}
+		if utf8.RuneCountInString(f.Isi) > guruFieldIsiMaks {
+			return nil, guruProfilErr(fmt.Sprintf("Isi field %s maksimal %d karakter", f.Label, guruFieldIsiMaks))
+		}
+		key := strings.ToLower(f.Label)
+		if seen[key] {
+			return nil, guruProfilErr(fmt.Sprintf("Field %s dipakai lebih dari sekali", f.Label))
+		}
+		seen[key] = true
+		out = append(out, f)
+	}
+	if len(out) > guruFieldTambahanMaks {
+		return nil, guruProfilErr(fmt.Sprintf("Maksimal %d field tambahan", guruFieldTambahanMaks))
+	}
+	return out, nil
+}
+
+// LabelFieldTambahan lists field names already used on any guru profile, most
+// used first, so the form can suggest them and names stay consistent.
+func (s *GuruProfilService) LabelFieldTambahan(ctx context.Context) ([]string, error) {
+	rows, err := s.querier.ListGuruFieldTambahan(ctx)
+	if err != nil {
+		return nil, err
+	}
+	jumlah := map[string]int{}
+	nama := map[string]string{}
+	for _, r := range rows {
+		var fields []models.GuruFieldTambahan
+		if json.Unmarshal([]byte(r), &fields) != nil {
+			continue
+		}
+		for _, f := range fields {
+			key := strings.ToLower(f.Label)
+			if key == "" {
+				continue
+			}
+			if _, ok := nama[key]; !ok {
+				nama[key] = f.Label
+			}
+			jumlah[key]++
+		}
+	}
+	out := make([]string, 0, len(nama))
+	for k := range nama {
+		out = append(out, k)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if jumlah[out[i]] != jumlah[out[j]] {
+			return jumlah[out[i]] > jumlah[out[j]]
+		}
+		return out[i] < out[j]
+	})
+	for i, k := range out {
+		out[i] = nama[k]
+	}
+	return out, nil
 }
 
 // normalisasiDaftarJuz checks juz numbers (1-30), drops duplicates and sorts.
@@ -194,6 +285,13 @@ func (s *GuruProfilService) Simpan(ctx context.Context, actorID, guruID int64, p
 	if _, err := s.querier.GuruGetByID(ctx, guruID); err != nil {
 		return guruProfilErr("Guru tidak ditemukan")
 	}
+	if p.FieldTambahan == nil {
+		lama, err := s.Get(ctx, guruID)
+		if err != nil {
+			return err
+		}
+		p.FieldTambahan = lama.FieldTambahan
+	}
 	return s.simpan(ctx, actorID, guruID, p, "manual")
 }
 
@@ -203,6 +301,10 @@ func (s *GuruProfilService) simpan(ctx context.Context, actorID, guruID int64, p
 		p.HafalanJuzDaftar = []int{}
 	}
 	daftar, _ := json.Marshal(p.HafalanJuzDaftar)
+	if p.FieldTambahan == nil {
+		p.FieldTambahan = []models.GuruFieldTambahan{}
+	}
+	field, _ := json.Marshal(p.FieldTambahan)
 	var hafalan sql.NullFloat64
 	if len(p.HafalanJuzDaftar) > 0 {
 		// The list is the precise record; the count always follows it.
@@ -214,7 +316,7 @@ func (s *GuruProfilService) simpan(ctx context.Context, actorID, guruID int64, p
 		GuruID: guruID, TempatLahir: p.TempatLahir, TanggalLahir: p.TanggalLahir, StatusNikah: p.StatusNikah,
 		Domisili: p.Domisili, Ringkasan: p.Ringkasan, PengalamanMengajar: p.PengalamanMengajar,
 		RiwayatPendidikan: p.RiwayatPendidikan, Sanad: p.Sanad, HafalanJuz: hafalan, HafalanJuzDaftar: string(daftar), Bahasa: string(bahasa),
-		Sumber: sumber, UpdatedBy: sql.NullInt64{Int64: actorID, Valid: actorID > 0},
+		FieldTambahan: string(field), Sumber: sumber, UpdatedBy: sql.NullInt64{Int64: actorID, Valid: actorID > 0},
 	})
 }
 

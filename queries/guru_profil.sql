@@ -3,8 +3,8 @@ SELECT * FROM guru_profil WHERE guru_id = ?;
 
 -- name: UpsertGuruProfil :exec
 INSERT INTO guru_profil (guru_id, tempat_lahir, tanggal_lahir, status_nikah, domisili, ringkasan,
-    pengalaman_mengajar, riwayat_pendidikan, sanad, hafalan_juz, hafalan_juz_daftar, bahasa, sumber, updated_by, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%d %H:%M:%S', 'now'))
+    pengalaman_mengajar, riwayat_pendidikan, sanad, hafalan_juz, hafalan_juz_daftar, bahasa, field_tambahan, sumber, updated_by, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%d %H:%M:%S', 'now'))
 ON CONFLICT (guru_id) DO UPDATE SET
     tempat_lahir = excluded.tempat_lahir,
     tanggal_lahir = excluded.tanggal_lahir,
@@ -17,9 +17,13 @@ ON CONFLICT (guru_id) DO UPDATE SET
     hafalan_juz = excluded.hafalan_juz,
     hafalan_juz_daftar = excluded.hafalan_juz_daftar,
     bahasa = excluded.bahasa,
+    field_tambahan = excluded.field_tambahan,
     sumber = excluded.sumber,
     updated_by = excluded.updated_by,
     updated_at = excluded.updated_at;
+
+-- name: ListGuruFieldTambahan :many
+SELECT field_tambahan FROM guru_profil WHERE field_tambahan NOT IN ('', '[]');
 
 -- name: UpdateGuruKontakFoto :exec
 UPDATE guru SET no_wa = ?, email = ?, foto = ? WHERE id = ?;

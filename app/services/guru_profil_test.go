@@ -120,6 +120,42 @@ func TestGuruProfilSimpanValidasi(t *testing.T) {
 	require.Equal(t, "manual", p.Sumber)
 }
 
+func TestGuruFieldTambahan(t *testing.T) {
+	s, _ := setupGuruProfil(t)
+	ctx := context.Background()
+	f := func(xs ...string) []models.GuruFieldTambahan {
+		out := []models.GuruFieldTambahan{}
+		for i := 0; i+1 < len(xs); i += 2 {
+			out = append(out, models.GuruFieldTambahan{Label: xs[i], Isi: xs[i+1]})
+		}
+		return out
+	}
+	require.ErrorIs(t, s.Simpan(ctx, 1, 1, models.GuruProfil{FieldTambahan: f("", "isi tanpa nama")}), ErrGuruProfil)
+	require.ErrorIs(t, s.Simpan(ctx, 1, 1, models.GuruProfil{FieldTambahan: f("Prestasi", "a", "prestasi ", "b")}), ErrGuruProfil)
+
+	require.NoError(t, s.Simpan(ctx, 1, 1, models.GuruProfil{
+		FieldTambahan: f("  Prestasi ", "Juara 1 MTQ\r\n2020 ", "", "", "Pendidikan  non formal", ""),
+	}))
+	p, err := s.Get(ctx, 1)
+	require.NoError(t, err)
+	require.Equal(t, f("Prestasi", "Juara 1 MTQ\n2020", "Pendidikan non formal", ""), p.FieldTambahan, "trimmed, blank row dropped, order kept")
+
+	// A save that does not send the fields (older form) keeps them.
+	require.NoError(t, s.Simpan(ctx, 1, 1, models.GuruProfil{Domisili: "Bandung"}))
+	p, _ = s.Get(ctx, 1)
+	require.Len(t, p.FieldTambahan, 2)
+	// An empty list clears them.
+	require.NoError(t, s.Simpan(ctx, 1, 1, models.GuruProfil{FieldTambahan: f()}))
+	p, _ = s.Get(ctx, 1)
+	require.Empty(t, p.FieldTambahan)
+
+	require.NoError(t, s.Simpan(ctx, 1, 1, models.GuruProfil{FieldTambahan: f("Prestasi", "x", "Organisasi", "y")}))
+	require.NoError(t, s.Simpan(ctx, 1, 2, models.GuruProfil{FieldTambahan: f("prestasi", "z")}))
+	label, err := s.LabelFieldTambahan(ctx)
+	require.NoError(t, err)
+	require.Equal(t, []string{"Prestasi", "Organisasi"}, label, "most used first, case-insensitive")
+}
+
 var pngKecil = []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\x9cc\xf8\x0f\x00\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82")
 
 func TestGuruFotoDanDokumen(t *testing.T) {

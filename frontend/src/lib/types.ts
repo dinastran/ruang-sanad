@@ -198,8 +198,15 @@ export interface GuruProfil {
 	/** Nomor juz (1-30) yang sudah dihafal. */
 	hafalan_juz_daftar?: number[];
 	bahasa: GuruBahasa[];
+	/** Field tambahan bebas per guru (mis. Prestasi), urut sesuai tampilan. */
+	field_tambahan?: GuruFieldTambahan[];
 	sumber?: string;
 	updated_at?: string;
+}
+
+export interface GuruFieldTambahan {
+	label: string;
+	isi: string;
 }
 
 export interface GuruDokumen {
