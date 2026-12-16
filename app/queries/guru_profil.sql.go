@@ -96,7 +96,7 @@ func (q *Queries) GetGuruDokumen(ctx context.Context, arg GetGuruDokumenParams) 
 }
 
 const getGuruProfil = `-- name: GetGuruProfil :one
-SELECT guru_id, tempat_lahir, tanggal_lahir, status_nikah, domisili, ringkasan, pengalaman_mengajar, riwayat_pendidikan, sanad, hafalan_juz, bahasa, sumber, updated_by, updated_at, hafalan_juz_daftar FROM guru_profil WHERE guru_id = ?
+SELECT guru_id, tempat_lahir, tanggal_lahir, status_nikah, domisili, ringkasan, pengalaman_mengajar, riwayat_pendidikan, sanad, hafalan_juz, bahasa, sumber, updated_by, updated_at, hafalan_juz_daftar, field_tambahan FROM guru_profil WHERE guru_id = ?
 `
 
 func (q *Queries) GetGuruProfil(ctx context.Context, guruID int64) (GuruProfil, error) {
@@ -118,6 +118,7 @@ func (q *Queries) GetGuruProfil(ctx context.Context, guruID int64) (GuruProfil, 
 		&i.UpdatedBy,
 		&i.UpdatedAt,
 		&i.HafalanJuzDaftar,
+		&i.FieldTambahan,
 	)
 	return i, err
 }
@@ -168,6 +169,33 @@ func (q *Queries) ListGuruDokumen(ctx context.Context, guruID int64) ([]ListGuru
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listGuruFieldTambahan = `-- name: ListGuruFieldTambahan :many
+SELECT field_tambahan FROM guru_profil WHERE field_tambahan NOT IN ('', '[]')
+`
+
+func (q *Queries) ListGuruFieldTambahan(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listGuruFieldTambahan)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var field_tambahan string
+		if err := rows.Scan(&field_tambahan); err != nil {
+			return nil, err
+		}
+		items = append(items, field_tambahan)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -262,8 +290,8 @@ func (q *Queries) UpdateGuruKontakFoto(ctx context.Context, arg UpdateGuruKontak
 
 const upsertGuruProfil = `-- name: UpsertGuruProfil :exec
 INSERT INTO guru_profil (guru_id, tempat_lahir, tanggal_lahir, status_nikah, domisili, ringkasan,
-    pengalaman_mengajar, riwayat_pendidikan, sanad, hafalan_juz, hafalan_juz_daftar, bahasa, sumber, updated_by, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%d %H:%M:%S', 'now'))
+    pengalaman_mengajar, riwayat_pendidikan, sanad, hafalan_juz, hafalan_juz_daftar, bahasa, field_tambahan, sumber, updated_by, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%d %H:%M:%S', 'now'))
 ON CONFLICT (guru_id) DO UPDATE SET
     tempat_lahir = excluded.tempat_lahir,
     tanggal_lahir = excluded.tanggal_lahir,
@@ -276,6 +304,7 @@ ON CONFLICT (guru_id) DO UPDATE SET
     hafalan_juz = excluded.hafalan_juz,
     hafalan_juz_daftar = excluded.hafalan_juz_daftar,
     bahasa = excluded.bahasa,
+    field_tambahan = excluded.field_tambahan,
     sumber = excluded.sumber,
     updated_by = excluded.updated_by,
     updated_at = excluded.updated_at
@@ -294,6 +323,7 @@ type UpsertGuruProfilParams struct {
 	HafalanJuz         sql.NullFloat64
 	HafalanJuzDaftar   string
 	Bahasa             string
+	FieldTambahan      string
 	Sumber             string
 	UpdatedBy          sql.NullInt64
 }
@@ -312,6 +342,7 @@ func (q *Queries) UpsertGuruProfil(ctx context.Context, arg UpsertGuruProfilPara
 		arg.HafalanJuz,
 		arg.HafalanJuzDaftar,
 		arg.Bahasa,
+		arg.FieldTambahan,
 		arg.Sumber,
 		arg.UpdatedBy,
 	)

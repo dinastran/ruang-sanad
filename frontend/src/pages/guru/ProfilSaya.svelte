@@ -18,10 +18,11 @@
 		guru: GuruSaya;
 		profil: GuruProfil;
 		dokumen?: GuruDokumen[];
+		labelField?: string[];
 		success?: string;
 		error?: string;
 	}
-	let { user, guru, profil, dokumen = [], success, error }: Props = $props();
+	let { user, guru, profil, dokumen = [], labelField = [], success, error }: Props = $props();
 </script>
 
 <AppLayout {user} group="guru-profil">
@@ -45,7 +46,7 @@
 			<p class="text-xs text-neutral-500">Nama, nomor WhatsApp, dan email diubah oleh Koordinator Guru. Hubungi koordinator bila ada yang salah.</p>
 		</section>
 
-		<GuruProfilForm {profil} action="/app/guru/profil" />
+		<GuruProfilForm {profil} {labelField} action="/app/guru/profil" />
 		<GuruDokumenList {dokumen} base="/app/guru/profil/dokumen" />
 	</div>
 </AppLayout>

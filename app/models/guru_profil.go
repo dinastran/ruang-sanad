@@ -6,6 +6,13 @@ type GuruBahasa struct {
 	Tingkat string `json:"tingkat"`
 }
 
+// GuruFieldTambahan: one free-form field the koordinator (or guru) adds to a
+// profile, e.g. Prestasi or Pendidikan non formal.
+type GuruFieldTambahan struct {
+	Label string `json:"label"`
+	Isi   string `json:"isi"`
+}
+
 // GuruProfil: the extended profile from the "Kelengkapan Profil Guru" form.
 type GuruProfil struct {
 	TempatLahir        string `json:"tempat_lahir"`
@@ -22,8 +29,11 @@ type GuruProfil struct {
 	// HafalanJuzDaftar: nomor juz (1-30) yang sudah dihafal, urut naik.
 	HafalanJuzDaftar []int        `json:"hafalan_juz_daftar"`
 	Bahasa           []GuruBahasa `json:"bahasa"`
-	Sumber           string       `json:"sumber,omitempty"`
-	UpdatedAt        string       `json:"updated_at,omitempty"`
+	// FieldTambahan: free-form fields in display order. Nil in a save request
+	// means "not sent": the stored fields are kept.
+	FieldTambahan []GuruFieldTambahan `json:"field_tambahan"`
+	Sumber        string              `json:"sumber,omitempty"`
+	UpdatedAt     string              `json:"updated_at,omitempty"`
 }
 
 type GuruDokumen struct {

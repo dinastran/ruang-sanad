@@ -331,7 +331,12 @@ func (h *GuruProfilHandler) Saya(c *fiber.Ctx) error {
 		h.store.Flash(c, "error", "Gagal memuat dokumen")
 		return h.inertiaService.Redirect(c, "/app/guru")
 	}
-	return h.inertiaService.Render(c, "guru/ProfilSaya", fiber.Map{"user": user, "guru": g, "profil": profil, "dokumen": dokumen})
+	labelField, err := h.profil.LabelFieldTambahan(c.UserContext())
+	if err != nil {
+		h.store.Flash(c, "error", "Gagal memuat profil")
+		return h.inertiaService.Redirect(c, "/app/guru")
+	}
+	return h.inertiaService.Render(c, "guru/ProfilSaya", fiber.Map{"user": user, "guru": g, "profil": profil, "dokumen": dokumen, "labelField": labelField})
 }
 
 func (h *GuruProfilHandler) SimpanSaya(c *fiber.Ctx) error {

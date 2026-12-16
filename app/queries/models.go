@@ -422,6 +422,7 @@ type GuruProfil struct {
 	UpdatedBy          sql.NullInt64
 	UpdatedAt          string
 	HafalanJuzDaftar   string
+	FieldTambahan      string
 }
 
 type GuruTeachingLevel struct {

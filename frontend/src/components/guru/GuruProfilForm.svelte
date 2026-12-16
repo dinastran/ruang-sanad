@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { router } from "@inertiajs/svelte";
-	import type { GuruBahasa, GuruProfil } from "@lib/types";
-	import { IdCard, Plus, Save, X } from "lucide-svelte";
+	import type { GuruBahasa, GuruFieldTambahan, GuruProfil } from "@lib/types";
+	import { ArrowDown, ArrowUp, IdCard, Plus, Save, Trash2, X } from "lucide-svelte";
 	import { ringkasJuz } from "@lib/utils/juz";
 
 	interface Props {
@@ -10,8 +10,10 @@
 		action: string;
 		title?: string;
 		hint?: string;
+		/** Nama field tambahan yang sudah dipakai di profil guru lain, untuk saran. */
+		labelField?: string[];
 	}
-	let { profil, action, title = "Profil Lengkap", hint = "" }: Props = $props();
+	let { profil, action, title = "Profil Lengkap", hint = "", labelField = [] }: Props = $props();
 
 	// The form keeps its own copy; the page reloads it after saving.
 	let form = $state({
@@ -24,6 +26,7 @@
 		riwayat_pendidikan: profil.riwayat_pendidikan ?? "",
 		sanad: profil.sanad ?? "",
 		bahasa: (profil.bahasa ?? []).map((b) => ({ ...b })) as GuruBahasa[],
+		field_tambahan: (profil.field_tambahan ?? []).map((f) => ({ ...f })) as GuruFieldTambahan[],
 	});
 	// Hafalan per juz. A count saved before juz were listed is kept (and shown)
 	// until juz are picked or it is cleared, since a number alone does not say which juz.
@@ -44,12 +47,32 @@
 	const inputClass =
 		"w-full px-3.5 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700 text-sm text-neutral-900 dark:text-white outline-none focus:border-gold-500";
 	const labelClass = "block text-sm font-medium text-neutral-700 dark:text-neutral-300";
+	const iconBtn = "shrink-0 inline-flex items-center justify-center w-11 min-h-11 rounded-xl text-neutral-500";
 
 	function tambahBahasa() {
 		form.bahasa = [...form.bahasa, { bahasa: "", tingkat: "pasif" }];
 	}
 	function hapusBahasa(i: number) {
 		form.bahasa = form.bahasa.filter((_, j) => j !== i);
+	}
+
+	// Field tambahan: nama bebas, disarankan dari guru lain agar seragam.
+	const FIELD_MAKS = 20;
+	const uid = $props.id();
+	const saranLabel = $derived(labelField.filter((l) => !form.field_tambahan.some((f) => f.label.trim().toLowerCase() === l.toLowerCase())));
+	function tambahField(label = "") {
+		if (form.field_tambahan.length >= FIELD_MAKS) return;
+		form.field_tambahan = [...form.field_tambahan, { label, isi: "" }];
+	}
+	function hapusField(i: number) {
+		form.field_tambahan = form.field_tambahan.filter((_, j) => j !== i);
+	}
+	function geserField(i: number, arah: -1 | 1) {
+		const j = i + arah;
+		if (j < 0 || j >= form.field_tambahan.length) return;
+		const list = [...form.field_tambahan];
+		[list[i], list[j]] = [list[j], list[i]];
+		form.field_tambahan = list;
 	}
 
 	function save() {
@@ -62,6 +85,9 @@
 				hafalan_juz_daftar: juz,
 				hafalan_juz: juz.length > 0 ? juz.length : angkaLama,
 				bahasa: form.bahasa.filter((b) => b.bahasa.trim() !== "").map((b): Record<string, string> => ({ bahasa: b.bahasa, tingkat: b.tingkat })),
+				field_tambahan: form.field_tambahan
+					.filter((f) => f.label.trim() !== "" || f.isi.trim() !== "")
+					.map((f): Record<string, string> => ({ label: f.label, isi: f.isi })),
 			},
 			{ preserveScroll: true, onFinish: () => (saving = false) },
 		);
@@ -173,6 +199,57 @@
 		>Sanad dan riwayat Al-Qur'an<textarea bind:value={form.sanad} rows="3" maxlength="4000" placeholder="Riwayat, thariq, dan guru sanad" class={`${inputClass} mt-1.5 resize-y`}
 		></textarea></label
 	>
+
+	<fieldset class="space-y-3 min-w-0">
+		<legend class={labelClass}>Field tambahan</legend>
+		<p class="text-sm text-neutral-600 dark:text-neutral-400">Tambahkan isian lain yang dibutuhkan, misalnya Prestasi atau Pendidikan non formal. Field kosong tidak disimpan.</p>
+		{#each form.field_tambahan as f, i (i)}
+			<div class="rounded-xl border border-neutral-200 dark:border-neutral-800 p-3 space-y-2">
+				<div class="flex gap-2">
+					<input
+						bind:value={f.label}
+						maxlength="60"
+						list="{uid}-label"
+						placeholder="Nama field, mis. Prestasi"
+						aria-label="Nama field tambahan {i + 1}"
+						class="{inputBase} min-w-0 flex-1 font-medium"
+					/>
+					<button type="button" onclick={() => geserField(i, -1)} disabled={i === 0} aria-label="Naikkan field" class="{iconBtn} hover:bg-neutral-500/10 disabled:opacity-30"
+						><ArrowUp class="w-4 h-4" /></button
+					>
+					<button
+						type="button"
+						onclick={() => geserField(i, 1)}
+						disabled={i === form.field_tambahan.length - 1}
+						aria-label="Turunkan field"
+						class="{iconBtn} hover:bg-neutral-500/10 disabled:opacity-30"><ArrowDown class="w-4 h-4" /></button
+					>
+					<button type="button" onclick={() => hapusField(i)} aria-label="Hapus field" class="{iconBtn} hover:bg-red-500/10 hover:text-red-600"><Trash2 class="w-4 h-4" /></button>
+				</div>
+				<textarea bind:value={f.isi} rows="3" maxlength="4000" aria-label="Isi {f.label || `field tambahan ${i + 1}`}" class={`${inputClass} resize-y`}></textarea>
+			</div>
+		{/each}
+		<datalist id="{uid}-label">
+			{#each saranLabel as l (l)}<option value={l}></option>{/each}
+		</datalist>
+		{#if form.field_tambahan.length < FIELD_MAKS}
+			<div class="flex flex-wrap items-center gap-2">
+				<button type="button" onclick={() => tambahField()} class="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 dark:text-brand-300 hover:underline min-h-11"
+					><Plus class="w-4 h-4" /> Tambah field</button
+				>
+				{#each saranLabel.slice(0, 6) as l (l)}
+					<button
+						type="button"
+						onclick={() => tambahField(l)}
+						class="inline-flex items-center gap-1 min-h-11 px-3 rounded-full border border-neutral-300 dark:border-neutral-700 text-sm text-neutral-700 dark:text-neutral-300 hover:border-gold-500"
+						><Plus class="w-3.5 h-3.5" /> {l}</button
+					>
+				{/each}
+			</div>
+		{:else}
+			<p class="text-sm text-neutral-500">Maksimal {FIELD_MAKS} field tambahan.</p>
+		{/if}
+	</fieldset>
 
 	{#if localError}<p class="text-sm font-medium text-red-600 dark:text-red-400" role="alert">{localError}</p>{/if}
 	<div class="pt-4 border-t border-neutral-200/80 dark:border-white/[0.04] flex justify-end">
