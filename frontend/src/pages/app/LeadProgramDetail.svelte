@@ -351,7 +351,7 @@
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<div>
 						<h2 id="sesi-title" class={h2}>Sesi & link absensi{#if batchAktif}<span class="text-sm font-normal text-neutral-500"> · {batchAktif.nama}</span>{/if}</h2>
-						<p class="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">Bagikan link di chat Zoom. Link aktif 30 menit sebelum jam mulai sampai 3 jam sesudahnya; peserta mengisi nomor WhatsApp pendaftaran.</p>
+						<p class="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">Bagikan link di chat Zoom. Link aktif mulai 30 menit sebelum jam mulai dan tetap terbuka sampai link sesi berikutnya (di batch yang sama) dibuka; link sesi terakhir tidak ditutup; peserta mengisi nomor WhatsApp pendaftaran.</p>
 					</div>
 					{#if props.can_edit && !sesiForm}<button type="button" class={btnGhost} onclick={newSesi}><Plus size={14} /> Sesi</button>{/if}
 				</div>

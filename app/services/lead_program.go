@@ -26,9 +26,9 @@ const (
 	LeadProgramJenisReguler = "reguler"
 	LeadProgramJenisProgram = "program"
 
-	// Attendance link opens before a session starts and closes some hours later.
-	programHadirBuka  = 30 * time.Minute
-	programHadirTutup = 3 * time.Hour
+	// Attendance link opens before a session starts and stays open until the
+	// next session of the same batch opens.
+	programHadirBuka = 30 * time.Minute
 )
 
 var (
@@ -607,18 +607,36 @@ type HadirInfo struct {
 	BukaPukul string `json:"buka_pukul"`
 }
 
-// sesiWindow returns when the attendance link opens and closes (WIB). A
-// session without a start time is open the whole day.
-func sesiWindow(sesi *models.ProgramSesi) (time.Time, time.Time) {
+// sesiBuka returns when a session's attendance link opens (WIB): 30 minutes
+// before the start time, or the start of the day without a start time.
+func sesiBuka(sesi *models.ProgramSesi) time.Time {
 	day, _ := time.ParseInLocation("2006-01-02", sesi.Tanggal, ZonaWaktuRiayah)
 	if sesi.JamMulai == "" {
-		return day, day.AddDate(0, 0, 1)
+		return day
 	}
 	start, err := time.ParseInLocation("2006-01-02 15:04", sesi.Tanggal+" "+sesi.JamMulai, ZonaWaktuRiayah)
 	if err != nil {
-		return day, day.AddDate(0, 0, 1)
+		return day
 	}
-	return start.Add(-programHadirBuka), start.Add(programHadirTutup)
+	return start.Add(-programHadirBuka)
+}
+
+// sesiTutup returns when a session's attendance link closes: when the next
+// session of the same batch opens. The zero time means it never closes (the
+// last session).
+func sesiTutup(sesi *models.ProgramSesi, all []models.ProgramSesi) time.Time {
+	buka := sesiBuka(sesi)
+	var tutup time.Time
+	for i := range all {
+		x := &all[i]
+		if x.ID == sesi.ID || x.BatchID != sesi.BatchID {
+			continue
+		}
+		if b := sesiBuka(x); b.After(buka) && (tutup.IsZero() || b.Before(tutup)) {
+			tutup = b
+		}
+	}
+	return tutup
 }
 
 func (s *LeadProgramService) HadirInfo(token string) (*HadirInfo, *models.ProgramSesi, error) {
@@ -631,13 +649,17 @@ func (s *LeadProgramService) HadirInfo(token string) (*HadirInfo, *models.Progra
 	if err != nil || !p.IsAktif {
 		return nil, nil, ErrProgramSesiTidakAda
 	}
-	buka, tutup := sesiWindow(sesi)
+	all, err := s.querier.ListProgramSesi(ctx, sesi.ProgramID)
+	if err != nil {
+		return nil, nil, err
+	}
+	buka, tutup := sesiBuka(sesi), sesiTutup(sesi, all)
 	now := s.now()
 	status := "buka"
 	switch {
 	case now.Before(buka):
 		status = "belum"
-	case !now.Before(tutup):
+	case !tutup.IsZero() && !now.Before(tutup):
 		status = "tutup"
 	}
 	return &HadirInfo{

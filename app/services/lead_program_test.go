@@ -157,7 +157,19 @@ func TestProgramAbsensiLinkPublik(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, hasil.SudahTercatat)
 
-	at("2026-11-22 22:31")
+	// The last session stays open; once a next session exists, the link
+	// closes when the next session's link opens.
+	at("2026-11-23 10:00")
+	info, _, err = f.programs.HadirInfo(sesi.Token)
+	require.NoError(t, err)
+	require.Equal(t, "buka", info.Status)
+	_, err = f.programs.CreateSesi(f.programID, models.ProgramSesiRequest{Ke: 2, Tanggal: "2026-11-24", JamMulai: "19:30"})
+	require.NoError(t, err)
+	at("2026-11-24 18:59")
+	info, _, err = f.programs.HadirInfo(sesi.Token)
+	require.NoError(t, err)
+	require.Equal(t, "buka", info.Status)
+	at("2026-11-24 19:00")
 	_, err = f.programs.Hadir(sesi.Token, "081234567890")
 	require.ErrorContains(t, err, "ditutup")
 
