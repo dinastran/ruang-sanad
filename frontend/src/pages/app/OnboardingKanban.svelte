@@ -4,7 +4,7 @@
     import OnboardingWorkspaceHeader from "@components/OnboardingWorkspaceHeader.svelte";
     import OnboardingCaseTable, { type OnboardingListCase, type OnboardingSortKey } from "@components/OnboardingCaseTable.svelte";
     import type { User, Flash } from "@lib/types";
-    import { CalendarClock, History, ArrowLeft, ArrowRight, Ban, Search, X, Kanban, List } from "lucide-svelte";
+    import { CalendarClock, History, ArrowLeft, ArrowRight, Ban, Search, X, Kanban, List, ChevronDown, ChevronUp } from "lucide-svelte";
 
     type Stage = "onboarding_baru" | "matching_kelas" | "waiting_kuota" | "siap_mulai" | "masuk_kelas";
     interface PIC { id: number; name: string; email: string }
@@ -28,6 +28,11 @@
     let historyId = $state<number | null>(null);
     let history = $state<Activity[]>([]);
     let historyLoading = $state(false);
+    // Cards start collapsed (name + ID only); details open per card or per column.
+    let terbuka = $state<Record<number, boolean>>({});
+    const isOpen = (id:number) => terbuka[id] === true;
+    function toggleCard(id:number) { terbuka[id] = !terbuka[id]; }
+    function setColumn(cards:Case[], open:boolean) { for (const c of cards) terbuka[c.id] = open; }
     let filterQ = $state(props.filters?.q ?? "");
     let filterPIC = $state(props.filters?.pic ?? "");
     let filterSLA = $state(props.filters?.sla ?? "");
@@ -69,9 +74,13 @@
         {key:"matching_kelas",label:"Matching Kelas",help:"Lengkapi profil dan kelas"},
         {key:"waiting_kuota",label:"Waiting Kuota",help:"Menunggu kelas siap"},
         {key:"siap_mulai",label:"Siap Mulai",help:"Guru dan jadwal dikonfirmasi"},
-        {key:"masuk_kelas",label:"Masuk Kelas",help:"Tanggal mulai aktual tercatat"}
+        {key:"masuk_kelas",label:"Masuk Kelas",help:"Tanggal mulai kelas tercatat"}
     ];
     const stageLabels: Record<string,string> = Object.fromEntries(stages.map(x=>[x.key,x.label]));
+    const eventLabels: Record<string,string> = {
+        "onboarding.created":"Kasus dibuat","onboarding.stage_changed":"Tahap dipindah",
+        "onboarding.cancelled":"Dibatalkan","onboarding.pic_changed":"PIC diubah",
+    };
     const index = (stage:string) => stages.findIndex(s => s.key===stage);
     const canMove = (card:Case, target:string) => index(card.stage)>=0 && Math.abs(index(target)-index(card.stage))===1;
     // Backend rejects forward progress without a designated PIC. Reflect that
@@ -79,12 +88,27 @@
     const needsPIC = (card:Case,target:string):boolean =>
         target!=="batal" && index(target)>index(card.stage) && card.pic_user_id<=0;
 
+    // deadline_at is the exclusive midnight after the last allowed day.
+    function lastDay(deadline:string):string { return deadline ? new Date(new Date(deadline).getTime()-1).toISOString() : ""; }
     function dateWIB(value:string):string {
         if (!value) return "-";
         return new Date(value).toLocaleDateString("id-ID",{timeZone:"Asia/Jakarta",day:"numeric",month:"short",year:"numeric"});
     }
     function daysRemaining(value:string):number {
         return Math.ceil((new Date(value).getTime()-Date.now())/86400000);
+    }
+    // Left accent on a collapsed card so SLA stays visible without extra text.
+    function slaTone(card:Case):string {
+        if (card.stage==="masuk_kelas"||card.stage==="batal") return "border-l-emerald-500";
+        const d=daysRemaining(card.deadline_at);
+        if (d<=0) return "border-l-red-500";
+        if (d<=3) return "border-l-amber-500";
+        return "border-l-transparent";
+    }
+    function slaLabel(card:Case):string {
+        if (card.stage==="masuk_kelas") return "selesai";
+        const d=daysRemaining(card.deadline_at);
+        return d<=0?"lewat SLA":d<=3?"mendekati batas SLA":"dalam target";
     }
     function beginMove(card:Case,target:string) {
         if (busy || (target!=="batal" && !canMove(card,target))) return;
@@ -245,14 +269,30 @@
           ondrop={(e)=>{e.preventDefault();dropOn(stage.key);}}>
           <div class="border-b border-neutral-200 px-3 py-3 dark:border-white/10">
             <div class="flex items-center justify-between gap-2"><h2 class="text-sm font-semibold">{stage.label}</h2><span class="rounded-md bg-white px-2 py-0.5 text-xs font-medium tabular-nums dark:bg-white/10">{board.counts[stage.key]??0}</span></div>
-            <p class="mt-1 text-xs text-neutral-500">{stage.help}</p>
+            <div class="mt-1 flex items-center justify-between gap-2">
+              <p class="text-xs text-neutral-500">{stage.help}</p>
+              {#if cards.length>0}
+                {@const semuaTerbuka=cards.every(c=>isOpen(c.id))}
+                <button type="button" class="shrink-0 text-xs font-medium text-brand-700 hover:underline dark:text-brand-300" aria-expanded={semuaTerbuka} onclick={()=>setColumn(cards,!semuaTerbuka)}>{semuaTerbuka?"Tutup semua":"Buka semua"}</button>
+              {/if}
+            </div>
           </div>
           <div class="min-h-40 flex-1 space-y-2 p-2">
             {#each cards as card (card.id)}
-              <article class={cardClass} draggable={card.stage!=="masuk_kelas"&&!busy}
+              <article class={cardClass+" border-l-4 "+slaTone(card)} draggable={card.stage!=="masuk_kelas"&&!busy}
                 ondragstart={()=>{dragged=card.id;}} ondragend={()=>{dragged=null;hovering=null;}}>
-                <a href={`/app/santri/${card.santri_id}`} use:inertia class="block truncate text-sm font-semibold text-neutral-900 hover:text-brand-600 dark:text-white">{card.nama}</a>
-                <p class="mt-0.5 truncate text-xs text-neutral-500">{card.id_mahasantri||"Belum ada ID"}</p>
+                <div class="flex items-start gap-2">
+                  <div class="min-w-0 flex-1">
+                    <a href={`/app/santri/${card.santri_id}`} use:inertia class="block truncate text-sm font-semibold text-neutral-900 hover:text-brand-600 dark:text-white">{card.nama}</a>
+                    <p class="mt-0.5 truncate text-xs text-neutral-500">{card.id_mahasantri||"Belum ada ID"}<span class="sr-only"> · {slaLabel(card)}</span></p>
+                  </div>
+                  <button type="button" class="-mr-1 -mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:hover:bg-white/10 dark:hover:text-white"
+                    aria-expanded={isOpen(card.id)} aria-controls={`detail-${card.id}`} aria-label={isOpen(card.id)?`Sembunyikan detail ${card.nama}`:`Tampilkan detail ${card.nama}`} onclick={()=>toggleCard(card.id)}>
+                    {#if isOpen(card.id)}<ChevronUp size={16}/>{:else}<ChevronDown size={16}/>{/if}
+                  </button>
+                </div>
+                {#if isOpen(card.id)}
+                <div id={`detail-${card.id}`}>
                 {#if card.kelas_nama}<p class="mt-1 truncate text-xs text-neutral-600 dark:text-neutral-300">{card.kelas_nama}</p>{/if}
                 {#if !card.kelas_id && card.saran_kelas?.length}
                   <div class="mt-2 rounded-md bg-brand-400/10 p-2 text-xs" aria-label="Saran kelas berjalan">
@@ -274,7 +314,7 @@
                 <div class="mt-2 flex flex-wrap gap-1.5 text-xs">
                   <span class="flex items-center gap-1 text-neutral-500"><CalendarClock size={12}/>{dateWIB(card.registered_at)}</span>
                   <span class={"rounded px-1.5 py-0.5 font-medium "+(card.stage!=="masuk_kelas"&&daysRemaining(card.deadline_at)<=0?"bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300":"bg-neutral-100 text-neutral-600 dark:bg-white/10 dark:text-neutral-300")}>
-                    {card.stage==="masuk_kelas"?"Selesai":daysRemaining(card.deadline_at)<=0?"Lewat SLA":`Batas ${dateWIB(card.deadline_at)}`}
+                    {card.stage==="masuk_kelas"?(card.actual_started_at?`Mulai ${dateWIB(card.actual_started_at)}`:"Selesai"):daysRemaining(card.deadline_at)<=0?"Lewat SLA":`Batas ${dateWIB(lastDay(card.deadline_at))}`}
                   </span>
                 </div>
                 {#if card.stage!=="masuk_kelas" && card.stage!=="batal" && (!card.pic_user_id || (index(card.stage)>=1 && !card.kelas_id))}
@@ -304,6 +344,8 @@
                   {/if}
                   <button class={btnClass} type="button" onclick={()=>showHistory(card)}><History size={12}/> Riwayat</button>
                 </div>
+                </div>
+                {/if}
               </article>
             {/each}
             {#if cards.length===0}<p class="py-8 text-center text-xs text-neutral-400">Belum ada kartu di halaman ini</p>{/if}
@@ -347,8 +389,9 @@
           </p>
         {/if}
         {#if pending.target==="masuk_kelas"}
-          <label for="actual-start" class="mt-4 block text-sm font-medium">Tanggal mulai kelas aktual (WIB)</label>
-          <input id="actual-start" type="date" bind:value={actualStartedAt} required class="mt-1 w-full rounded-md border border-neutral-300 p-2 text-sm dark:border-white/20 dark:bg-neutral-800"/>
+          <label for="actual-start" class="mt-4 block text-sm font-medium">Tanggal mulai kelas (WIB)</label>
+          <input id="actual-start" type="date" bind:value={actualStartedAt} min={pending.card.registered_at?.slice(0,10)} required class="mt-1 w-full rounded-md border border-neutral-300 p-2 text-sm dark:border-white/20 dark:bg-neutral-800"/>
+          <p class="mt-1 text-xs text-neutral-500">Boleh tanggal ke depan bila kelas baru mulai nanti; tidak boleh sebelum tanggal daftar. SLA dihitung dari tanggal ini: batas terakhirnya {dateWIB(lastDay(pending.card.deadline_at))}.</p>
         {/if}
         <label for="move-reason" class="mt-4 block text-sm font-medium">Alasan {pending.target==="batal"||index(pending.target)<index(pending.card.stage)?"(wajib)":"(opsional)"}</label>
         <textarea id="move-reason" bind:value={reason} maxlength="300" rows="3" class="mt-1 w-full rounded-md border border-neutral-300 p-2 text-sm dark:border-white/20 dark:bg-neutral-800" placeholder="Catatan aktivitas onboarding"></textarea>
@@ -369,7 +412,7 @@
           <ol class="mt-4 space-y-3">
             {#each history as item (item.id)}
               <li class="rounded-xl border border-neutral-200 bg-neutral-50 dark:border-white/[0.07] dark:bg-white/[0.03] px-3 py-2.5 text-sm">
-                <p class="font-medium">{item.event_type}</p>
+                <p class="font-medium">{eventLabels[item.event_type]??item.event_type}</p>
                 <p class="text-xs text-neutral-500">{item.actor_name} · {dateWIB(item.created_at)}</p>
                 {#if item.from_stage!==item.to_stage}<p class="text-xs">{stageLabels[item.from_stage]??item.from_stage} → {stageLabels[item.to_stage]??item.to_stage}</p>{/if}
                 {#if item.note}<p class="mt-1 text-sm">{item.note}</p>{/if}

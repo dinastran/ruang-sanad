@@ -148,9 +148,11 @@ func TestOnboardingKanbanFullStageSequenceRequiresQuotaAndActualStart(t *testing
 	require.NoError(t, service.Move(ctx, caseID, actorID, "siap_mulai", "", ""))
 	require.ErrorIs(t, service.Move(ctx, caseID, actorID, "masuk_kelas", "", ""), ErrOnboardingInvalid,
 		"actual start date is mandatory")
-	require.ErrorIs(t, service.Move(ctx, caseID, actorID, "masuk_kelas", "", "2099-01-01"), ErrOnboardingInvalid)
-	today := time.Now().In(onboardingWIB).Format(time.DateOnly)
-	require.NoError(t, service.Move(ctx, caseID, actorID, "masuk_kelas", "", ""+today))
+	require.ErrorIs(t, service.Move(ctx, caseID, actorID, "masuk_kelas", "", "2000-01-01"), ErrOnboardingInvalid,
+		"a start date before registration is still rejected")
+	// A planned start after today is allowed (the class may begin next week).
+	planned := time.Now().In(onboardingWIB).AddDate(0, 0, 7).Format(time.DateOnly)
+	require.NoError(t, service.Move(ctx, caseID, actorID, "masuk_kelas", "", planned))
 	var stage string
 	var actual sql.NullTime
 	require.NoError(t, db.QueryRow("SELECT stage,actual_started_at FROM onboarding_cases WHERE id=?", caseID).Scan(&stage, &actual))
