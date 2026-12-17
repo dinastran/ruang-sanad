@@ -329,9 +329,9 @@ func (s *OnboardingService) Move(ctx context.Context, caseID, actorID int64, tar
 		if toIndex < fromIndex && reason == "" {
 			return onboardingInputError("alasan perpindahan mundur wajib diisi")
 		}
-		santri, err := q.GetSantriByID(ctx, state.SantriID)
-		if err != nil {
-			return err
+		santri, sErr := q.GetSantriByID(ctx, state.SantriID)
+		if sErr != nil {
+			return sErr
 		}
 		if toIndex > fromIndex {
 			if santri.Status != "aktif" {
@@ -369,16 +369,16 @@ func (s *OnboardingService) Move(ctx context.Context, caseID, actorID int64, tar
 				if err := validateOnboardingClassReady(ctx, q, santri.KelasID.Int64); err != nil {
 					return err
 				}
-				date, err := time.ParseInLocation(time.DateOnly, strings.TrimSpace(actualDate), onboardingWIB)
-				if err != nil {
-					return onboardingInputError("tanggal mulai aktual wajib berformat YYYY-MM-DD")
+				date, pErr := time.ParseInLocation(time.DateOnly, strings.TrimSpace(actualDate), onboardingWIB)
+				if pErr != nil {
+					return onboardingInputError("tanggal mulai kelas wajib berformat YYYY-MM-DD")
 				}
+				// Any date from registration onward, including a planned start
+				// later than today; SLA compares it with the stored deadline.
 				regDate := state.RegisteredAt.In(onboardingWIB)
 				earliest := time.Date(regDate.Year(), regDate.Month(), regDate.Day(), 0, 0, 0, 0, onboardingWIB)
-				today := time.Now().In(onboardingWIB)
-				todayStart := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, onboardingWIB)
-				if date.Before(earliest) || date.After(todayStart) {
-					return onboardingInputError("tanggal mulai harus antara tanggal pendaftaran dan hari ini")
+				if date.Before(earliest) {
+					return onboardingInputError("tanggal mulai tidak boleh sebelum tanggal pendaftaran")
 				}
 				affected, err = q.FinishOnboardingCase(ctx, queries.FinishOnboardingCaseParams{
 					ActualStartedAt: sql.NullTime{Time: date.UTC(), Valid: true}, UpdatedAt: now, ID: caseID,

@@ -43,6 +43,8 @@
     batal: "bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300",
   };
 
+  // deadline_at is the exclusive midnight after the last allowed day.
+  function lastDay(deadline:string):string { return deadline ? new Date(new Date(deadline).getTime()-1).toISOString() : ""; }
   function dateWIB(value?: string): string {
     if (!value) return "-";
     return new Date(value).toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", year: "numeric" });
@@ -109,7 +111,7 @@
           <td class="whitespace-nowrap px-3 py-2.5"><span class={"rounded-md px-2 py-0.5 text-xs font-medium " + (stageTone[card.stage] ?? stageTone.onboarding_baru)}>{stageLabel(card.stage)}</span></td>
           <td class="whitespace-nowrap px-3 py-2.5 text-xs">
             <span class={s.cls}>{s.text}</span>
-            {#if !terminal}<p class="text-neutral-400">Batas {dateWIB(card.deadline_at)}</p>{/if}
+            {#if !terminal}<p class="text-neutral-400">Batas {dateWIB(lastDay(card.deadline_at))}</p>{/if}
           </td>
           <td class="max-w-[200px] truncate px-3 py-2.5" title={card.kelas_nama}>{card.kelas_nama || "-"}</td>
           <td class="whitespace-nowrap px-3 py-2.5">{card.level || "-"}</td>

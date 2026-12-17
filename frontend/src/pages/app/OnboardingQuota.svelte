@@ -1,12 +1,9 @@
 <script lang="ts">
  import { router } from "@inertiajs/svelte";
- import { onMount } from "svelte";
- import { getCSRFToken } from "@lib/utils/csrf";
  import AppLayout from "@layouts/AppLayout.svelte";
  import OnboardingWorkspaceHeader from "@components/OnboardingWorkspaceHeader.svelte";
   import OnboardingClassFilters from "@components/OnboardingClassFilters.svelte";
   import OnboardingClassRoster from "@components/OnboardingClassRoster.svelte";
- import ClassPlanApprovalInbox from "@components/ClassPlanApprovalInbox.svelte";
  import type { User } from "@lib/types";
  import { ClipboardCopy, History, CalendarClock, ShieldCheck } from "lucide-svelte";
 
@@ -18,15 +15,8 @@
   exception_approved:boolean; exception_reason:string; exception_approved_at:string;
   exception_approved_by:number; guru_confirmed:boolean; jadwal_confirmed:boolean;
   can_start:boolean; is_active:boolean; vacancy_text:string; berjalan?:boolean;
+  can_follow_up:boolean; can_exception:boolean; vacancy_mulai_hari:number;
  }
- interface ReadinessCounts {awaiting_onboarding:number;legacy_preassigned:number;candidate_data_complete:number;crm_payment_verified:number;crm_verification_unknown:number;active_teachers:number;confirmed_availability_guru:number;approved_teaching_level_guru:number;usable_teacher_count:number;active_classes_no_routine_slots:number;regular_classes_above_max:number}
- interface ReadinessIssue {code:string;severity:string;message:string}
- interface ReadinessReport {as_of:string;counts:ReadinessCounts;ready_for_automatic_recommendation:boolean;issues:ReadinessIssue[]}
- interface MatchSlot {Day:number;Start:string;End:string}
- interface MatchTeacher {guru_id:number;name:string;gender:string;status:string;weekly_minutes:number}
- interface MatchOption {kind:string;state:string;angkatan:string;gender:string;level:string;frequency:number;offer_code:string;class_id?:number;candidate_ids:number[];seats_available:number;minimum_to_start:number;slots:MatchSlot[];teacher_options:MatchTeacher[];reason:string}
- interface AlternateClassMatch {santri_id:number;class_id:number;offer_code:string;slots:MatchSlot[];reason:string}
- interface MatchingPreview {as_of:string;confirmed_demand:number;eligible_demand:number;skipped_ambiguous:number;truncated:boolean;suggestions:MatchOption[];alternative_matches?:AlternateClassMatch[];warnings:string[]}
  interface Action {id:number;event_type:string;note:string;actor_name:string;created_at:string}
  interface Props {user?:User;board:{classes:ClassControl[];total:number;page:number;page_size:number};filters?:{q:string;status:string};notices:{id:number;type:string;title:string;message:string;action_url:string;read:boolean;created_at:string}[]}
  let props:Props=$props();
@@ -45,56 +35,6 @@
  let historyId=$state<number|null>(null);
  let history=$state<Action[]>([]);
  let historyLoading=$state(false);
- let readiness=$state<ReadinessReport|null>(null);
- let readinessLoading=$state(false);
- let readinessError=$state("");
- let matching=$state<MatchingPreview|null>(null);
- let matchingLoading=$state(false);
- let matchingError=$state("");
- let drafting=$state(false);
- async function createDraftFromSuggestion(option:MatchOption) {
-  if(drafting || option.kind!=="new_class" || (option.state!=="ready_preview" && option.state!=="needs_quota") || option.teacher_options.length===0)return;
-  const chosen=option.teacher_options[0];
-  if(!confirm((option.state==="needs_quota"?"Buat draft untuk pengajuan exception kuota":"Buat draft manual")+" dengan guru "+(chosen.name||"#"+chosen.guru_id)+" dan "+option.candidate_ids.length+" santri? Draft belum memesan kursi atau mengaktifkan kelas."))return;
-  drafting=true;errorMessage="";success="";
-  try {
-   const response=await fetch("/app/onboarding/planning/plans",{
-    method:"POST",credentials:"same-origin",
-    headers:{"Content-Type":"application/json",Accept:"application/json","X-XSRF-TOKEN":getCSRFToken()},
-    body:JSON.stringify({
-     angkatan:option.angkatan,gender:option.gender,level:option.level,
-     guru_id:chosen.guru_id,frequency:option.frequency,capacity:10,
-     target_kelas_id:0,slots:option.slots,candidate_ids:option.candidate_ids,
-    }),
-   });
-   const result=await response.json().catch(()=>({error:"Gagal membuat draft"})) as {id?:number;error?:string};
-   if(!response.ok)throw new Error(result.error??"Draft tidak tersimpan");
-   success="Draft #"+result.id+" berhasil dibuat. Muat ulang panel persetujuan, lalu ajukan setelah data diperiksa.";
-  }catch(e){errorMessage=e instanceof Error?e.message:"Gagal membuat draft"}
-  finally{drafting=false}
- }
-
- async function loadMatching() {
-  if(matchingLoading)return;
-  matchingLoading=true;matchingError="";
-  try {
-   const res=await fetch("/app/onboarding/planning/recommendations",{credentials:"same-origin",headers:{Accept:"application/json"}});
-   if(!res.ok)throw new Error("Belum bisa menghitung rekomendasi dari data kelas dan guru saat ini.");
-   matching=await res.json() as MatchingPreview;
-  }catch(e){matchingError=e instanceof Error?e.message:"Gagal mengambil rekomendasi";}
-  finally{matchingLoading=false;}
- }
- onMount(async()=>{
-  if(user?.role!=="admin_kelas"&&user?.role!=="super_admin")return;
-  readinessLoading=true;
-  try{
-   const response=await fetch("/app/onboarding/planning/readiness",{credentials:"same-origin",headers:{Accept:"application/json"}});
-   if(!response.ok)throw new Error("Data kesiapan belum tersedia. Pastikan migration planning sudah diterapkan.");
-   readiness=await response.json() as ReadinessReport;
-  }catch(e){readinessError=e instanceof Error?e.message:"Tidak dapat memuat kesiapan";}
-  finally{readinessLoading=false;}
- });
-
  const btn="inline-flex items-center gap-1.5 rounded-md border border-neutral-200 px-2.5 py-1.5 text-xs font-medium hover:bg-neutral-100 disabled:opacity-40 dark:border-white/15 dark:hover:bg-white/10";
  const label:Record<string,string>={
   quota:"Ubah Target Kuota",vacancy_sent:"Tandai Alert Sudah Dikirim",
@@ -146,95 +86,11 @@
   <OnboardingWorkspaceHeader role={user?.role??""} active="classes" classes={classes} notices={props.notices??[]}/>
   <div>
     <h2 class="text-lg font-semibold">Kelas & Kuota</h2>
-    <p class="mt-1 text-sm text-neutral-500">Atur target operasional, pantau kebutuhan Vacancy Alert, dan catat tindak lanjut. Fase D0–D15+ dihitung otomatis dalam WIB.</p>
+    <p class="mt-1 text-sm text-neutral-500">Atur target operasional, pantau kebutuhan Vacancy Alert, dan catat tindak lanjut. Fase kelas dihitung otomatis dalam WIB sejak kandidat pertama: Matching D0–1, Fill D2–3, Push D4–5, Resolve D6, Start D7.</p>
   </div>
   {#if success}<p role="status" class="rounded-lg border border-emerald-200 p-3 text-sm text-emerald-700">{success}</p>{/if}
   {#if errorMessage}<p role="alert" class="rounded-lg border border-red-200 p-3 text-sm text-red-700">{errorMessage}</p>{/if}
 
-
-  {#if adminKelas}<ClassPlanApprovalInbox mode={superAdmin?"super_admin":"admin"}/>{/if}
-
-  {#if adminKelas}
-   <section class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-neutral-900" aria-label="Kesiapan data rekomendasi kelas">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-     <h2 class="font-semibold">Kesiapan Data Rekomendasi Kelas</h2>
-     <span class="text-xs text-neutral-500">Read-only, belum membuat kelas atau menugaskan guru</span>
-    </div>
-    {#if readinessLoading}<p class="mt-3 text-sm text-neutral-500">Memeriksa sumber data...</p>
-    {:else if readinessError}<p role="alert" class="mt-3 text-sm text-amber-700 dark:text-amber-300">{readinessError}</p>
-    {:else if readiness}
-     <div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-      <div class="rounded-lg bg-neutral-50 p-3 dark:bg-white/5"><p class="text-2xl font-semibold tabular-nums">{readiness.counts.awaiting_onboarding}</p><p class="text-xs text-neutral-500">Menunggu tahap onboarding</p></div>
-      <div class="rounded-lg bg-neutral-50 p-3 dark:bg-white/5"><p class="text-2xl font-semibold tabular-nums">{readiness.counts.crm_payment_verified}</p><p class="text-xs text-neutral-500">Kandidat terverifikasi CRM</p></div>
-      <div class="rounded-lg bg-neutral-50 p-3 dark:bg-white/5"><p class="text-2xl font-semibold tabular-nums">{readiness.counts.usable_teacher_count}</p><p class="text-xs text-neutral-500">Guru: available + level disetujui</p></div>
-      <div class="rounded-lg bg-neutral-50 p-3 dark:bg-white/5"><p class="text-2xl font-semibold tabular-nums">{readiness.counts.active_classes_no_routine_slots}</p><p class="text-xs text-neutral-500">Kelas aktif tanpa jadwal rutin tercatat</p></div>
-     </div>
-     <p class="mt-3 text-xs font-medium {readiness.ready_for_automatic_recommendation?'text-emerald-700 dark:text-emerald-300':'text-amber-700 dark:text-amber-300'}">{readiness.ready_for_automatic_recommendation?"Syarat agregat awal terpenuhi. Matching individu tetap perlu validasi.":"Belum aman untuk rekomendasi otomatis. Periksa blocker di bawah."}</p>
-     {#if readiness.issues.length>0}
-      <ul class="mt-2 space-y-1.5">
-       {#each readiness.issues as issue (issue.code)}
-        <li class="text-xs {issue.severity==='blocker'?'text-red-700 dark:text-red-300':'text-amber-700 dark:text-amber-300'}">{issue.severity==='blocker'?'Blocker':'Perhatian'}: {issue.message}</li>
-       {/each}
-      </ul>
-     {/if}
-     <p class="mt-3 text-xs text-neutral-500">Data berlaku {readiness.as_of} WIB. Pembayaran tanpa lead CRM tidak dianggap tidak bayar; perlu verifikasi dari sumber lain. Rekomendasi belum diaktifkan.</p>
-    {/if}
-   </section>
-  {/if}
-
-  {#if adminKelas}
-   <section class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-neutral-900" aria-label="Preview rekomendasi jadwal kelas">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-     <div>
-      <h2 class="font-semibold">Rekomendasi Jadwal Kelas</h2>
-      <p class="mt-1 text-xs text-neutral-500">Preview saja. Tidak membuat kelas, tidak menempatkan santri, dan tidak memesan slot guru.</p>
-     </div>
-     <button type="button" onclick={loadMatching} disabled={matchingLoading} class="rounded-lg bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{matchingLoading?"Menghitung...":matching?"Hitung ulang":"Lihat rekomendasi"}</button>
-    </div>
-    {#if matchingError}<p role="alert" class="mt-3 text-sm text-red-700">{matchingError}</p>{/if}
-    {#if matching}
-     <p class="mt-3 text-sm text-neutral-600 dark:text-neutral-300">{matching.eligible_demand} kandidat layak dibaca dari {matching.confirmed_demand} demand CRM terverifikasi. {matching.skipped_ambiguous} jadwal perlu verifikasi manual.</p>
-     <div class="mt-3 grid gap-3 md:grid-cols-2">
-      {#each matching.suggestions as suggestion,i (i)}
-       <div class="rounded-lg border border-neutral-200 p-3 dark:border-white/10">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-         <h3 class="text-sm font-semibold">{suggestion.kind==="existing_class"?"Isi Kelas Existing #"+suggestion.class_id:"Usulan Kelas Baru"}</h3>
-         <span class="text-xs font-semibold {suggestion.state==='ready_preview'?'text-emerald-700 dark:text-emerald-300':'text-amber-700 dark:text-amber-300'}">{suggestion.state==="ready_preview"?"Layak ditinjau":suggestion.state==="needs_quota"?"Kuota belum cukup":"Belum ada guru cocok"}</span>
-        </div>
-        <p class="mt-2 text-xs text-neutral-600 dark:text-neutral-300">{suggestion.gender==="L"?"Ikhwan":"Akhwat"} · Level {suggestion.level} · {suggestion.frequency}x/pekan · Angkatan {suggestion.angkatan}</p>
-        <p class="mt-1 text-xs text-neutral-600 dark:text-neutral-300">Kode penawaran {suggestion.offer_code} · {suggestion.candidate_ids.length} kandidat · Kuota minimum {suggestion.minimum_to_start}</p>
-        <p class="mt-1 text-xs text-neutral-600 dark:text-neutral-300">Hari {suggestion.slots.map(s=>s.Day).join(", ")} · {suggestion.slots[0]?.Start ?? "-"} sampai {suggestion.slots[0]?.End ?? "-"} WIB</p>
-        {#if suggestion.teacher_options.length>0}<p class="mt-1 text-xs text-neutral-600 dark:text-neutral-300">Guru prioritas: {suggestion.teacher_options.map(t=>t.name||"#"+t.guru_id).join(", ")}</p>{/if}
-        <p class="mt-2 text-xs text-neutral-500">{suggestion.reason}</p>
-        {#if suggestion.kind==="new_class" && (suggestion.state==="ready_preview" || suggestion.state==="needs_quota") && suggestion.teacher_options.length>0}
-         <button type="button" onclick={()=>createDraftFromSuggestion(suggestion)} disabled={drafting} class="mt-3 rounded-lg border border-brand-500 px-3 py-2 text-xs font-semibold text-brand-700 dark:text-brand-300 disabled:opacity-50">{drafting?"Membuat draft...":suggestion.state==="needs_quota"?"Buat draft exception":"Buat draft manual"}</button>
-        {/if}
-       </div>
-      {:else}
-       <p class="text-sm text-neutral-500">Belum ada rekomendasi dari pilihan jadwal utama yang memenuhi aturan. Periksa alternatif yang disetujui dan kesiapan data.</p>
-      {/each}
-     </div>
-     {#if (matching.alternative_matches?.length??0)>0}
-      <div class="mt-4 rounded-lg border border-neutral-200 p-3 dark:border-white/10">
-       <h3 class="text-sm font-semibold">Alternatif disetujui untuk kelas existing</h3>
-       <p class="mt-1 text-xs text-neutral-500">Santri ini tidak dihitung dua kali sebagai demand. Pilihan alternatif telah tercatat disetujui, tetapi penempatan tetap memerlukan pemeriksaan ulang dan approval.</p>
-       <ul class="mt-3 space-y-2">
-        {#each matching.alternative_matches??[] as alt (alt.santri_id)}
-         <li class="rounded-lg bg-neutral-50 p-3 text-xs dark:bg-white/5">
-          <p class="font-semibold">Santri #{alt.santri_id} · Kelas #{alt.class_id} · {alt.offer_code}</p>
-          <p class="mt-1 text-neutral-500">Jadwal: {alt.slots.map(s=>s.Day+" "+s.Start+"-"+s.End).join(", ")} WIB</p>
-          <p class="mt-1 text-neutral-500">{alt.reason}</p>
-         </li>
-        {/each}
-       </ul>
-      </div>
-     {/if}
-     {#each matching.warnings as warning,i (i)}
-      <p class="mt-2 text-xs text-amber-700 dark:text-amber-300">{warning}</p>
-     {/each}
-    {/if}
-   </section>
-  {/if}
 
   <OnboardingClassFilters total={props.board.total??0} page={props.board.page??1} pageSize={props.board.page_size??24} filters={props.filters}/>
    {#if classes.length===0}
@@ -277,7 +133,7 @@
        <p class="rounded-md bg-neutral-100 p-2 text-xs text-neutral-600 dark:bg-white/10 dark:text-neutral-300">Private: dikecualikan dari Vacancy Alert reguler.</p>
       {:else if c.vacancy_required}
        <div class="rounded-lg border border-amber-200 p-3 dark:border-amber-800">
-        <h3 class="text-xs font-semibold">Vacancy Alert {c.vacancy_sent_at?"· Sudah dicatat terkirim":c.day>=2?"· Perlu dikirim":"· Menunggu D2"}</h3>
+        <h3 class="text-xs font-semibold">Vacancy Alert {c.vacancy_sent_at?"· Sudah dicatat terkirim":c.day>=c.vacancy_mulai_hari?"· Perlu dikirim":"· Menunggu D"+c.vacancy_mulai_hari}</h3>
         <textarea readonly rows="5" aria-label={"Teks Vacancy Alert "+c.nama} value={c.vacancy_text} class="mt-2 w-full rounded-md border border-neutral-200 bg-white p-2 text-xs dark:border-white/10 dark:bg-neutral-950"></textarea>
         <div class="mt-2 flex flex-wrap gap-2">
          <button type="button" class={btn} onclick={()=>copyText(c)}><ClipboardCopy size={13}/> Salin teks</button>
@@ -293,11 +149,11 @@
       <div class="flex flex-wrap gap-2 border-t border-neutral-100 pt-3 dark:border-white/10">
        <OnboardingClassRoster kelasID={c.kelas_id} kelasNama={c.nama}/>
         {#if superAdmin}<button type="button" class={btn} onclick={()=>showForm(c,"quota")}>Atur target</button>{/if}
-       {#if c.target_kuota>0&&!c.private&&c.kekurangan>0&&c.day>=8}
+       {#if c.can_follow_up}
         {#if cs||adminKelas}<button type="button" class={btn} onclick={()=>showForm(c,"cs_followup")}>Tindak lanjut CS</button>{/if}
         {#if adminKelas}<button type="button" class={btn} onclick={()=>showForm(c,"marketing_followup")}>Marketing</button>{/if}
        {/if}
-       {#if superAdmin&&c.target_kuota>0&&c.kekurangan>0&&c.day>=11&&!c.exception_approved}
+       {#if superAdmin&&c.can_exception}
         <button type="button" class={btn} onclick={()=>showForm(c,"exception_approved")}>Setujui exception</button>
        {/if}
        {#if superAdmin&&c.exception_approved}<button type="button" class={btn} onclick={()=>showForm(c,"exception_revoked")}>Cabut exception</button>{/if}

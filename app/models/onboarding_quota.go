@@ -8,22 +8,27 @@ type OnboardingQuotaBoard struct {
 }
 
 type OnboardingQuotaClass struct {
-	KelasID             int64  `json:"kelas_id"`
-	Nama                string `json:"nama"`
-	Tipe                string `json:"tipe"`
-	Private             bool   `json:"private"`
-	Kapasitas           int64  `json:"kapasitas"`
-	JumlahSantri        int64  `json:"jumlah_santri"`
-	KandidatAktif       int64  `json:"kandidat_aktif"`
-	TargetKuota         int64  `json:"target_kuota"`
-	SuggestedTarget     int64  `json:"suggested_target"`
-	Kekurangan          int64  `json:"kekurangan"`
-	FirstCandidateAt    string `json:"first_candidate_at"`
-	Day                 int    `json:"day"`
-	Phase               string `json:"phase"`
-	VacancyRequired     bool   `json:"vacancy_required"`
-	VacancySentAt       string `json:"vacancy_sent_at"`
-	CanSendAlert        bool   `json:"can_send_alert"`
+	KelasID          int64  `json:"kelas_id"`
+	Nama             string `json:"nama"`
+	Tipe             string `json:"tipe"`
+	Private          bool   `json:"private"`
+	Kapasitas        int64  `json:"kapasitas"`
+	JumlahSantri     int64  `json:"jumlah_santri"`
+	KandidatAktif    int64  `json:"kandidat_aktif"`
+	TargetKuota      int64  `json:"target_kuota"`
+	SuggestedTarget  int64  `json:"suggested_target"`
+	Kekurangan       int64  `json:"kekurangan"`
+	FirstCandidateAt string `json:"first_candidate_at"`
+	Day              int    `json:"day"`
+	Phase            string `json:"phase"`
+	VacancyRequired  bool   `json:"vacancy_required"`
+	VacancySentAt    string `json:"vacancy_sent_at"`
+	CanSendAlert     bool   `json:"can_send_alert"`
+	// CanFollowUp / CanException mirror the ClassAction rules so the page
+	// never shows a button the server would refuse.
+	CanFollowUp         bool   `json:"can_follow_up"`
+	CanException        bool   `json:"can_exception"`
+	VacancyMulaiHari    int    `json:"vacancy_mulai_hari"`
 	ExceptionApproved   bool   `json:"exception_approved"`
 	ExceptionReason     string `json:"exception_reason"`
 	ExceptionApprovedAt string `json:"exception_approved_at"`

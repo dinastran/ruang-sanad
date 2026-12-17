@@ -105,6 +105,9 @@ func quotaRowToModel(r queries.OnboardingClassControlRow, now time.Time) models.
 		GuruConfirmed:       r.GuruID.Valid, JadwalConfirmed: strings.TrimSpace(r.Jadwal) != "",
 		IsActive: r.IsAktif == 1, CanStart: ready, Berjalan: r.Berjalan,
 	}
+	out.VacancyMulaiHari = onboardingFaseFill
+	out.CanFollowUp = need && day >= onboardingFasePush
+	out.CanException = !r.Berjalan && target > 0 && target <= r.Kapasitas && r.JumlahSantri < target && day >= onboardingFaseResolve && !approved
 	if r.VacancyAlertSentAt.Valid {
 		out.VacancySentAt = r.VacancyAlertSentAt.Time.In(onboardingWIB).Format(time.RFC3339)
 	}

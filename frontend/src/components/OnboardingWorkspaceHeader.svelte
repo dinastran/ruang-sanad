@@ -5,7 +5,7 @@
 
   type WorkspaceTab = "kanban" | "classes" | "monitoring";
   interface Summary { total:number; at_risk:number; overdue:number; alert_pending:number }
-  interface ClassSummary { target_kuota:number; vacancy_required:boolean; vacancy_sent_at:string; day:number }
+  interface ClassSummary { target_kuota:number; vacancy_required:boolean; vacancy_sent_at:string; day:number; can_send_alert:boolean; berjalan?:boolean; private:boolean }
   interface Notice {id:number;type:string;title:string;message:string;action_url:string;read:boolean;created_at:string}
   interface Props {
     role:string;
@@ -25,8 +25,8 @@
   ] as const;
   const number=(n:number)=>n.toLocaleString("id-ID");
   const pendingNotices=$derived(notices.filter(n=>!n.read&&!acknowledged.includes(n.id)).length);
-  const missingQuota=$derived(classes.filter(c=>!c.target_kuota).length);
-  const pendingVacancies=$derived(classes.filter(c=>c.vacancy_required&&c.day>=4&&!c.vacancy_sent_at).length);
+  const missingQuota=$derived(classes.filter(c=>!c.berjalan&&!c.target_kuota).length);
+  const pendingVacancies=$derived(classes.filter(c=>c.can_send_alert).length);
 </script>
 
 <section aria-label="Workspace onboarding" class="space-y-4">
