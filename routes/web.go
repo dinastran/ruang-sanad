@@ -353,6 +353,7 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 	protected.Get("/santri/:id/voice-note/audio", akRole, h.Santri.ServeVoiceNote)
 	protected.Post("/santri/:id/pindah", akRole, h.Santri.PindahKelas)
 	protected.Put("/santri/:id/status", akRole, h.SantriStatus.Update)
+	protected.Put("/santri/:id/tanggal-efektif", akRole, h.SantriStatus.KoreksiTanggalEfektif)
 	protected.Get("/kelas", akRole, h.Kelas.Index)
 	protected.Get("/kelas/tindak-lanjut-alpa", akRole, h.RiayahTindakLanjut.Index)
 	protected.Get("/kelas/tindak-lanjut-alpa/jumlah", akRole, h.RiayahTindakLanjut.Jumlah)

@@ -9,12 +9,12 @@ import (
 // Handwritten read-only query for the AI agent tool rekap_alasan_nonaktif.
 // No contact columns are selected.
 
-// AIListNonaktifLog returns every transition to nonaktif between dari and
-// sampai (YYYY-MM-DD, WIB), newest first. Kelas and guru are those of the
+// AIListNonaktifLog returns every transition to nonaktif whose effective date
+// is between dari and sampai (YYYY-MM-DD, WIB), newest first. Kelas and guru are those of the
 // class recorded on the log (the class the santri left).
 func (q *Queries) AIListNonaktifLog(ctx context.Context, dari, sampai string, limit int64) ([]models.AINonaktifLog, error) {
 	rows, err := q.db.QueryContext(ctx, `SELECT l.santri_id, s.nama,
-	 date(substr(l.created_at, 1, 19), '+7 hours') AS tgl,
+	 `+sqlTanggalEfektifLog+` AS tgl,
 	 l.alasan_kategori, l.alasan, COALESCE(l.kelas_id, 0), COALESCE(k.nama_kelas, ''),
 	 COALESCE(g.id, 0), COALESCE(g.nama, ''), s.level, s.tipe, s.status
 	 FROM santri_status_log l
@@ -22,8 +22,8 @@ func (q *Queries) AIListNonaktifLog(ctx context.Context, dari, sampai string, li
 	 LEFT JOIN kelas k ON k.id = l.kelas_id
 	 LEFT JOIN guru g ON g.id = k.guru_id
 	 WHERE l.status_baru = 'nonaktif'
-	   AND date(substr(l.created_at, 1, 19), '+7 hours') BETWEEN ? AND ?
-	 ORDER BY l.created_at DESC, l.id DESC
+	   AND `+sqlTanggalEfektifLog+` BETWEEN ? AND ?
+	 ORDER BY tgl DESC, l.id DESC
 	 LIMIT ?`, dari, sampai, limit)
 	if err != nil {
 		return nil, err

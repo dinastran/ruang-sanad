@@ -241,6 +241,9 @@ func (h *KelasHandler) UbahStatusSantri(c *fiber.Ctx) error {
 		return h.inertiaService.Redirect(c, returnURL)
 	}
 	h.store.Flash(c, "success", "Status santri berhasil diubah")
+	if w := h.santriStatusService.PeringatanTanggalEfektif(santriID, req); w != "" {
+		h.store.Flash(c, "warning", w)
+	}
 	return h.inertiaService.Redirect(c, returnURL)
 }
 

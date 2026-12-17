@@ -8,12 +8,17 @@ import (
 )
 
 // Flow and "santri off" queries for Analisis Santri. Off = current status
-// cuti, nonaktif or tidak_lanjut. The off date is the WIB date of the latest
-// santri_status_log row that moved the santri into that status; for cuti
-// without a log row, cuti_mulai. Santri set off before the log existed have
-// no date (tanggal_off NULL) and only show when the period is "all".
+// cuti, nonaktif or tidak_lanjut. The off date is the effective date
+// (tanggal_efektif) of the latest santri_status_log row that moved the santri
+// into that status, falling back to its WIB input date; for cuti without a
+// log row, cuti_mulai. Santri set off before the log existed have no date
+// (tanggal_off NULL) and only show when the period is "all".
 
 const santriOffStatuses = `('cuti', 'nonaktif', 'tidak_lanjut')`
+
+// sqlTanggalEfektifLog is the date a santri_status_log row (alias l) took
+// effect: tanggal_efektif, or the WIB input date for rows without one.
+const sqlTanggalEfektifLog = `COALESCE(NULLIF(l.tanggal_efektif, ''), date(substr(l.created_at, 1, 19), '+7 hours'))`
 
 // santriOffCTE selects every off santri in the population with its off date.
 func santriOffCTE(filters models.SantriAnalyticsFilters) (string, []interface{}) {
@@ -22,7 +27,7 @@ func santriOffCTE(filters models.SantriAnalyticsFilters) (string, []interface{})
 		SELECT s.id, s.id_mahasantri, s.nama, s.status, s.status_alasan, s.level, s.tipe, s.angkatan,
 			s.cuti_mulai, s.cuti_selesai, COALESCE(strftime('%Y-%m-%d', substr(s.tanggal_daftar, 1, 10)), '') AS tgl_daftar,
 			COALESCE(s.kelas_id, 0) AS kelas_now,
-			(SELECT date(substr(l.created_at, 1, 19), '+7 hours') FROM santri_status_log l
+			(SELECT `+sqlTanggalEfektifLog+` FROM santri_status_log l
 			 WHERE l.santri_id = s.id AND l.status_baru = s.status ORDER BY l.created_at DESC, l.id DESC LIMIT 1) AS log_date,
 			(SELECT COALESCE(l.kelas_id, 0) FROM santri_status_log l
 			 WHERE l.santri_id = s.id AND l.status_baru = s.status ORDER BY l.created_at DESC, l.id DESC LIMIT 1) AS log_kelas

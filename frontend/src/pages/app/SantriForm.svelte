@@ -4,6 +4,7 @@
 	import { fly } from "svelte/transition";
 	import AppLayout from "@layouts/AppLayout.svelte";
 	import SantriScheduleAlternativesEditor from "@components/SantriScheduleAlternativesEditor.svelte";
+	import SantriStatusEfektifCard from "@components/SantriStatusEfektifCard.svelte";
 	import { Toast } from "@lib/notifications/toast";
 	import { getCSRFToken } from "@lib/utils/csrf";
 	import StatusBadge from "@components/StatusBadge.svelte";
@@ -81,6 +82,7 @@
 	interface AlternateOffer {kode:string;hari:string;jam_mulai:string;jam_selesai:string;gender:string;level:string}
 	interface AlternateChoice {id:number;jadwal_kode:string;status:string;consent_channel:string;consent_note:string;consent_confirmed_by:number;consent_confirmed_at:string;updated_at:string;label:string}
 	interface JadwalPenawaranOpsi { kode: string; label: string; gender: "" | "L" | "P"; is_buka: boolean; sisa_ikhwan: number; sisa_akhwat: number }
+	interface StatusEfektif { status: string; tanggal_efektif: string; diinput_pada: string; diinput_oleh: string; batas_mundur: string; bisa_dikoreksi: boolean }
 	interface JadwalPenawaranSantri { kode: string; lead_kode: string; lead_label: string }
 	interface Props {
 		user?: User;
@@ -96,13 +98,15 @@
 		admin_notes?: SantriAdminNoteItem[];
 		alternate_offers?: AlternateOffer[];
 		alternate_choices?: AlternateChoice[];
+		status_efektif?: StatusEfektif | null;
 		success?: string;
 		error?: string;
 		flash?: Flash;
 	}
 
-	let { user, santri = null, jadwal_penawaran_opsi = [], jadwal_penawaran_santri = null, angkatan = [], levels = [], jadwals = [], gurus = [], kode_kelas = [], mahasantri_produk = [], admin_notes = [], alternate_offers = [], alternate_choices = [], success, error, flash }: Props = $props();
+	let { user, santri = null, jadwal_penawaran_opsi = [], jadwal_penawaran_santri = null, angkatan = [], levels = [], jadwals = [], gurus = [], kode_kelas = [], mahasantri_produk = [], admin_notes = [], alternate_offers = [], alternate_choices = [], status_efektif = null, success, error, flash }: Props = $props();
 	let successMessage = $derived(flash?.success ?? success);
+	let warningMessage = $derived(flash?.warning);
 	let errorMessage = $derived(flash?.error ?? error);
 
 	let isEdit = $derived(santri !== null);
@@ -370,6 +374,17 @@
 			<div class="bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 rounded-2xl p-4 flex items-center gap-3" in:fly={{ y: 20, duration: 300 }}>
 				<p class="text-sm font-medium">{errorMessage}</p>
 			</div>
+		{/if}
+
+		{#if warningMessage}
+			<div class="bg-warning/10 border border-warning/30 text-neutral-800 dark:text-neutral-200 rounded-2xl p-4 flex items-start gap-3" role="status" in:fly={{ y: 20, duration: 300 }}>
+				<AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+				<p class="text-sm font-medium">{warningMessage}</p>
+			</div>
+		{/if}
+
+		{#if isEdit && isAdminKelas && santri && status_efektif}
+			<SantriStatusEfektifCard santriId={santri.id} info={status_efektif} />
 		{/if}
 
 		<div class="rounded-2xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-925/50 p-6" in:fly={{ y: 20, duration: 500 }}>

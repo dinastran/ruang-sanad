@@ -17,6 +17,12 @@ import (
 // status (UTC timestamp shown as a WIB date); undated ones only in "all".
 func setupSantriOff(t *testing.T) *SantriAnalyticsService {
 	t.Helper()
+	svc, _ := setupSantriOffDB(t)
+	return svc
+}
+
+func setupSantriOffDB(t *testing.T) (*SantriAnalyticsService, *sql.DB) {
+	t.Helper()
 	db, err := sql.Open("sqlite", ":memory:")
 	require.NoError(t, err)
 	db.SetMaxOpenConns(1)
@@ -44,7 +50,7 @@ func setupSantriOff(t *testing.T) *SantriAnalyticsService {
 	}
 	svc := NewSantriAnalyticsService(queries.NewQuerier(db))
 	svc.now = func() time.Time { return time.Date(2026, 11, 30, 5, 0, 0, 0, time.UTC) }
-	return svc
+	return svc, db
 }
 
 func TestSantriOffListAndMonths(t *testing.T) {
@@ -133,4 +139,22 @@ func TestResolveSantriPeriod(t *testing.T) {
 	def, err := resolveSantriPeriod(models.SantriAnalyticsFilters{}, now)
 	require.NoError(t, err)
 	require.Equal(t, "30d", def.Key)
+}
+
+// The effective date wins over the input date: a santri entered on 28 Nov
+// but nonaktif since 20 Oct counts in October.
+func TestSantriOffMemakaiTanggalEfektif(t *testing.T) {
+	svc, db := setupSantriOffDB(t)
+	_, err := db.Exec(`UPDATE santri_status_log SET tanggal_efektif = '2026-10-20' WHERE santri_id = 2`)
+	require.NoError(t, err)
+
+	all, err := svc.Get(models.SantriAnalyticsFilters{Periode: "all", OffStatus: "nonaktif", OffBulan: "2026-10"})
+	require.NoError(t, err)
+	require.EqualValues(t, 2, all.Off.RowTotal)
+	require.Equal(t, "Mundur Nov", all.Off.Rows[0].Nama)
+	require.Equal(t, "2026-10-20", all.Off.Rows[0].TanggalOff)
+
+	week, err := svc.Get(models.SantriAnalyticsFilters{Periode: "7d"})
+	require.NoError(t, err)
+	require.EqualValues(t, 0, week.FlowSummary.Nonaktif)
 }

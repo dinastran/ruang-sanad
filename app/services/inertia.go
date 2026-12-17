@@ -56,6 +56,9 @@ func NewInertiaService(assetService *AssetService, store *session.Store) *Inerti
 		if success := store.GetFlash(c, "success"); success != "" {
 			flash["success"] = success
 		}
+		if warning := store.GetFlash(c, "warning"); warning != "" {
+			flash["warning"] = warning
+		}
 		if len(flash) > 0 {
 			return flash
 		}
