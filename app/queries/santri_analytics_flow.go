@@ -27,7 +27,7 @@ func santriOffCTE(filters models.SantriAnalyticsFilters) (string, []interface{})
 		SELECT s.id, s.id_mahasantri, s.nama, s.status, s.status_alasan, s.level, s.tipe, s.angkatan,
 			s.cuti_mulai, s.cuti_selesai, COALESCE(strftime('%Y-%m-%d', substr(s.tanggal_daftar, 1, 10)), '') AS tgl_daftar,
 			COALESCE(s.kelas_id, 0) AS kelas_now,
-			(SELECT `+sqlTanggalEfektifLog+` FROM santri_status_log l
+			(SELECT ` + sqlTanggalEfektifLog + ` FROM santri_status_log l
 			 WHERE l.santri_id = s.id AND l.status_baru = s.status ORDER BY l.created_at DESC, l.id DESC LIMIT 1) AS log_date,
 			(SELECT COALESCE(l.kelas_id, 0) FROM santri_status_log l
 			 WHERE l.santri_id = s.id AND l.status_baru = s.status ORDER BY l.created_at DESC, l.id DESC LIMIT 1) AS log_kelas
