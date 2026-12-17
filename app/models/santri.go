@@ -140,6 +140,26 @@ type UpdateSantriStatusRequest struct {
 	Alasan         string `json:"alasan"`
 	CutiMulai      string `json:"cuti_mulai"`
 	CutiSelesai    string `json:"cuti_selesai"`
+	// TanggalEfektif (YYYY-MM-DD) is the date a nonaktif status really took
+	// effect; empty means today. For cuti the effective date is CutiMulai.
+	TanggalEfektif string `json:"tanggal_efektif"`
+}
+
+// KoreksiTanggalEfektifRequest corrects the effective date of a santri's
+// current nonaktif status from the santri detail page.
+type KoreksiTanggalEfektifRequest struct {
+	TanggalEfektif string `json:"tanggal_efektif"`
+}
+
+// SantriStatusEfektif describes when the santri's current status took effect
+// (TanggalEfektif) and when it was entered (DiinputPada, WIB), for Detail.
+type SantriStatusEfektif struct {
+	Status         string `json:"status"`
+	TanggalEfektif string `json:"tanggal_efektif"`
+	DiinputPada    string `json:"diinput_pada"`
+	DiinputOleh    string `json:"diinput_oleh"`
+	BatasMundur    string `json:"batas_mundur"`
+	BisaDikoreksi  bool   `json:"bisa_dikoreksi"`
 }
 
 type SantriStatusLogResponse struct {
@@ -152,6 +172,7 @@ type SantriStatusLogResponse struct {
 	AlasanKategori string `json:"alasan_kategori"`
 	CutiMulai      string `json:"cuti_mulai"`
 	CutiSelesai    string `json:"cuti_selesai"`
+	TanggalEfektif string `json:"tanggal_efektif"`
 	DibuatOlehNama string `json:"dibuat_oleh_nama"`
 	CreatedAt      string `json:"created_at"`
 }

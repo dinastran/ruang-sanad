@@ -11,10 +11,47 @@ import (
 	"time"
 )
 
+const countAbsensiSantriSetelah = `-- name: CountAbsensiSantriSetelah :one
+SELECT COUNT(*) FROM absensi a
+JOIN pertemuan p ON p.id = a.pertemuan_id
+WHERE a.santri_id = ? AND substr(p.tanggal, 1, 10) > CAST(?2 AS TEXT)
+`
+
+type CountAbsensiSantriSetelahParams struct {
+	SantriID int64
+	Tanggal  string
+}
+
+// Absensi santri pada pertemuan setelah tanggal (YYYY-MM-DD).
+func (q *Queries) CountAbsensiSantriSetelah(ctx context.Context, arg CountAbsensiSantriSetelahParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countAbsensiSantriSetelah, arg.SantriID, arg.Tanggal)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countTagihanSantriSetelah = `-- name: CountTagihanSantriSetelah :one
+SELECT COUNT(*) FROM tagihan
+WHERE santri_id = ? AND status != 'batal' AND substr(tanggal_tagih, 1, 10) > CAST(?2 AS TEXT)
+`
+
+type CountTagihanSantriSetelahParams struct {
+	SantriID int64
+	Tanggal  string
+}
+
+// Tagihan infaq (bukan batal) dengan tanggal tagih setelah tanggal (YYYY-MM-DD).
+func (q *Queries) CountTagihanSantriSetelah(ctx context.Context, arg CountTagihanSantriSetelahParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countTagihanSantriSetelah, arg.SantriID, arg.Tanggal)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createSantriStatusLog = `-- name: CreateSantriStatusLog :exec
 INSERT INTO santri_status_log (
-    santri_id, kelas_id, status_lama, status_baru, alasan, alasan_kategori, cuti_mulai, cuti_selesai, dibuat_oleh
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    santri_id, kelas_id, status_lama, status_baru, alasan, alasan_kategori, cuti_mulai, cuti_selesai, tanggal_efektif, dibuat_oleh
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type CreateSantriStatusLogParams struct {
@@ -26,6 +63,7 @@ type CreateSantriStatusLogParams struct {
 	AlasanKategori string
 	CutiMulai      string
 	CutiSelesai    string
+	TanggalEfektif string
 	DibuatOleh     sql.NullInt64
 }
 
@@ -39,9 +77,53 @@ func (q *Queries) CreateSantriStatusLog(ctx context.Context, arg CreateSantriSta
 		arg.AlasanKategori,
 		arg.CutiMulai,
 		arg.CutiSelesai,
+		arg.TanggalEfektif,
 		arg.DibuatOleh,
 	)
 	return err
+}
+
+const getLatestSantriStatusLog = `-- name: GetLatestSantriStatusLog :one
+SELECT l.id, l.status_baru, l.alasan, l.cuti_mulai, l.cuti_selesai, l.tanggal_efektif,
+       COALESCE(u.name, '') AS dibuat_oleh_nama, l.created_at
+FROM santri_status_log l
+LEFT JOIN users u ON u.id = l.dibuat_oleh
+WHERE l.santri_id = ? AND l.status_baru = ?
+ORDER BY l.created_at DESC, l.id DESC
+LIMIT 1
+`
+
+type GetLatestSantriStatusLogParams struct {
+	SantriID   int64
+	StatusBaru string
+}
+
+type GetLatestSantriStatusLogRow struct {
+	ID             int64
+	StatusBaru     string
+	Alasan         string
+	CutiMulai      string
+	CutiSelesai    string
+	TanggalEfektif string
+	DibuatOlehNama string
+	CreatedAt      time.Time
+}
+
+// Riwayat terakhir yang membawa santri ke status tertentu (status saat ini).
+func (q *Queries) GetLatestSantriStatusLog(ctx context.Context, arg GetLatestSantriStatusLogParams) (GetLatestSantriStatusLogRow, error) {
+	row := q.db.QueryRowContext(ctx, getLatestSantriStatusLog, arg.SantriID, arg.StatusBaru)
+	var i GetLatestSantriStatusLogRow
+	err := row.Scan(
+		&i.ID,
+		&i.StatusBaru,
+		&i.Alasan,
+		&i.CutiMulai,
+		&i.CutiSelesai,
+		&i.TanggalEfektif,
+		&i.DibuatOlehNama,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const getSantriRosterByKelasID = `-- name: GetSantriRosterByKelasID :many
@@ -265,7 +347,7 @@ func (q *Queries) ListSantriCutiTerjadwal(ctx context.Context, hariIni string) (
 
 const listSantriStatusLogByKelas = `-- name: ListSantriStatusLogByKelas :many
 SELECT l.id, l.santri_id, s.nama AS santri_nama, l.status_lama, l.status_baru,
-       l.alasan, l.alasan_kategori, l.cuti_mulai, l.cuti_selesai, COALESCE(u.name, '') AS dibuat_oleh_nama,
+       l.alasan, l.alasan_kategori, l.cuti_mulai, l.cuti_selesai, l.tanggal_efektif, COALESCE(u.name, '') AS dibuat_oleh_nama,
        l.created_at
 FROM santri_status_log l
 JOIN santri s ON s.id = l.santri_id
@@ -285,6 +367,7 @@ type ListSantriStatusLogByKelasRow struct {
 	AlasanKategori string
 	CutiMulai      string
 	CutiSelesai    string
+	TanggalEfektif string
 	DibuatOlehNama string
 	CreatedAt      time.Time
 }
@@ -308,6 +391,7 @@ func (q *Queries) ListSantriStatusLogByKelas(ctx context.Context, kelasID sql.Nu
 			&i.AlasanKategori,
 			&i.CutiMulai,
 			&i.CutiSelesai,
+			&i.TanggalEfektif,
 			&i.DibuatOlehNama,
 			&i.CreatedAt,
 		); err != nil {
@@ -350,5 +434,19 @@ func (q *Queries) UpdateSantriStatusDetail(ctx context.Context, arg UpdateSantri
 		arg.UpdatedAt,
 		arg.ID,
 	)
+	return err
+}
+
+const updateSantriStatusLogTanggalEfektif = `-- name: UpdateSantriStatusLogTanggalEfektif :exec
+UPDATE santri_status_log SET tanggal_efektif = ? WHERE id = ?
+`
+
+type UpdateSantriStatusLogTanggalEfektifParams struct {
+	TanggalEfektif string
+	ID             int64
+}
+
+func (q *Queries) UpdateSantriStatusLogTanggalEfektif(ctx context.Context, arg UpdateSantriStatusLogTanggalEfektifParams) error {
+	_, err := q.db.ExecContext(ctx, updateSantriStatusLogTanggalEfektif, arg.TanggalEfektif, arg.ID)
 	return err
 }

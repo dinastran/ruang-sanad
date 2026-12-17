@@ -13,6 +13,7 @@ import (
 type SantriHandler struct {
 	scheduleAlternatives *services.SantriScheduleAlternativeService
 	jadwalPenawaran      *services.JadwalPenawaranService
+	santriStatus         *services.SantriStatusService
 	santriService        *services.SantriService
 	masterService        *services.MasterService
 	kelasService         *services.KelasService
@@ -34,6 +35,13 @@ func NewSantriHandler(santriService *services.SantriService, masterService *serv
 
 func (h *SantriHandler) WithScheduleAlternatives(s *services.SantriScheduleAlternativeService) *SantriHandler {
 	h.scheduleAlternatives = s
+	return h
+}
+
+// WithSantriStatus lets the detail page show and correct when the current
+// nonaktif/cuti status took effect.
+func (h *SantriHandler) WithSantriStatus(s *services.SantriStatusService) *SantriHandler {
+	h.santriStatus = s
 	return h
 }
 
@@ -232,8 +240,15 @@ func (h *SantriHandler) Show(c *fiber.Ctx) error {
 		altOffers = offers
 		altChoices = choices
 	}
+	var statusEfektif *models.SantriStatusEfektif
+	if (role == models.RoleAdminKelas || role == models.RoleSuperAdmin) && h.santriStatus != nil {
+		if info, ok, err := h.santriStatus.StatusEfektif(id); err == nil && ok {
+			statusEfektif = &info
+		}
+	}
 	jadwalOpsi, jadwalSantri := h.jadwalPenawaranProps(c, id)
 	return h.inertiaService.Render(c, "app/SantriForm", fiber.Map{
+		"status_efektif":          statusEfektif,
 		"user":                    user,
 		"jadwal_penawaran_opsi":   jadwalOpsi,
 		"jadwal_penawaran_santri": jadwalSantri,

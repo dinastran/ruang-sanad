@@ -104,15 +104,59 @@ type statusSantriBaru struct {
 	kategori    string
 	cutiMulai   string
 	cutiSelesai string
+	// tanggalEfektif (YYYY-MM-DD WIB) is when the status really took effect;
+	// the log's created_at keeps the input time for audit.
+	tanggalEfektif string
+}
+
+// BatasMundurTanggalEfektif is how many days before the input date a
+// nonaktif/cuti status may be backdated.
+const BatasMundurTanggalEfektif = 60
+
+// batasMundur returns the earliest effective date allowed for an input on
+// tanggalInput (YYYY-MM-DD).
+func batasMundur(tanggalInput string) string {
+	t, err := time.Parse(time.DateOnly, tanggalInput)
+	if err != nil {
+		return tanggalInput
+	}
+	return t.AddDate(0, 0, -BatasMundurTanggalEfektif).Format(time.DateOnly)
+}
+
+// validasiTanggalEfektif parses raw (empty = hariIni) and checks it is not in
+// the future and not before batas.
+func validasiTanggalEfektif(raw, hariIni, batas string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return hariIni, nil
+	}
+	t, err := time.Parse(time.DateOnly, raw)
+	if err != nil {
+		return "", errors.New("tanggal efektif tidak valid")
+	}
+	tgl := t.Format(time.DateOnly)
+	if tgl > hariIni {
+		return "", errors.New("tanggal efektif tidak boleh di masa depan")
+	}
+	if tgl < batas {
+		return "", fmt.Errorf("tanggal efektif paling jauh %d hari ke belakang", BatasMundurTanggalEfektif)
+	}
+	return tgl, nil
 }
 
 func (s *SantriStatusService) validasi(req models.UpdateSantriStatusRequest) (statusSantriBaru, error) {
-	baru := statusSantriBaru{status: strings.TrimSpace(req.Status), alasan: strings.TrimSpace(req.Alasan)}
+	hariIni := tanggalWIB(s.now())
+	baru := statusSantriBaru{status: strings.TrimSpace(req.Status), alasan: strings.TrimSpace(req.Alasan), tanggalEfektif: hariIni}
 	switch baru.status {
 	case StatusSantriAktif:
 		baru.alasan = ""
 		return baru, nil
 	case StatusSantriNonaktif:
+		tgl, err := validasiTanggalEfektif(req.TanggalEfektif, hariIni, batasMundur(hariIni))
+		if err != nil {
+			return baru, err
+		}
+		baru.tanggalEfektif = tgl
 		kode := strings.TrimSpace(req.AlasanKategori)
 		if kode == "" {
 			return baru, errors.New("pilih alasan nonaktif")
@@ -154,7 +198,9 @@ func (s *SantriStatusService) validasi(req models.UpdateSantriStatusRequest) (st
 	}
 	baru.cutiMulai = mulai.Format(time.DateOnly)
 	baru.cutiSelesai = selesai.Format(time.DateOnly)
-	if baru.cutiSelesai < tanggalWIB(s.now()) {
+	// For cuti the effective date is the cuti start.
+	baru.tanggalEfektif = baru.cutiMulai
+	if baru.cutiSelesai < hariIni {
 		return baru, errors.New("tanggal selesai cuti sudah lewat")
 	}
 	return baru, nil
@@ -212,6 +258,11 @@ func (s *SantriStatusService) ubahStatus(santriID int64, kelasID *int64, actorID
 	dariTidakLanjut := santri.Status == StatusSantriTidakLanjut
 	if dariTidakLanjut && !bukaTidakLanjut {
 		return ErrStatusSantriTerkunci
+	}
+	// A backdated cuti start is limited like the nonaktif effective date; an
+	// unchanged start (editing a running cuti) is kept as is.
+	if baru.status == StatusSantriCuti && baru.cutiMulai != santri.CutiMulai && baru.cutiMulai < batasMundur(tanggalWIB(s.now())) {
+		return fmt.Errorf("tanggal mulai cuti paling jauh %d hari ke belakang", BatasMundurTanggalEfektif)
 	}
 	// A cuti starting after today is only scheduled: the santri stays aktif
 	// (and in attendance/billing) until cuti_mulai.
@@ -291,8 +342,167 @@ func (s *SantriStatusService) simpanDenganLabel(ctx context.Context, q *queries.
 		AlasanKategori: baru.kategori,
 		CutiMulai:      baru.cutiMulai,
 		CutiSelesai:    baru.cutiSelesai,
+		TanggalEfektif: tanggalEfektifLog(baru, s.now()),
 		DibuatOleh:     actor,
 	})
+}
+
+// tanggalEfektifLog falls back to today (WIB) for transitions that carry no
+// effective date of their own (system jobs).
+func tanggalEfektifLog(baru statusSantriBaru, now time.Time) string {
+	if baru.tanggalEfektif != "" {
+		return baru.tanggalEfektif
+	}
+	if baru.status == StatusSantriCuti && baru.cutiMulai != "" {
+		return baru.cutiMulai
+	}
+	return tanggalWIB(now)
+}
+
+// PeringatanTanggalEfektif returns a warning when a backdated nonaktif/cuti
+// leaves attendance or non-cancelled infaq bills after the effective date.
+// The data is left untouched; admins tidy it up themselves.
+func (s *SantriStatusService) PeringatanTanggalEfektif(santriID int64, req models.UpdateSantriStatusRequest) string {
+	var tgl string
+	switch strings.TrimSpace(req.Status) {
+	case StatusSantriNonaktif:
+		tgl = strings.TrimSpace(req.TanggalEfektif)
+	case StatusSantriCuti:
+		tgl = strings.TrimSpace(req.CutiMulai)
+	}
+	return s.peringatanSetelah(santriID, tgl)
+}
+
+func (s *SantriStatusService) peringatanSetelah(santriID int64, tgl string) string {
+	if tgl == "" || tgl >= tanggalWIB(s.now()) {
+		return ""
+	}
+	ctx := context.Background()
+	absensi, err := s.querier.CountAbsensiSantriSetelah(ctx, queries.CountAbsensiSantriSetelahParams{SantriID: santriID, Tanggal: tgl})
+	if err != nil {
+		return ""
+	}
+	tagihan, err := s.querier.CountTagihanSantriSetelah(ctx, queries.CountTagihanSantriSetelahParams{SantriID: santriID, Tanggal: tgl})
+	if err != nil {
+		return ""
+	}
+	var bagian []string
+	if absensi > 0 {
+		bagian = append(bagian, fmt.Sprintf("%d absensi", absensi))
+	}
+	if tagihan > 0 {
+		bagian = append(bagian, fmt.Sprintf("%d tagihan infaq", tagihan))
+	}
+	if len(bagian) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("Perhatian: masih ada %s setelah tanggal efektif %s. Data tidak diubah otomatis. Mohon dicek manual.", strings.Join(bagian, " dan "), tgl)
+}
+
+// StatusEfektif returns when the santri's current nonaktif/cuti status took
+// effect and when it was entered. ok is false for other statuses.
+func (s *SantriStatusService) StatusEfektif(santriID int64) (models.SantriStatusEfektif, bool, error) {
+	ctx := context.Background()
+	santri, err := s.querier.GetSantriByID(ctx, santriID)
+	if err != nil {
+		return models.SantriStatusEfektif{}, false, err
+	}
+	if santri.Status != StatusSantriNonaktif && santri.Status != StatusSantriCuti {
+		return models.SantriStatusEfektif{}, false, nil
+	}
+	out := models.SantriStatusEfektif{Status: santri.Status}
+	if santri.Status == StatusSantriCuti {
+		out.TanggalEfektif = santri.CutiMulai
+	}
+	log, err := s.querier.GetLatestSantriStatusLog(ctx, queries.GetLatestSantriStatusLogParams{SantriID: santriID, StatusBaru: santri.Status})
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return out, false, err
+	}
+	hariIni := tanggalWIB(s.now())
+	if err == nil {
+		if out.TanggalEfektif == "" {
+			out.TanggalEfektif = log.TanggalEfektif
+		}
+		if out.TanggalEfektif == "" {
+			out.TanggalEfektif = tanggalWIB(log.CreatedAt)
+		}
+		out.DiinputPada = log.CreatedAt.In(wib).Format("2006-01-02 15:04")
+		out.DiinputOleh = log.DibuatOlehNama
+		out.BatasMundur = batasMundur(tanggalWIB(log.CreatedAt))
+	} else {
+		out.BatasMundur = batasMundur(hariIni)
+	}
+	out.BisaDikoreksi = santri.Status == StatusSantriNonaktif
+	return out, true, nil
+}
+
+// KoreksiTanggalEfektif corrects the effective date of a santri's current
+// nonaktif status (e.g. data entered late, or old data that only had the
+// input date). The date may be at most BatasMundurTanggalEfektif days before
+// the original input and not in the future. Santri set nonaktif before the
+// history existed get a history row so the corrected date is kept. It returns
+// the same attendance/billing warning as a status change.
+func (s *SantriStatusService) KoreksiTanggalEfektif(santriID, actorID int64, req models.KoreksiTanggalEfektifRequest) (string, error) {
+	if strings.TrimSpace(req.TanggalEfektif) == "" {
+		return "", errors.New("tanggal efektif wajib diisi")
+	}
+	ctx := context.Background()
+	tx, err := s.querier.BeginTx(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	q := s.querier.WithTx(tx)
+
+	santri, err := q.GetSantriByID(ctx, santriID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", ErrStatusSantriTidakDitemukan
+		}
+		return "", err
+	}
+	if santri.Status != StatusSantriNonaktif {
+		return "", errors.New("tanggal efektif hanya bisa dikoreksi untuk santri Nonaktif; untuk Cuti ubah tanggal mulai lewat Ubah Status")
+	}
+	hariIni := tanggalWIB(s.now())
+	log, err := q.GetLatestSantriStatusLog(ctx, queries.GetLatestSantriStatusLogParams{SantriID: santriID, StatusBaru: santri.Status})
+	switch {
+	case err == nil:
+		tgl, err := validasiTanggalEfektif(req.TanggalEfektif, hariIni, batasMundur(tanggalWIB(log.CreatedAt)))
+		if err != nil {
+			return "", err
+		}
+		if err := q.UpdateSantriStatusLogTanggalEfektif(ctx, queries.UpdateSantriStatusLogTanggalEfektifParams{TanggalEfektif: tgl, ID: log.ID}); err != nil {
+			return "", err
+		}
+		if err := tx.Commit(); err != nil {
+			return "", err
+		}
+		return s.peringatanSetelah(santriID, tgl), nil
+	case errors.Is(err, sql.ErrNoRows):
+		tgl, err := validasiTanggalEfektif(req.TanggalEfektif, hariIni, batasMundur(hariIni))
+		if err != nil {
+			return "", err
+		}
+		if err := q.CreateSantriStatusLog(ctx, queries.CreateSantriStatusLogParams{
+			SantriID:       santri.ID,
+			KelasID:        santri.KelasID,
+			StatusLama:     santri.Status,
+			StatusBaru:     santri.Status,
+			Alasan:         santri.StatusAlasan,
+			AlasanKategori: santri.StatusAlasanKategori,
+			TanggalEfektif: tgl,
+			DibuatOleh:     sql.NullInt64{Int64: actorID, Valid: actorID > 0},
+		}); err != nil {
+			return "", err
+		}
+		if err := tx.Commit(); err != nil {
+			return "", err
+		}
+		return s.peringatanSetelah(santriID, tgl), nil
+	default:
+		return "", err
+	}
 }
 
 // AktifkanCutiBerakhir reactivates santri whose last cuti day has passed (WIB).
@@ -444,6 +654,7 @@ func (s *SantriStatusService) ListRiwayatKelas(kelasID int64) ([]models.SantriSt
 			AlasanKategori: r.AlasanKategori,
 			CutiMulai:      r.CutiMulai,
 			CutiSelesai:    r.CutiSelesai,
+			TanggalEfektif: r.TanggalEfektif,
 			DibuatOlehNama: r.DibuatOlehNama,
 			CreatedAt:      r.CreatedAt.In(wib).Format("2006-01-02 15:04"),
 		}

@@ -1449,6 +1449,7 @@ type SantriStatusLog struct {
 	DibuatOleh     sql.NullInt64
 	CreatedAt      time.Time
 	AlasanKategori string
+	TanggalEfektif string
 }
 
 type SapaAnalisi struct {

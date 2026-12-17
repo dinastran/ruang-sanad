@@ -257,11 +257,11 @@ func (q *Queries) AIProgramBerhenti(ctx context.Context, dim, dariBulan string) 
 	if err != nil {
 		return nil, err
 	}
-	return q.aiProgramMonthly(ctx, `SELECT `+expr+`, substr(l.created_at, 1, 7) AS bulan,
+	return q.aiProgramMonthly(ctx, `SELECT `+expr+`, substr(`+sqlTanggalEfektifLog+`, 1, 7) AS bulan,
 	 SUM(CASE WHEN l.status_baru IN ('nonaktif', 'tidak_lanjut') THEN 1 ELSE 0 END),
 	 SUM(CASE WHEN l.status_baru = 'cuti' THEN 1 ELSE 0 END)
 	 FROM santri_status_log l JOIN santri s ON s.id = l.santri_id
-	 WHERE substr(l.created_at, 1, 7) >= ? GROUP BY 1, 2 ORDER BY 2, 1`, dariBulan)
+	 WHERE substr(`+sqlTanggalEfektifLog+`, 1, 7) >= ? GROUP BY 1, 2 ORDER BY 2, 1`, dariBulan)
 }
 
 // AIProgramKehadiran returns attendance records (Angka) and hadir+telat

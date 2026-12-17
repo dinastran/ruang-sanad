@@ -33,9 +33,20 @@
 		return new Date(y, m - 1, d).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
 	}
 
-	function hariIni(): string {
-		const d = new Date();
+	function isoTanggal(d: Date): string {
 		return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+	}
+
+	function hariIni(): string {
+		return isoTanggal(new Date());
+	}
+
+	// Tanggal efektif boleh mundur paling jauh 60 hari (sama dengan backend).
+	const BATAS_MUNDUR_HARI = 60;
+	function batasMundur(): string {
+		const d = new Date();
+		d.setDate(d.getDate() - BATAS_MUNDUR_HARI);
+		return isoTanggal(d);
 	}
 
 	// The modal is mounted per santri, so initial values are taken once.
@@ -51,15 +62,18 @@
 	// Nonaktif: kategori baku wajib; keterangan opsional kecuali "Lainnya".
 	let alasanKategori = $state("");
 	let keteranganNonaktif = $state("");
+	// Tanggal santri benar-benar nonaktif; default hari ini.
+	let tanggalEfektif = $state(hariIni());
 	let isLoading = $state(false);
 
 	let formValid = $derived.by(() => {
 		// aktif -> aktif is allowed only to cancel a scheduled cuti.
 		if (statusBaru === santri.status && statusBaru !== "cuti" && !(statusBaru === "aktif" && santri.cuti_mulai)) return false;
 		if (statusBaru === "aktif") return true;
-		if (statusBaru === "nonaktif") return !!alasanKategori && (alasanKategori !== KATEGORI_ALASAN_LAINNYA || !!keteranganNonaktif.trim());
+		if (statusBaru === "nonaktif") return !!alasanKategori && (alasanKategori !== KATEGORI_ALASAN_LAINNYA || !!keteranganNonaktif.trim()) && !!tanggalEfektif && tanggalEfektif <= hariIni() && tanggalEfektif >= batasMundur();
 		if (!statusAlasan.trim()) return false;
-		if (statusBaru === "cuti") return !!cutiMulai && !!cutiSelesai && cutiSelesai >= cutiMulai;
+		// Mulai cuti yang diubah dibatasi 60 hari ke belakang; cuti berjalan yang tidak diubah tanggal mulainya tetap boleh disimpan.
+		if (statusBaru === "cuti") return !!cutiMulai && !!cutiSelesai && cutiSelesai >= cutiMulai && (cutiMulai >= batasMundur() || cutiMulai === santri.cuti_mulai);
 		return true;
 	});
 
@@ -72,6 +86,7 @@
 			alasan: statusBaru === "nonaktif" ? keteranganNonaktif.trim() : statusBaru === "cuti" ? statusAlasan.trim() : "",
 			cuti_mulai: statusBaru === "cuti" ? cutiMulai : "",
 			cuti_selesai: statusBaru === "cuti" ? cutiSelesai : "",
+			tanggal_efektif: statusBaru === "nonaktif" ? tanggalEfektif : "",
 		}, {
 			preserveScroll: true,
 			preserveState: true,
@@ -79,6 +94,8 @@
 				// Status handlers report failures via the session flash and still redirect.
 				const err = (p.props.flash as Flash | undefined)?.error;
 				if (err) { Toast(err, "error"); return; }
+				const warning = (p.props.flash as Flash | undefined)?.warning;
+				if (warning) Toast(warning, "warning", 9000);
 				onsaved?.();
 				onclose();
 			},
@@ -130,12 +147,16 @@
 			<div class="grid grid-cols-2 gap-3 mb-4">
 				<label class="block">
 					<span class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Mulai cuti</span>
-					<input type="date" bind:value={cutiMulai} class="mt-1 w-full px-3 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm" />
+					<input type="date" bind:value={cutiMulai} min={santri.cuti_mulai && santri.cuti_mulai < batasMundur() ? santri.cuti_mulai : batasMundur()} class="mt-1 w-full px-3 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm" />
 				</label>
 				<label class="block">
 					<span class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Sampai (hari terakhir)</span>
 					<input type="date" bind:value={cutiSelesai} min={cutiMulai > hariIni() ? cutiMulai : hariIni()} class="mt-1 w-full px-3 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm" />
 				</label>
+				<p class="col-span-2 -mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+					Mulai cuti dipakai sebagai tanggal efektif cuti. Boleh mundur paling jauh {BATAS_MUNDUR_HARI} hari.
+					{#if cutiMulai && cutiMulai < hariIni()}Absensi dan tagihan setelah tanggal ini tidak diubah otomatis.{/if}
+				</p>
 			</div>
 		{/if}
 
@@ -151,6 +172,14 @@
 					{/each}
 				</div>
 			</fieldset>
+			<label class="block mb-4">
+				<span class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Tanggal efektif <span class="text-red-500">*</span></span>
+				<input type="date" bind:value={tanggalEfektif} min={batasMundur()} max={hariIni()} required class="mt-1 w-full px-3 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm" />
+				<span class="mt-1 block text-xs text-neutral-500 dark:text-neutral-400">
+					Tanggal santri benar-benar berhenti, bukan tanggal input. Boleh mundur paling jauh {BATAS_MUNDUR_HARI} hari.
+					{#if tanggalEfektif && tanggalEfektif < hariIni()}Absensi dan tagihan setelah tanggal ini tidak diubah otomatis.{/if}
+				</span>
+			</label>
 			<label class="block mb-4">
 				<span class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Keterangan {#if alasanKategori === KATEGORI_ALASAN_LAINNYA}<span class="text-red-500">*</span>{:else}<span class="normal-case tracking-normal font-normal">(opsional)</span>{/if}</span>
 				<textarea bind:value={keteranganNonaktif} rows="2" maxlength="300" placeholder={alasanKategori === KATEGORI_ALASAN_LAINNYA ? "Tuliskan alasannya" : "Detail tambahan, contoh: bentrok jam kerja shift"} class="mt-1 w-full px-3 py-2.5 rounded-xl bg-neutral-100/80 dark:bg-neutral-800/50 border border-neutral-300 dark:border-neutral-700/80 focus:ring-2 focus:ring-gold-500/35 focus:border-gold-500 text-neutral-900 dark:text-white outline-none text-sm"></textarea>
