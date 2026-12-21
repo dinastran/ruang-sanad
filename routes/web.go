@@ -772,6 +772,7 @@ func setupLeadRoutes(protected fiber.Router, h Handlers, store *session.Store, u
 	if h.RegistrationLinks != nil {
 		linkRole := middlewares.RoleRequired(store, userService, LeadSourceEditorRoles...)
 		protected.Get("/leads/link-pendaftaran", leadRole, h.RegistrationLinks.Index)
+		protected.Get("/leads/link-pendaftaran/:lid/pendaftar", leadRole, h.RegistrationLinks.Pendaftar)
 		protected.Post("/leads/link-pendaftaran", linkRole, h.RegistrationLinks.Create)
 		protected.Put("/leads/link-pendaftaran/pengaturan", linkRole, h.RegistrationLinks.SaveSettings)
 		protected.Put("/leads/link-pendaftaran/:lid", linkRole, h.RegistrationLinks.Update)

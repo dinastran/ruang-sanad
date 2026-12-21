@@ -350,6 +350,11 @@ type CrmSetting struct {
 	PaymentExpiryHours          int64
 	BankManualInfo              string
 	RekeningBank                string
+	NotifPendaftarAktif         int64
+	NotifPendaftarTemplate      string
+	NotifAdminAktif             int64
+	NotifAdminNomor             string
+	NotifAdminTemplate          string
 }
 
 type Guru struct {

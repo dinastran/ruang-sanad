@@ -122,6 +122,12 @@ type RegistrationSettings struct {
 	BankManualInfo     string `json:"bank_manual_info"`
 	// Rekening: structured accounts for manual transfer (copy number only).
 	Rekening []RekeningBank `json:"rekening"`
+	// WhatsApp notices on form submit, sent from the CS number.
+	NotifPendaftarAktif    bool   `json:"notif_pendaftar_aktif"`
+	NotifPendaftarTemplate string `json:"notif_pendaftar_template"`
+	NotifAdminAktif        bool   `json:"notif_admin_aktif"`
+	NotifAdminNomor        string `json:"notif_admin_nomor"`
+	NotifAdminTemplate     string `json:"notif_admin_template"`
 }
 
 // RekeningBank is one bank account for manual transfer.
@@ -351,4 +357,30 @@ type MetaPixelInfo struct {
 	StandardEvents []string            `json:"standard_events"`
 	FunnelTrigger  map[string]string   `json:"funnel_trigger"`
 	DefaultEvents  map[string][]string `json:"default_events"`
+}
+
+// LinkRegistrationItem is one form submit on the "who registered" list.
+type LinkRegistrationItem struct {
+	ID           int64  `json:"id"`
+	LeadID       int64  `json:"lead_id"`
+	Nama         string `json:"nama"`
+	WaName       string `json:"wa_name"`
+	Phone        string `json:"phone"`
+	JenisKelamin string `json:"jenis_kelamin"`
+	Domisili     string `json:"domisili"`
+	Stage        string `json:"stage"`
+	Status       string `json:"status"`
+	// NotifStatus is the registrant acknowledgement queued with this submit
+	// (queued/sending/sent/failed/cancelled), "" when none was queued.
+	NotifStatus string `json:"notif_status"`
+	IsiUlang    bool   `json:"isi_ulang"`
+	CreatedAt   string `json:"created_at"`
+}
+
+type LinkRegistrationList struct {
+	LinkID int64                  `json:"link_id"`
+	Judul  string                 `json:"judul"`
+	Total  int                    `json:"total"`
+	Unik   int                    `json:"unik"`
+	Items  []LinkRegistrationItem `json:"items"`
 }

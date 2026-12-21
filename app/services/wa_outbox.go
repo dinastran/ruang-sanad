@@ -239,7 +239,7 @@ func (s *WAOutboxService) send(ctx context.Context, o queries.WaOutbox, now time
 			if err := q.MarkWaOutboxSent(ctx, queries.MarkWaOutboxSentParams{SentAt: nullTime(done), WaMessageID: waID, UpdatedAt: done, ID: o.ID}); err != nil {
 				return err
 			}
-			typ := "payment_confirmation.sent"
+			typ := outboxSentEvent(o.Purpose)
 			payload := map[string]any{"wa_message_id": waID}
 			if o.Purpose == OutboxPurposeFollowup {
 				typ = "followup.sent"
@@ -276,6 +276,17 @@ func (s *WAOutboxService) send(ctx context.Context, o queries.WaOutbox, now time
 		}
 		return writeLeadEvent(ctx, q, leadID, newLeadEventID("sys"), "outbox.failed", "system", payload, done)
 	})
+}
+
+// outboxSentEvent is the lead event written when a non-follow-up send succeeds.
+func outboxSentEvent(purpose string) string {
+	switch purpose {
+	case OutboxPurposeRegistrationAck:
+		return "registration_ack.sent"
+	case OutboxPurposeRegistrationAdmin:
+		return "registration_admin.sent"
+	}
+	return "payment_confirmation.sent"
 }
 
 // Retry puts a failed send back in the queue ("Coba lagi").
