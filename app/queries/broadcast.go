@@ -57,7 +57,9 @@ func (q *Queries) UpdateBroadcastPengaturan(ctx context.Context, p BroadcastPeng
 // BroadcastKandidatLead returns leads matching f. Leads marked spam, that
 // asked not to be contacted, or that refused follow-ups are never returned.
 // Phone is raw (leads.phone, else the chat id); the service normalizes it.
-func (q *Queries) BroadcastKandidatLead(ctx context.Context, f models.BroadcastLeadFilter, chatSejak time.Time) ([]models.BroadcastKandidat, error) {
+// masukDari/masukSebelum bound leads.created_at (zero = no bound; masukSebelum
+// is exclusive).
+func (q *Queries) BroadcastKandidatLead(ctx context.Context, f models.BroadcastLeadFilter, chatSejak, masukDari, masukSebelum time.Time) ([]models.BroadcastKandidat, error) {
 	args := []any{}
 	where := `WHERE l.status != 'do_not_contact' AND l.followup_permission != 'no' AND l.spam_at IS NULL`
 	where += inInt("l.lead_source_id", f.SumberIDs, &args)
@@ -74,6 +76,16 @@ func (q *Queries) BroadcastKandidatLead(ctx context.Context, f models.BroadcastL
 	if !chatSejak.IsZero() {
 		where += ` AND l.last_inbound_at >= ?`
 		args = append(args, chatSejak.UTC())
+	}
+	// datetime() normalises created_at (CURRENT_TIMESTAMP text or a Go time
+	// with offset) to UTC "YYYY-MM-DD HH:MM:SS" so the day bounds are exact.
+	if !masukDari.IsZero() {
+		where += ` AND datetime(l.created_at) >= ?`
+		args = append(args, masukDari.UTC().Format(time.DateTime))
+	}
+	if !masukSebelum.IsZero() {
+		where += ` AND datetime(l.created_at) < ?`
+		args = append(args, masukSebelum.UTC().Format(time.DateTime))
 	}
 	rows, err := q.db.QueryContext(ctx, `SELECT l.id, CASE WHEN TRIM(l.phone) != '' THEN l.phone ELSE l.wa_chat_id END,
 		CASE WHEN TRIM(l.nama) != '' THEN TRIM(l.nama) ELSE TRIM(l.wa_name) END, COALESCE(p.nama, '')

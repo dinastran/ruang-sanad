@@ -346,3 +346,29 @@ func TestBroadcastMedia(t *testing.T) {
 	require.Equal(t, "tidak_pasti", rows[0].Status, "media tidak idempoten: jangan kirim ulang otomatis")
 	require.Empty(t, f.gw.media)
 }
+
+func TestBroadcastFilterTanggalLeadMasuk(t *testing.T) {
+	f := setupBroadcast(t)
+	ctx := context.Background()
+	// created_at is UTC as written by CURRENT_TIMESTAMP; 20 Des WIB = 19 Des 17:00 UTC sampai 20 Des 17:00 UTC.
+	f.exec(t, `INSERT INTO leads (wa_chat_id, phone, nama, created_at) VALUES ('628100000001@s.whatsapp.net', '628100000001', 'Malam 19', '2026-12-19 16:59:59')`)
+	f.exec(t, `INSERT INTO leads (wa_chat_id, phone, nama, created_at) VALUES ('628100000002@s.whatsapp.net', '628100000002', 'Awal 20', '2026-12-19 17:00:00')`)
+	f.exec(t, `INSERT INTO leads (wa_chat_id, phone, nama, created_at) VALUES ('628100000003@s.whatsapp.net', '628100000003', 'Akhir 20', '2026-12-20 16:59:59')`)
+	f.exec(t, `INSERT INTO leads (wa_chat_id, phone, nama, created_at) VALUES ('628100000004@s.whatsapp.net', '628100000004', 'Awal 21', '2026-12-20 17:00:00')`)
+
+	hitung := func(dari, sampai string) int {
+		t.Helper()
+		p, err := f.svc.Pratinjau(ctx, models.BroadcastFilter{Lead: models.BroadcastLeadFilter{Aktif: true, MasukDari: dari, MasukSampai: sampai}}, 0)
+		require.NoError(t, err)
+		return p.Total
+	}
+	require.Equal(t, 2, hitung("2026-12-20", "2026-12-20"), "hanya lead yang masuk 20 Des WIB")
+	require.Equal(t, 3, hitung("2026-12-20", ""), "mulai 20 Des tanpa batas akhir")
+	require.Equal(t, 1, hitung("", "2026-12-19"), "sampai 19 Des")
+	require.Equal(t, 4, hitung("", ""))
+
+	_, err := f.svc.Pratinjau(ctx, models.BroadcastFilter{Lead: models.BroadcastLeadFilter{Aktif: true, MasukDari: "2026-12-21", MasukSampai: "2026-12-20"}}, 0)
+	require.ErrorIs(t, err, ErrBroadcastInvalid)
+	_, err = f.svc.Pratinjau(ctx, models.BroadcastFilter{Lead: models.BroadcastLeadFilter{Aktif: true, MasukDari: "20-12-2026"}}, 0)
+	require.ErrorIs(t, err, ErrBroadcastInvalid)
+}

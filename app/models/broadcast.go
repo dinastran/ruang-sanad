@@ -14,6 +14,10 @@ type BroadcastLeadFilter struct {
 	Gender    string   `json:"gender"`
 	// ChatHari: only leads that wrote in the last N days (0 = any time).
 	ChatHari int64 `json:"chat_hari"`
+	// MasukDari/MasukSampai: only leads that first came in (leads.created_at)
+	// on these WIB dates, both inclusive, "YYYY-MM-DD"; empty = no bound.
+	MasukDari   string `json:"masuk_dari,omitempty"`
+	MasukSampai string `json:"masuk_sampai,omitempty"`
 }
 
 // BroadcastSantriFilter selects santri by status (aktif, cuti, nonaktif,

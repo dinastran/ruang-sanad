@@ -125,6 +125,7 @@ Hasil yang benar: `{"catatan":"bukan event pesan","ok":true}`. Bila hasilnya "ta
 1. Masuk sebagai CS atau super admin, lalu buka **CRM → Broadcast WhatsApp**. Kartu device harus tampil dengan label dari Langkah 2.
 2. Klik **Broadcast baru**, isi judul, pilih device, pilih penerima, tulis pesan, lalu **Simpan dan lanjut**. Draf belum mengirim apa pun.
 3. Klik **Cek penerima** untuk melihat jumlah dan contoh penerima. Ini hanya menghitung, tidak mengirim.
+   Untuk lead, filter **Tanggal lead masuk / chat pertama** membatasi penerima ke lead yang pertama kali chat pada tanggal tertentu (WIB). Contoh: iklan tanggal 20 Desember, isi Dari dan Sampai dengan 20 Desember. Tombol cepat **Hari ini**, **Kemarin**, dan **7 hari terakhir** mengisi kedua tanggal. Filter ini bisa dipakai bersama **Chat terakhir dalam N hari**.
 4. Bila memakai lampiran, unggah filenya. Batasnya: gambar JPG atau PNG maksimal 5 MB, video MP4, atau file PDF, DOC, XLS, PPT, TXT, CSV, atau ZIP maksimal 16 MB.
 5. Di bagian **Kirim tes**, isi nomor WhatsApp kamu sendiri, lalu klik **Kirim tes**. Ini pesan WhatsApp sungguhan, hanya ke nomor itu. Pesan tes memakai variasi 1, lampiran yang tersimpan, dan kalimat STOP bila dicentang.
 6. Pastikan pesan tes masuk ke HP kamu dan lampirannya terbuka.
@@ -146,7 +147,7 @@ Perubahan berlaku langsung, termasuk untuk broadcast yang sedang berjalan.
 
 ## Broadcast yang dibuat AI lewat MCP
 
-Token MCP milik role CS atau Admin yang punya izin tulis bisa merencanakan broadcast: menulis copy dan variasinya, memilih penerima dengan filter yang sama seperti di form (sumber, program, tahap, status, label, gender, santri, peserta program), mengatur jadwal, melampirkan media yang sudah pernah diunggah, dan membuat rangkaian follow-up berjenjang. Tidak ada yang perlu diatur di server; tool muncul sendiri setelah deploy.
+Token MCP milik role CS atau Admin yang punya izin tulis bisa merencanakan broadcast: menulis copy dan variasinya, memilih penerima dengan filter yang sama seperti di form (sumber, program, tahap, status, label, gender, tanggal lead masuk, santri, peserta program), mengatur jadwal, melampirkan media yang sudah pernah diunggah, dan membuat rangkaian follow-up berjenjang. Tidak ada yang perlu diatur di server; tool muncul sendiri setelah deploy.
 
 Yang perlu diketahui tim:
 

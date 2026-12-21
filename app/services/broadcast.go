@@ -274,7 +274,8 @@ func (s *BroadcastService) kumpulkan(ctx context.Context, q *queries.Querier, f 
 		if f.Lead.ChatHari > 0 {
 			sejak = now.Add(-time.Duration(f.Lead.ChatHari) * 24 * time.Hour)
 		}
-		k, err := q.BroadcastKandidatLead(ctx, f.Lead, sejak)
+		dari, sebelum := rentangMasukLead(f.Lead)
+		k, err := q.BroadcastKandidatLead(ctx, f.Lead, sejak, dari, sebelum)
 		if err != nil {
 			return hasil, err
 		}
@@ -348,6 +349,19 @@ func (s *BroadcastService) Pratinjau(ctx context.Context, f models.BroadcastFilt
 	return h.info, nil
 }
 
+// rentangMasukLead turns the WIB "lead masuk" dates into UTC bounds: from the
+// start of MasukDari up to (excluding) the day after MasukSampai. Zero values
+// mean no bound; dates are validated by validasiFilter.
+func rentangMasukLead(f models.BroadcastLeadFilter) (dari, sebelum time.Time) {
+	if t, err := time.ParseInLocation(time.DateOnly, f.MasukDari, wib); err == nil {
+		dari = t
+	}
+	if t, err := time.ParseInLocation(time.DateOnly, f.MasukSampai, wib); err == nil {
+		sebelum = t.AddDate(0, 0, 1)
+	}
+	return dari, sebelum
+}
+
 func validasiFilter(f models.BroadcastFilter) error {
 	if !f.Lead.Aktif && !f.Santri.Aktif && !f.Peserta.Aktif {
 		return broadcastInvalid("pilih minimal satu kelompok penerima")
@@ -359,6 +373,17 @@ func validasiFilter(f models.BroadcastFilter) error {
 	}
 	if f.Lead.ChatHari < 0 || f.Lead.ChatHari > 3650 {
 		return broadcastInvalid("batas hari chat terakhir tidak valid")
+	}
+	for _, d := range []string{f.Lead.MasukDari, f.Lead.MasukSampai} {
+		if d == "" {
+			continue
+		}
+		if _, err := time.ParseInLocation(time.DateOnly, d, wib); err != nil {
+			return broadcastInvalid("tanggal lead masuk harus berformat YYYY-MM-DD")
+		}
+	}
+	if f.Lead.MasukDari != "" && f.Lead.MasukSampai != "" && f.Lead.MasukSampai < f.Lead.MasukDari {
+		return broadcastInvalid("tanggal akhir lead masuk tidak boleh sebelum tanggal awal")
 	}
 	allowed := func(vals []string, ok map[string]bool, label string) error {
 		for _, v := range vals {

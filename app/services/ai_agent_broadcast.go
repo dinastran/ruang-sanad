@@ -56,6 +56,8 @@ var aiBroadcastFilterSchema = aiObjProp("Siapa penerimanya. Minimal satu kelompo
 		"label_ids":   aiArrProp("id label lead (referensi_broadcast.filter.label).", map[string]any{"type": "integer"}),
 		"gender":      aiEnumProp("L, P, atau kosong = semua.", "", "L", "P"),
 		"chat_hari":   aiIntProp("Hanya lead yang chat dalam N hari terakhir (0 = kapan saja).", 0, 3650),
+		"masuk_dari":   aiProp("string", "Hanya lead yang pertama masuk (chat pertama) mulai tanggal ini, YYYY-MM-DD WIB. Kosong = tanpa batas."),
+		"masuk_sampai": aiProp("string", "Hanya lead yang pertama masuk sampai tanggal ini (termasuk), YYYY-MM-DD WIB. Kosong = tanpa batas. Satu hari: isi sama dengan masuk_dari."),
 	}),
 	"santri": aiObjProp("Santri.", map[string]any{
 		"aktif":  aiProp("boolean", "true = sertakan santri."),
