@@ -10,7 +10,9 @@ export interface BroadcastRingkas {
 	ai: boolean; persetujuan: "" | "menunggu" | "ditolak"; rangkaian_id: number; langkah_ke: number; jeda_hari: number;
 }
 
-export interface LeadFilter { aktif: boolean; sumber_ids: number[]; program_ids: number[]; tahap: string[]; status: string[]; label_ids: number[]; gender: string; chat_hari: number }
+export interface LeadFilter { aktif: boolean; sumber_ids: number[]; program_ids: number[]; tahap: string[]; status: string[]; label_ids: number[]; gender: string; chat_hari: number;
+	/** Lead first came in (WIB), "YYYY-MM-DD", inclusive; empty = no bound. */
+	masuk_dari?: string; masuk_sampai?: string }
 export interface SantriFilter { aktif: boolean; status: string[]; gender: string }
 // ijazah: only participants marked lulus who have not been sent their private
 // certificate-data link (messages use {link_ijazah}); batch_id: one batch.
@@ -85,10 +87,16 @@ export function statusClass(s: string): string {
 
 export function filterKosong(): BroadcastFilter {
 	return {
-		lead: { aktif: true, sumber_ids: [], program_ids: [], tahap: [], status: ["open"], label_ids: [], gender: "", chat_hari: 0 },
+		lead: { aktif: true, sumber_ids: [], program_ids: [], tahap: [], status: ["open"], label_ids: [], gender: "", chat_hari: 0, masuk_dari: "", masuk_sampai: "" },
 		santri: { aktif: false, status: ["aktif"], gender: "" },
 		peserta: { aktif: false, program_ids: [] },
 	};
+}
+
+/** Today's date in WIB shifted by `geser` days, as "YYYY-MM-DD". */
+export function tanggalWIB(geser = 0): string {
+	const t = new Date(Date.now() + 7 * 3600_000 + geser * 86_400_000);
+	return t.toISOString().slice(0, 10);
 }
 
 /** Fills nulls a Go JSON encoder leaves for empty slices. */

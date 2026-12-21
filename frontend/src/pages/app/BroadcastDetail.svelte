@@ -7,7 +7,7 @@
 	import { getCSRFToken } from "@lib/utils/csrf";
 	import { STAGE_LABELS, STATUS_LABELS } from "@lib/leads";
 	import {
-		PENERIMA_STATUS, JENIS_LABEL, MEDIA_LABEL, SANTRI_STATUS, statusClass, rapikanFilter, labelStatus, kelasStatus,
+		PENERIMA_STATUS, JENIS_LABEL, MEDIA_LABEL, SANTRI_STATUS, statusClass, rapikanFilter, labelStatus, kelasStatus, tanggalWIB,
 		type BroadcastDetail, type Penerima, type Pengaturan, type Perangkat, type Referensi, type Pratinjau, type Opsi,
 	} from "@lib/broadcast";
 	import { ArrowLeft, Plus, Trash2, Users, Paperclip, Send, CalendarClock, Pause, Play, X, RotateCcw, Save, Bot, Check, ListOrdered } from "lucide-svelte";
@@ -156,6 +156,19 @@
 
 	const ukuran = (n: number) => (n >= 1 << 20 ? `${(n / (1 << 20)).toFixed(1)} MB` : `${Math.ceil(n / 1024)} KB`);
 	const opsi = (l: Opsi[] | null | undefined) => l ?? [];
+
+	// Quick ranges for "lead masuk" (WIB dates, inclusive).
+	const presetMasuk = [
+		{ label: "Hari ini", dari: 0, sampai: 0 },
+		{ label: "Kemarin", dari: -1, sampai: -1 },
+		{ label: "7 hari terakhir", dari: -6, sampai: 0 },
+	];
+	function pilihMasuk(dari: number, sampai: number) {
+		form.filter.lead.masuk_dari = tanggalWIB(dari);
+		form.filter.lead.masuk_sampai = tanggalWIB(sampai);
+	}
+	const masukAktif = (dari: number, sampai: number) =>
+		form.filter.lead.masuk_dari === tanggalWIB(dari) && form.filter.lead.masuk_sampai === tanggalWIB(sampai);
 	const n = (k: string) => b?.per_status?.[k] ?? 0;
 	let contohPesan = $derived(
 		(form.varian[0] ?? "").replaceAll("{nama}", "Fulan").replaceAll("{program}", "Tahsin Dasar").replaceAll("{link_ijazah}", `${location.origin}/ijazah/link-pribadi-peserta`) +
@@ -267,6 +280,18 @@
 								<div><label class={label} for="lc">Chat terakhir dalam (hari, 0 = kapan saja)</label>
 									<input id="lc" type="number" min="0" max="3650" class={input} bind:value={form.filter.lead.chat_hari} /></div>
 							</div>
+							<div><span class={label}>Tanggal lead masuk / chat pertama (WIB, kosong = kapan saja)</span>
+								<div class="flex flex-wrap gap-1.5">
+									{#each presetMasuk as p (p.label)}<button type="button" class={chip(masukAktif(p.dari, p.sampai))} onclick={() => pilihMasuk(p.dari, p.sampai)}>{p.label}</button>{/each}
+									{#if form.filter.lead.masuk_dari || form.filter.lead.masuk_sampai}<button type="button" class={chip(false)} onclick={() => { form.filter.lead.masuk_dari = ""; form.filter.lead.masuk_sampai = ""; }}>Hapus tanggal</button>{/if}
+								</div>
+								<div class="mt-2 grid gap-2 sm:grid-cols-2">
+									<div><label class={label} for="lmd">Dari</label>
+										<input id="lmd" type="date" class={input} max={form.filter.lead.masuk_sampai || undefined} bind:value={form.filter.lead.masuk_dari} /></div>
+									<div><label class={label} for="lms">Sampai</label>
+										<input id="lms" type="date" class={input} min={form.filter.lead.masuk_dari || undefined} bind:value={form.filter.lead.masuk_sampai} /></div>
+								</div>
+								<p class="mt-1 text-xs text-neutral-500">Satu hari saja: isi Dari dan Sampai dengan tanggal yang sama.</p></div>
 						</div>
 					{/if}
 				</div>
