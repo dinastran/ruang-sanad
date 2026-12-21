@@ -46,8 +46,28 @@ WHERE r.lead_id = ? ORDER BY r.created_at DESC, r.id DESC;
 SELECT * FROM leads WHERE phone = ? ORDER BY updated_at DESC, id DESC LIMIT 1;
 
 -- name: GetRegistrationSettings :one
-SELECT cs_wa_number, payment_expiry_hours, bank_manual_info, rekening_bank FROM crm_settings WHERE id = 1;
+SELECT cs_wa_number, payment_expiry_hours, bank_manual_info, rekening_bank,
+    notif_pendaftar_aktif, notif_pendaftar_template, notif_admin_aktif, notif_admin_nomor, notif_admin_template
+FROM crm_settings WHERE id = 1;
 
 -- name: UpdateRegistrationSettings :exec
-UPDATE crm_settings SET cs_wa_number = ?, payment_expiry_hours = ?, bank_manual_info = ?, rekening_bank = ?, updated_by = ?, updated_at = ?
+UPDATE crm_settings SET cs_wa_number = ?, payment_expiry_hours = ?, bank_manual_info = ?, rekening_bank = ?,
+    notif_pendaftar_aktif = ?, notif_pendaftar_template = ?, notif_admin_aktif = ?, notif_admin_nomor = ?, notif_admin_template = ?,
+    updated_by = ?, updated_at = ?
 WHERE id = 1;
+
+-- name: CountRecentLeadOutbox :one
+SELECT COUNT(*) FROM wa_outbox
+WHERE purpose = sqlc.arg(purpose) AND reference_type = 'lead' AND reference_id = sqlc.arg(lead_id)
+  AND created_at >= sqlc.arg(since) AND status != 'cancelled';
+
+-- name: ListLinkRegistrationsSince :many
+SELECT r.id, r.lead_id, r.payload, r.created_at,
+    ld.nama, ld.wa_name, ld.phone, ld.jenis_kelamin, ld.stage, ld.status,
+    CAST(COALESCE((SELECT o.status FROM wa_outbox o
+        WHERE o.purpose = 'registration_ack' AND o.reference_type = 'lead' AND o.reference_id = r.lead_id
+          AND o.created_at = r.created_at ORDER BY o.id DESC LIMIT 1), '') AS TEXT) AS notif_status
+FROM lead_registrations r JOIN leads ld ON ld.id = r.lead_id
+WHERE r.link_id = sqlc.arg(link_id) AND r.created_at >= sqlc.arg(since)
+ORDER BY r.created_at DESC, r.id DESC
+LIMIT 500;

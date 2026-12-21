@@ -37,6 +37,25 @@ func (q *Queries) BumpRegistrationStat(ctx context.Context, arg BumpRegistration
 	return err
 }
 
+const countRecentLeadOutbox = `-- name: CountRecentLeadOutbox :one
+SELECT COUNT(*) FROM wa_outbox
+WHERE purpose = ?1 AND reference_type = 'lead' AND reference_id = ?2
+  AND created_at >= ?3 AND status != 'cancelled'
+`
+
+type CountRecentLeadOutboxParams struct {
+	Purpose string
+	LeadID  sql.NullInt64
+	Since   time.Time
+}
+
+func (q *Queries) CountRecentLeadOutbox(ctx context.Context, arg CountRecentLeadOutboxParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countRecentLeadOutbox, arg.Purpose, arg.LeadID, arg.Since)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createLeadRegistration = `-- name: CreateLeadRegistration :one
 INSERT INTO lead_registrations (lead_id, link_id, ref, payload, ip, user_agent, created_at)
 VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -296,14 +315,21 @@ func (q *Queries) GetRegistrationLinkBySlug(ctx context.Context, slug string) (R
 }
 
 const getRegistrationSettings = `-- name: GetRegistrationSettings :one
-SELECT cs_wa_number, payment_expiry_hours, bank_manual_info, rekening_bank FROM crm_settings WHERE id = 1
+SELECT cs_wa_number, payment_expiry_hours, bank_manual_info, rekening_bank,
+    notif_pendaftar_aktif, notif_pendaftar_template, notif_admin_aktif, notif_admin_nomor, notif_admin_template
+FROM crm_settings WHERE id = 1
 `
 
 type GetRegistrationSettingsRow struct {
-	CsWaNumber         string
-	PaymentExpiryHours int64
-	BankManualInfo     string
-	RekeningBank       string
+	CsWaNumber             string
+	PaymentExpiryHours     int64
+	BankManualInfo         string
+	RekeningBank           string
+	NotifPendaftarAktif    int64
+	NotifPendaftarTemplate string
+	NotifAdminAktif        int64
+	NotifAdminNomor        string
+	NotifAdminTemplate     string
 }
 
 func (q *Queries) GetRegistrationSettings(ctx context.Context) (GetRegistrationSettingsRow, error) {
@@ -314,6 +340,11 @@ func (q *Queries) GetRegistrationSettings(ctx context.Context) (GetRegistrationS
 		&i.PaymentExpiryHours,
 		&i.BankManualInfo,
 		&i.RekeningBank,
+		&i.NotifPendaftarAktif,
+		&i.NotifPendaftarTemplate,
+		&i.NotifAdminAktif,
+		&i.NotifAdminNomor,
+		&i.NotifAdminTemplate,
 	)
 	return i, err
 }
@@ -359,6 +390,72 @@ func (q *Queries) ListLeadRegistrationsByLead(ctx context.Context, leadID int64)
 			&i.LinkJudul,
 			&i.LinkSlug,
 			&i.LinkMode,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLinkRegistrationsSince = `-- name: ListLinkRegistrationsSince :many
+SELECT r.id, r.lead_id, r.payload, r.created_at,
+    ld.nama, ld.wa_name, ld.phone, ld.jenis_kelamin, ld.stage, ld.status,
+    CAST(COALESCE((SELECT o.status FROM wa_outbox o
+        WHERE o.purpose = 'registration_ack' AND o.reference_type = 'lead' AND o.reference_id = r.lead_id
+          AND o.created_at = r.created_at ORDER BY o.id DESC LIMIT 1), '') AS TEXT) AS notif_status
+FROM lead_registrations r JOIN leads ld ON ld.id = r.lead_id
+WHERE r.link_id = ?1 AND r.created_at >= ?2
+ORDER BY r.created_at DESC, r.id DESC
+LIMIT 500
+`
+
+type ListLinkRegistrationsSinceParams struct {
+	LinkID int64
+	Since  time.Time
+}
+
+type ListLinkRegistrationsSinceRow struct {
+	ID           int64
+	LeadID       int64
+	Payload      string
+	CreatedAt    time.Time
+	Nama         string
+	WaName       string
+	Phone        string
+	JenisKelamin string
+	Stage        string
+	Status       string
+	NotifStatus  string
+}
+
+func (q *Queries) ListLinkRegistrationsSince(ctx context.Context, arg ListLinkRegistrationsSinceParams) ([]ListLinkRegistrationsSinceRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLinkRegistrationsSince, arg.LinkID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListLinkRegistrationsSinceRow
+	for rows.Next() {
+		var i ListLinkRegistrationsSinceRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.LeadID,
+			&i.Payload,
+			&i.CreatedAt,
+			&i.Nama,
+			&i.WaName,
+			&i.Phone,
+			&i.JenisKelamin,
+			&i.Stage,
+			&i.Status,
+			&i.NotifStatus,
 		); err != nil {
 			return nil, err
 		}
@@ -514,17 +611,24 @@ func (q *Queries) UpdateRegistrationLink(ctx context.Context, arg UpdateRegistra
 }
 
 const updateRegistrationSettings = `-- name: UpdateRegistrationSettings :exec
-UPDATE crm_settings SET cs_wa_number = ?, payment_expiry_hours = ?, bank_manual_info = ?, rekening_bank = ?, updated_by = ?, updated_at = ?
+UPDATE crm_settings SET cs_wa_number = ?, payment_expiry_hours = ?, bank_manual_info = ?, rekening_bank = ?,
+    notif_pendaftar_aktif = ?, notif_pendaftar_template = ?, notif_admin_aktif = ?, notif_admin_nomor = ?, notif_admin_template = ?,
+    updated_by = ?, updated_at = ?
 WHERE id = 1
 `
 
 type UpdateRegistrationSettingsParams struct {
-	CsWaNumber         string
-	PaymentExpiryHours int64
-	BankManualInfo     string
-	RekeningBank       string
-	UpdatedBy          sql.NullInt64
-	UpdatedAt          time.Time
+	CsWaNumber             string
+	PaymentExpiryHours     int64
+	BankManualInfo         string
+	RekeningBank           string
+	NotifPendaftarAktif    int64
+	NotifPendaftarTemplate string
+	NotifAdminAktif        int64
+	NotifAdminNomor        string
+	NotifAdminTemplate     string
+	UpdatedBy              sql.NullInt64
+	UpdatedAt              time.Time
 }
 
 func (q *Queries) UpdateRegistrationSettings(ctx context.Context, arg UpdateRegistrationSettingsParams) error {
@@ -533,6 +637,11 @@ func (q *Queries) UpdateRegistrationSettings(ctx context.Context, arg UpdateRegi
 		arg.PaymentExpiryHours,
 		arg.BankManualInfo,
 		arg.RekeningBank,
+		arg.NotifPendaftarAktif,
+		arg.NotifPendaftarTemplate,
+		arg.NotifAdminAktif,
+		arg.NotifAdminNomor,
+		arg.NotifAdminTemplate,
 		arg.UpdatedBy,
 		arg.UpdatedAt,
 	)

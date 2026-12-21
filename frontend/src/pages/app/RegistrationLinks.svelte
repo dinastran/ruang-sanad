@@ -3,10 +3,14 @@
 	import AppLayout from "@layouts/AppLayout.svelte";
 	import type { Flash, User } from "@lib/types";
 	import LinkForm, { type LinkRow, type MetaPixelInfo, type Option } from "@components/registration/LinkForm.svelte";
-	import { ArrowLeft, Check, Copy, ExternalLink, Link2, Pencil, Plus, Settings } from "lucide-svelte";
+	import PendaftarPanel from "@components/registration/PendaftarPanel.svelte";
+	import { ArrowLeft, Check, ChevronDown, Copy, ExternalLink, Link2, Pencil, Plus, Settings } from "lucide-svelte";
 
 	interface Rekening { bank: string; no_rekening: string; atas_nama: string }
-	interface Settings { cs_wa_number: string; payment_expiry_hours: number; bank_manual_info: string; rekening?: Rekening[] }
+	interface Settings {
+		cs_wa_number: string; payment_expiry_hours: number; bank_manual_info: string; rekening?: Rekening[];
+		notif_pendaftar_aktif: boolean; notif_pendaftar_template: string; notif_admin_aktif: boolean; notif_admin_nomor: string; notif_admin_template: string;
+	}
 	interface Props { user?: User; links: LinkRow[]; programs: Option[]; sources: Option[]; settings: Settings; base_url: string; meta_pixel?: MetaPixelInfo; flash?: Flash }
 	let props: Props = $props();
 	let links = $derived(props.links ?? []);
@@ -18,6 +22,7 @@
 	if (settings.rekening.length === 0) settings.rekening.push({ bank: "", no_rekening: "", atas_nama: "" });
 	let menyimpan = $state(false);
 	let disalin = $state(0);
+	let lihat = $state(0);
 
 	const url = (l: LinkRow) => `${props.base_url}/daftar/${l.slug}`;
 	const pct = (a = 0, b = 0) => (b > 0 ? Math.round((a / b) * 100) + "%" : "–");
@@ -91,6 +96,25 @@
 				<label class={lbl + " sm:col-span-2"}>Catatan transfer (opsional)<textarea class={field + " mt-1 h-auto py-2"} rows="2" bind:value={settings.bank_manual_info} placeholder="mis. Konfirmasi otomatis setelah bukti diunggah"></textarea>
 					<span class="mt-1 block font-normal text-neutral-400">Ditampilkan kecil di bawah kartu rekening. Bila tidak ada rekening terisi, teks ini yang ditampilkan.</span>
 				</label>
+				<fieldset class="space-y-3 border-t border-neutral-200/80 pt-3 sm:col-span-2 dark:border-white/[0.07]">
+					<legend class="sr-only">Notifikasi WhatsApp</legend>
+					<div>
+						<p class="text-sm font-semibold text-neutral-900 dark:text-white">Notifikasi WhatsApp saat form diisi</p>
+						<p class="mt-0.5 text-xs text-neutral-500">Dikirim dari nomor CS lewat bridge CS AI, antre bersama follow-up (±1 pesan/menit). Variabel: <code>{"{nama}"}</code> <code>{"{program}"}</code> <code>{"{jadwal_baris}"}</code> <code>{"{ref}"}</code> <code>{"{link}"}</code> <code>{"{wa}"}</code> <code>{"{gender}"}</code> <code>{"{url_lead}"}</code> <code>{"{isi_ulang}"}</code></p>
+					</div>
+					<div class="grid gap-3 lg:grid-cols-2">
+						<div class="space-y-2 rounded-lg border border-neutral-200 p-3 dark:border-white/10">
+							<label class="flex items-center gap-2 text-sm font-medium text-neutral-800 dark:text-neutral-200"><input type="checkbox" class="accent-brand-700" bind:checked={settings.notif_pendaftar_aktif} /> Konfirmasi ke pendaftar</label>
+							<p class="text-xs text-neutral-500">Maksimal sekali per 24 jam per orang. Tidak dikirim ke lead berstatus "jangan hubungi".</p>
+							<textarea class={field + " h-auto py-2 font-mono text-xs leading-relaxed"} rows="7" maxlength="800" bind:value={settings.notif_pendaftar_template} disabled={!settings.notif_pendaftar_aktif} aria-label="Pesan ke pendaftar"></textarea>
+						</div>
+						<div class="space-y-2 rounded-lg border border-neutral-200 p-3 dark:border-white/10">
+							<label class="flex items-center gap-2 text-sm font-medium text-neutral-800 dark:text-neutral-200"><input type="checkbox" class="accent-brand-700" bind:checked={settings.notif_admin_aktif} /> Pemberitahuan ke admin</label>
+							<label class={lbl}>Nomor admin (pisahkan dengan koma, maks. 5)<input class={field + " mt-1 font-mono"} bind:value={settings.notif_admin_nomor} disabled={!settings.notif_admin_aktif} placeholder="628983878621" /></label>
+							<textarea class={field + " h-auto py-2 font-mono text-xs leading-relaxed"} rows="7" maxlength="800" bind:value={settings.notif_admin_template} disabled={!settings.notif_admin_aktif} aria-label="Pesan ke admin"></textarea>
+						</div>
+					</div>
+				</fieldset>
 				<div class="flex justify-end sm:col-span-2"><button type="submit" class={btnPrimary} disabled={menyimpan}>Simpan pengaturan</button></div>
 			</form>
 		{/if}
@@ -127,7 +151,9 @@
 								<td class="px-3 py-3 text-neutral-700 dark:text-neutral-300">{modeLabel[l.mode]}{l.mode !== "wa" && l.after_submit === "bayar" ? " → bayar" : ""}</td>
 								<td class="px-3 py-3 tabular-nums text-neutral-700 dark:text-neutral-300">{l.harga_label}</td>
 								<td class="px-3 py-3 text-right tabular-nums">{l.klik ?? 0}</td>
-								<td class="px-3 py-3 text-right tabular-nums">{l.submit ?? 0}</td>
+								<td class="px-3 py-3 text-right tabular-nums">
+									<button type="button" class="inline-flex items-center gap-0.5 rounded px-1 font-medium text-brand-700 underline decoration-dotted underline-offset-4 hover:decoration-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 dark:text-gold-400" aria-expanded={lihat === l.id} onclick={() => (lihat = lihat === l.id ? 0 : l.id)} title="Lihat siapa saja yang mengisi form">{l.submit ?? 0}<ChevronDown size={13} class="transition-transform {lihat === l.id ? 'rotate-180' : ''}" /></button>
+								</td>
 								<td class="px-3 py-3 text-right tabular-nums">{l.bayar ?? 0}</td>
 								<td class="px-3 py-3 text-right tabular-nums font-medium text-neutral-900 dark:text-white">{pct(l.submit, l.klik)}</td>
 								<td class="px-3 py-3">
@@ -138,10 +164,13 @@
 									</div>
 								</td>
 							</tr>
+							{#if lihat === l.id}
+								<tr><td colspan="8" class="p-0"><PendaftarPanel linkId={l.id} judul={l.judul} onclose={() => (lihat = 0)} /></td></tr>
+							{/if}
 						{/each}
 					</tbody>
 				</table>
-				<p class="border-t border-neutral-100 px-4 py-2 text-xs text-neutral-500 dark:border-white/[0.05]">Angka 30 hari terakhir. Konversi = daftar ÷ klik.</p>
+				<p class="border-t border-neutral-100 px-4 py-2 text-xs text-neutral-500 dark:border-white/[0.05]">Angka 30 hari terakhir. Konversi = daftar ÷ klik. Klik angka Daftar untuk melihat siapa saja pendaftarnya.</p>
 			</div>
 		{/if}
 	</div>

@@ -77,6 +77,23 @@ func (h *RegistrationLinkHandler) Update(c *fiber.Ctx) error {
 	return h.done(c, h.reg.UpdateLink(c.UserContext(), id, req), "Link pendaftaran diperbarui")
 }
 
+// Pendaftar returns, as JSON, who submitted a link's form in the last 30 days.
+func (h *RegistrationLinkHandler) Pendaftar(c *fiber.Ctx) error {
+	id, err := strconv.ParseInt(c.Params("lid"), 10, 64)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "link tidak ditemukan"})
+	}
+	list, err := h.reg.ListLinkRegistrations(c.UserContext(), id)
+	if errors.Is(err, services.ErrLinkTidakAktif) {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "link tidak ditemukan"})
+	}
+	if err != nil {
+		return err
+	}
+	c.Set(fiber.HeaderCacheControl, "private, no-store")
+	return c.JSON(list)
+}
+
 func (h *RegistrationLinkHandler) SaveSettings(c *fiber.Ctx) error {
 	var req models.RegistrationSettings
 	if c.BodyParser(&req) != nil {

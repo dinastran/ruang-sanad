@@ -314,10 +314,23 @@ func (s *RegistrationService) Submit(ctx context.Context, slug string, raw model
 		payload.FormToken, payload.Honeypot = "", ""
 		body, _ := json.Marshal(payload)
 		ref := newRegistrationRef()
+		earlier, err := q.ListLeadRegistrationsByLead(ctx, l.ID)
+		if err != nil {
+			return err
+		}
 		if _, err := q.CreateLeadRegistration(ctx, queries.CreateLeadRegistrationParams{
 			LeadID: l.ID, LinkID: link.ID, Ref: ref, Payload: string(body),
 			Ip: truncateRunes(meta.IP, 64), UserAgent: truncateRunes(meta.UserAgent, 300), CreatedAt: now,
 		}); err != nil {
+			return err
+		}
+		notif, err := q.GetRegistrationSettings(ctx)
+		if err != nil {
+			return err
+		}
+		if err := s.queueRegistrationNotices(ctx, q, notif, registrationNotice{
+			lead: l, link: link, program: prog.Nama, jadwal: in.jadwalLabel, isiUlang: len(earlier) > 0,
+		}, now); err != nil {
 			return err
 		}
 		if res.Next == "bayar" {

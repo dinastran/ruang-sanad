@@ -147,6 +147,11 @@ func (s *LeadService) ingestOne(ctx context.Context, ev models.LeadIngestEvent) 
 	if err != nil {
 		return false, err
 	}
+	// The admin notice of a form submit goes from the CS number to staff,
+	// not to a prospect: its echo must not create or touch a lead.
+	if ev.Type == "message.out" && data.Purpose == OutboxPurposeRegistrationAdmin {
+		return false, nil
+	}
 	duplicate := false
 	err = s.withTx(ctx, func(q *queries.Querier) error {
 		n, err := q.LeadEventExists(ctx, ev.EventID)

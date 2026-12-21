@@ -36,6 +36,7 @@ func TestRegistrationLinkAdmin(t *testing.T) {
 	app.Get("/app/leads/link-pendaftaran", asUser(h.Index))
 	app.Post("/app/leads/link-pendaftaran", asUser(h.Create))
 	app.Get("/app/leads/:id/payments/:pid/bukti", asUser(h.Bukti))
+	app.Get("/app/leads/link-pendaftaran/:lid/pendaftar", asUser(h.Pendaftar))
 
 	req := httptest.NewRequest("GET", "/app/leads/link-pendaftaran", nil)
 	resp, err := app.Test(req, -1)
@@ -54,6 +55,15 @@ func TestRegistrationLinkAdmin(t *testing.T) {
 	var n int
 	require.NoError(t, f.db.QueryRow(`SELECT COUNT(*) FROM registration_links WHERE slug = 'tahsin-2'`).Scan(&n))
 	require.Equal(t, 1, n)
+
+	var linkID int64
+	require.NoError(t, f.db.QueryRow(`SELECT id FROM registration_links WHERE slug = 'tahsin-2'`).Scan(&linkID))
+	resp, err = app.Test(httptest.NewRequest("GET", "/app/leads/link-pendaftaran/"+itoaTest(linkID)+"/pendaftar", nil), -1)
+	require.NoError(t, err)
+	require.Equal(t, fiber.StatusOK, resp.StatusCode)
+	resp, err = app.Test(httptest.NewRequest("GET", "/app/leads/link-pendaftaran/99999/pendaftar", nil), -1)
+	require.NoError(t, err)
+	require.Equal(t, fiber.StatusNotFound, resp.StatusCode)
 
 	// Bukti: payment of another lead → 404, never a file path from input.
 	_, err = f.db.Exec(`INSERT INTO leads (id, wa_chat_id, phone, created_at, updated_at) VALUES (50, 'a@s.whatsapp.net', '6280000000001', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),

@@ -66,7 +66,10 @@ func (s *RegistrationService) Settings(ctx context.Context) (models.Registration
 	if err != nil {
 		return models.RegistrationSettings{}, err
 	}
-	out := models.RegistrationSettings{CsWaNumber: r.CsWaNumber, PaymentExpiryHours: r.PaymentExpiryHours, BankManualInfo: r.BankManualInfo}
+	out := models.RegistrationSettings{CsWaNumber: r.CsWaNumber, PaymentExpiryHours: r.PaymentExpiryHours, BankManualInfo: r.BankManualInfo,
+		NotifPendaftarAktif: r.NotifPendaftarAktif == 1, NotifPendaftarTemplate: orDefault(r.NotifPendaftarTemplate, DefaultNotifPendaftar),
+		NotifAdminAktif: r.NotifAdminAktif == 1, NotifAdminNomor: r.NotifAdminNomor,
+		NotifAdminTemplate: orDefault(r.NotifAdminTemplate, DefaultNotifAdmin)}
 	// Before structured accounts are saved, prefill them from the old text.
 	out.Rekening = rekeningEfektif(r.RekeningBank, r.BankManualInfo)
 	if out.Rekening == nil {
@@ -90,6 +93,21 @@ func (s *RegistrationService) SaveSettings(ctx context.Context, in models.Regist
 	if err != nil {
 		return err
 	}
+	adminNomor, err := parseAdminNumbers(in.NotifAdminNomor)
+	if err != nil {
+		return err
+	}
+	if in.NotifAdminAktif && len(adminNomor) == 0 {
+		return errors.New("isi minimal satu nomor admin untuk notifikasi, atau matikan notifikasi admin")
+	}
+	tplPendaftar, err := normalizeNotifTemplate(in.NotifPendaftarTemplate, DefaultNotifPendaftar, "Pesan ke pendaftar")
+	if err != nil {
+		return err
+	}
+	tplAdmin, err := normalizeNotifTemplate(in.NotifAdminTemplate, DefaultNotifAdmin, "Pesan ke admin")
+	if err != nil {
+		return err
+	}
 	rekeningJSON := ""
 	if len(rekening) > 0 {
 		b, _ := json.Marshal(rekening)
@@ -97,8 +115,11 @@ func (s *RegistrationService) SaveSettings(ctx context.Context, in models.Regist
 	}
 	return s.querier.UpdateRegistrationSettings(ctx, queries.UpdateRegistrationSettingsParams{
 		CsWaNumber: in.CsWaNumber, PaymentExpiryHours: in.PaymentExpiryHours, RekeningBank: rekeningJSON,
-		BankManualInfo: truncateRunes(strings.TrimSpace(in.BankManualInfo), 1000),
-		UpdatedBy:      sql.NullInt64{Int64: actorID, Valid: actorID > 0}, UpdatedAt: s.nowUTC(),
+		BankManualInfo:      truncateRunes(strings.TrimSpace(in.BankManualInfo), 1000),
+		NotifPendaftarAktif: boolInt(in.NotifPendaftarAktif), NotifPendaftarTemplate: tplPendaftar,
+		NotifAdminAktif: boolInt(in.NotifAdminAktif), NotifAdminNomor: strings.Join(adminNomor, ","),
+		NotifAdminTemplate: tplAdmin,
+		UpdatedBy:          sql.NullInt64{Int64: actorID, Valid: actorID > 0}, UpdatedAt: s.nowUTC(),
 	})
 }
 
