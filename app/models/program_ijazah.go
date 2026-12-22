@@ -63,4 +63,87 @@ type ProgramIjazahPublik struct {
 	AdaFoto              bool   `json:"ada_foto"`
 	FotoVersi            int64  `json:"foto_versi"`
 	NamaIjazah           string `json:"nama_ijazah"`
+	// Unduhan: certificates ready to download (approved data and complete
+	// teacher data), else empty.
+	Unduhan []ProgramIjazahUnduhan `json:"unduhan"`
+}
+
+// Certificates printed for every participant who passed.
+const (
+	IjazahJenisSamai = "samai"
+	IjazahJenisIWQ   = "iwq"
+)
+
+// ProgramIjazahGuru is the teacher (mujiz) printed on one kind of certificate
+// of one batch.
+type ProgramIjazahGuru struct {
+	ProgramID int64  `json:"-"`
+	BatchID   int64  `json:"-"`
+	Jenis     string `json:"jenis"`
+	Nama      string `json:"nama"`
+	NamaArab  string `json:"nama_arab"`
+	FotoPath  string `json:"-"`
+	TTDPath   string `json:"-"`
+	Tanggal   string `json:"tanggal"` // YYYY-MM-DD
+	UpdatedAt string `json:"-"`
+	// Filled by the service.
+	Label     string   `json:"label"`
+	PerluFoto bool     `json:"perlu_foto"`
+	AdaFoto   bool     `json:"ada_foto"`
+	AdaTTD    bool     `json:"ada_ttd"`
+	Versi     int64    `json:"versi"` // cache-busting for the image URLs
+	Lengkap   bool     `json:"lengkap"`
+	Kurang    []string `json:"kurang"` // what is still missing, for the admin
+}
+
+// ProgramIjazahGuruBatch is the teacher section of one batch.
+type ProgramIjazahGuruBatch struct {
+	Ijazah []ProgramIjazahGuru `json:"ijazah"`
+	// SalinDari: the batch whose teachers can be copied here ("" = none).
+	SalinDari string `json:"salin_dari"`
+}
+
+// ProgramIjazahUnduhan is one certificate a participant can download.
+type ProgramIjazahUnduhan struct {
+	Jenis string `json:"jenis"`
+	Label string `json:"label"`
+}
+
+// ProgramIjazahBatch is one batch on the Ijazah Program page.
+type ProgramIjazahBatch struct {
+	ID         int64  `json:"id"`
+	Nama       string `json:"nama"`
+	Mulai      string `json:"mulai"`
+	Lulus      int64  `json:"lulus"`
+	PerluDicek int64  `json:"perlu_dicek"`
+	Disetujui  int64  `json:"disetujui"`
+	GuruSiap   bool   `json:"guru_siap"`
+}
+
+// ProgramIjazahRingkas is one short program with its batches.
+type ProgramIjazahRingkas struct {
+	ID    int64                `json:"id"`
+	Nama  string               `json:"nama"`
+	Batch []ProgramIjazahBatch `json:"batch"`
+}
+
+// ProgramIjazahPesertaLulus is a participant on the Ijazah Program page.
+// It carries no phone number or order details on purpose: admin_kelas may
+// open that page but not the CRM.
+type ProgramIjazahPesertaLulus struct {
+	OrderID int64          `json:"order_id"`
+	OrderNo string         `json:"order_no"`
+	Nama    string         `json:"nama"`
+	Ijazah  *ProgramIjazah `json:"ijazah"`
+}
+
+// ProgramIjazahHalaman is the Ijazah Program page of one batch.
+type ProgramIjazahHalaman struct {
+	ID        int64                       `json:"id"`
+	Nama      string                      `json:"nama"`
+	Batches   []ProgramIjazahBatch        `json:"batches"`
+	BatchID   int64                       `json:"batch_id"`
+	BatchNama string                      `json:"batch_nama"`
+	Peserta   []ProgramIjazahPesertaLulus `json:"peserta"`
+	Guru      ProgramIjazahGuruBatch      `json:"guru"`
 }

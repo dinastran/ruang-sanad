@@ -50,6 +50,7 @@
 		BadgeDollarSign,
 		Activity,
 		ListTodo,
+		ScrollText,
 } from "lucide-svelte";
 	import DarkModeToggle from "@components/DarkModeToggle.svelte";
 	import Logo from "@components/Logo.svelte";
@@ -135,6 +136,7 @@
 		{ href: "/app/kelas", label: "Kelas", group: "kelas", category: "Akademik", show: isAdminKelas, icon: BookOpen },
 		{ href: "/app/kelas/tindak-lanjut-alpa", label: "Tindak Lanjut Alpa", group: "tindak-lanjut-alpa", category: "Akademik", show: isAdminKelas, icon: PhoneCall, badge: jumlahAlpa },
 		{ href: "/app/jadwal-penawaran", label: "Jadwal Penawaran", group: "jadwal-penawaran", category: "Akademik", show: isCS || isAdminKelas, icon: CalendarClock },
+		{ href: "/app/ijazah-program", label: "Ijazah Program", group: "ijazah-program", category: "Akademik", show: isCS || isAdminKelas, icon: ScrollText },
 		{ href: "/app/sapa-mahasantri", label: "Sapa Mahasantri", group: "sapa-mahasantri", category: "Akademik", show: isAdminKelas, icon: MessageCircleHeart },
 		// Fase 5: riayah ditangani Admin Kelas; guru tidak punya menu riayah (G-01).
 		{ href: "/app/riayah", label: "Riayah Santri", group: "guru-riayah", category: "Akademik", show: isAdminKelas, icon: HeartHandshake },
@@ -233,6 +235,7 @@
 		if (path.startsWith("/app/kelas/todo")) return "todo-admin-kelas";
 		if (path.startsWith("/app/kelas")) return "kelas";
 		if (path.startsWith("/app/jadwal-penawaran")) return "jadwal-penawaran";
+		if (path.startsWith("/app/ijazah-program")) return "ijazah-program";
 		if (path.startsWith("/app/sapa-mahasantri")) return "sapa-mahasantri";
 		if (path.startsWith("/app/laporan/keuangan")) return "laporan-keuangan";
 		if (path.startsWith("/app/keuangan/tagihan")) return "tagihan";

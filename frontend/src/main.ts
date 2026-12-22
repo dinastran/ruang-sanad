@@ -17,6 +17,8 @@ const PAGE_TITLES: Record<string, string> = {
 	"auth/Login": "Masuk",
 	"app/LeadPrograms": "Program CRM",
 	"app/LeadProgramDetail": "Program CRM",
+	"app/IjazahPrograms": "Ijazah Program",
+	"app/IjazahProgramDetail": "Ijazah Program",
 	"public/HadirProgram": "Absensi",
 	"public/IjazahProgram": "Data Ijazah",
 	"oauth/Authorize": "Hubungkan Aplikasi AI",

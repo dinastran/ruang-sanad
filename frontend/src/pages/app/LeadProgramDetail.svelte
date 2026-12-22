@@ -6,6 +6,7 @@
 	import { getCSRFToken } from "@lib/utils/csrf";
 	import { fmt } from "@components/lead-dashboard/types";
 	import ProgramIjazah, { type Ijazah } from "@components/program/ProgramIjazah.svelte";
+	import IjazahGuru, { type GuruBatchIjazah } from "@components/program/IjazahGuru.svelte";
 	import { cocokPeserta } from "@lib/utils/cariPeserta";
 	import { ArrowLeft, Search, Check, Copy, ExternalLink, FileImage, Pencil, Plus, Trash2, TriangleAlert, UserRoundPlus, Video } from "lucide-svelte";
 
@@ -38,6 +39,7 @@
 		batches?: Batch[];
 		batch_id?: number;
 		menunggu_verifikasi?: Menunggu[];
+		ijazah_guru?: GuruBatchIjazah;
 		ijazah_broadcast_id?: number;
 		ijazah_broadcast_siap?: boolean;
 		sources: { id: number; nama: string; is_aktif: boolean }[];
@@ -130,6 +132,8 @@
 	$effect.pre(() => {
 		hadir = Object.fromEntries(peserta.flatMap((p) => p.hadir.map((sid) => [`${p.order_id}:${sid}`, true])));
 	});
+	let ijazahBase = $derived(`/app/leads/program/${program.id}/ijazah`);
+	let ijazahGuru = $derived<GuruBatchIjazah>(props.ijazah_guru ?? { ijazah: [], salin_dari: "" });
 	const totalHadir = (p: Peserta) => sesi.filter((s) => hadir[`${p.order_id}:${s.id}`]).length;
 	const hadirSesi = (s: Sesi) => peserta.filter((p) => hadir[`${p.order_id}:${s.id}`]).length;
 	async function toggleHadir(p: Peserta, s: Sesi) {
@@ -535,7 +539,10 @@
 			</section>
 
 			{#if peserta.length}
-				<ProgramIjazah programId={program.id} programNama={program.nama} batchNama={batchAktif?.nama ?? ""} {batchID} {peserta} canEdit={props.can_edit}
+				{#if props.can_edit && ijazahGuru.ijazah.length}
+					<IjazahGuru base={ijazahBase} {batchID} batchNama={batchAktif?.nama ?? ""} guru={ijazahGuru} lulusDisetujui={peserta.filter((p) => p.ijazah?.status === "disetujui").length} />
+				{/if}
+				<ProgramIjazah base={ijazahBase} guru={ijazahGuru} programNama={program.nama} batchNama={batchAktif?.nama ?? ""} {batchID} {peserta} canEdit={props.can_edit}
 					broadcastId={props.ijazah_broadcast_id ?? 0} broadcastSiap={props.ijazah_broadcast_siap ?? false} />
 			{/if}
 		{:else}

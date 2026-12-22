@@ -169,6 +169,9 @@ func normalisasiIjazah(d *models.ProgramIjazahData, jkTercatat string) error {
 	if err := cekNamaArab(d.NamaArab); err != nil {
 		return err
 	}
+	if err := cekHurufIjazah(d.NamaLengkap+" "+d.NamaAyah, d.NamaArab); err != nil {
+		return err
+	}
 	if !d.Konfirmasi {
 		return ijazahErr("Centang \"Data sudah benar\" setelah memeriksa pratinjau")
 	}
@@ -680,6 +683,9 @@ func (s *ProgramIjazahService) Publik(ctx context.Context, token string) (*model
 	}
 	if out.Data.JenisKelamin == "" {
 		out.Data.JenisKelamin = p.JenisKelamin
+	}
+	if out.Unduhan, err = s.unduhan(ctx, x, p.BatchID); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
