@@ -43,7 +43,7 @@ func (h *ProgramIjazahHandler) done(c *fiber.Ctx, pid int64, err error, success 
 	} else {
 		h.store.Flash(c, "success", success)
 	}
-	return h.inertiaService.Redirect(c, leadProgramBatchPath(c, pid))
+	return h.inertiaService.Redirect(c, ijazahBatchPath(c, pid))
 }
 
 func (h *ProgramIjazahHandler) ids(c *fiber.Ctx) (int64, int64, error) {

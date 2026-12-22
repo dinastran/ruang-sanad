@@ -321,6 +321,7 @@ func main() {
 		RegistrationLinks:           handlers.NewRegistrationLinkHandler(registrationService, sessionStore, inertiaService),
 		XenditWebhook:               handlers.NewXenditWebhookHandler(registrationService, cfg.XenditCallbackToken),
 		ProgramIjazah:               handlers.NewProgramIjazahHandler(programIjazahService, sessionStore, inertiaService),
+		IjazahCetak:                 handlers.NewIjazahCetakHandler(programIjazahService, sessionStore, inertiaService),
 		LeadPrograms:                handlers.NewLeadProgramHandler(leadService, leadProgramService, productCRMService, sessionStore, inertiaService, routes.LeadSourceEditorRoles),
 		ProgramKelas:                handlers.NewProgramKelasHandler(leadProgramService, sessionStore, inertiaService),
 		LeadClosing:                 handlers.NewLeadClosingHandler(leadService, sessionStore, inertiaService),

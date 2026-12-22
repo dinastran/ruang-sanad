@@ -201,6 +201,14 @@ var (
 		Message:     "Terlalu banyak percobaan, coba lagi beberapa menit lagi",
 	})
 
+	// IjazahUnduhRateLimit: certificate PDF downloads (private link), 60 per
+	// 10 minutes per IP. Each one is rendered on request.
+	IjazahUnduhRateLimit = NewRateLimiter(RateLimiterConfig{
+		MaxRequests: 60,
+		Window:      10 * time.Minute,
+		Message:     "Terlalu banyak unduhan, coba lagi beberapa menit lagi",
+	})
+
 	// DaftarRateLimit: public registration form submits, 20 per 10 minutes
 	// per client IP (behind the proxy). Generous because mobile carriers put
 	// many people behind one IP (CGNAT); the per-number limit (3/hour) and

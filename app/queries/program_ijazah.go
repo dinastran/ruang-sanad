@@ -166,6 +166,7 @@ type ProgramIjazahPeserta struct {
 	OrderAktif  bool
 	ProgramNama string
 	ProdukID    int64
+	BatchID     int64 // product batch of the order (0 = none)
 	BatchNama   string
 	// JenisKelamin recorded by staff: the class assignment, else the lead.
 	JenisKelamin string
@@ -176,6 +177,8 @@ func (q *Queries) GetProgramIjazahPeserta(ctx context.Context, programID, orderI
 	var aktif int64
 	err := q.db.QueryRowContext(ctx, `SELECT o.nama_pembeli, o.no_wa, COALESCE(o.order_no, ''), CASE WHEN o.status = 'aktif' THEN 1 ELSE 0 END,
 	   lp.nama, COALESCE(lp.produk_id, 0),
+	   COALESCE((SELECT it.produk_batch_id FROM product_order_items it
+	      WHERE it.order_id = o.id AND it.produk_id = lp.produk_id ORDER BY it.id LIMIT 1), 0),
 	   COALESCE((SELECT b.nama FROM product_order_items it JOIN produk_batch b ON b.id = it.produk_batch_id
 	      WHERE it.order_id = o.id AND it.produk_id = lp.produk_id ORDER BY it.id LIMIT 1), ''),
 	   COALESCE(NULLIF((SELECT k.jenis_kelamin FROM program_peserta_kelas k WHERE k.program_id = lp.id AND k.order_id = o.id), ''),
@@ -183,7 +186,7 @@ func (q *Queries) GetProgramIjazahPeserta(ctx context.Context, programID, orderI
 	 FROM product_orders o JOIN lead_programs lp ON lp.id = ?
 	 LEFT JOIN leads l ON l.id = o.lead_id
 	 WHERE o.id = ?`, programID, orderID).
-		Scan(&p.Nama, &p.NoWA, &p.OrderNo, &aktif, &p.ProgramNama, &p.ProdukID, &p.BatchNama, &p.JenisKelamin)
+		Scan(&p.Nama, &p.NoWA, &p.OrderNo, &aktif, &p.ProgramNama, &p.ProdukID, &p.BatchID, &p.BatchNama, &p.JenisKelamin)
 	if errors.Is(err, sql.ErrNoRows) {
 		return p, ErrProgramIjazahNotFound
 	}
@@ -192,4 +195,37 @@ func (q *Queries) GetProgramIjazahPeserta(ctx context.Context, programID, orderI
 		p.JenisKelamin = ""
 	}
 	return p, err
+}
+
+// --- Teachers printed on the certificates ---------------------------------------
+
+const programIjazahGuruSelect = `SELECT program_id, produk_batch_id, jenis, nama, nama_arab, foto_path, ttd_path, tanggal, CAST(updated_at AS TEXT)
+	 FROM program_ijazah_guru`
+
+// ListProgramIjazahGuru returns every batch's teachers of one program, most
+// recently changed first.
+func (q *Queries) ListProgramIjazahGuru(ctx context.Context, programID int64) ([]models.ProgramIjazahGuru, error) {
+	rows, err := q.db.QueryContext(ctx, programIjazahGuruSelect+` WHERE program_id = ? ORDER BY updated_at DESC, produk_batch_id DESC`, programID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []models.ProgramIjazahGuru{}
+	for rows.Next() {
+		var g models.ProgramIjazahGuru
+		if err := rows.Scan(&g.ProgramID, &g.BatchID, &g.Jenis, &g.Nama, &g.NamaArab, &g.FotoPath, &g.TTDPath, &g.Tanggal, &g.UpdatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, g)
+	}
+	return out, rows.Err()
+}
+
+func (q *Queries) UpsertProgramIjazahGuru(ctx context.Context, g models.ProgramIjazahGuru, oleh int64, now time.Time) error {
+	_, err := q.db.ExecContext(ctx, `INSERT INTO program_ijazah_guru (program_id, produk_batch_id, jenis, nama, nama_arab, foto_path, ttd_path, tanggal, diubah_oleh, updated_at)
+	 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	 ON CONFLICT(program_id, produk_batch_id, jenis) DO UPDATE SET nama = excluded.nama, nama_arab = excluded.nama_arab, foto_path = excluded.foto_path,
+	   ttd_path = excluded.ttd_path, tanggal = excluded.tanggal, diubah_oleh = excluded.diubah_oleh, updated_at = excluded.updated_at`,
+		g.ProgramID, g.BatchID, g.Jenis, g.Nama, g.NamaArab, g.FotoPath, g.TTDPath, g.Tanggal, nullID(oleh), now.UTC())
+	return err
 }

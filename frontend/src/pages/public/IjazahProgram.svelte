@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Logo from "@components/Logo.svelte";
 	import GuruFotoCrop from "@components/guru/GuruFotoCrop.svelte";
-	import { CircleAlert, CircleCheck, ImagePlus, Lock, Pencil } from "lucide-svelte";
+	import { CircleAlert, CircleCheck, Download, ImagePlus, Lock, Pencil } from "lucide-svelte";
 
 	interface DataIjazah {
 		nama_lengkap: string;
@@ -21,6 +21,8 @@
 		ada_foto: boolean;
 		foto_versi: number;
 		nama_ijazah: string;
+		// Ijazah yang sudah bisa diunduh; kosong = belum disetujui atau belum siap.
+		unduhan?: { jenis: string; label: string }[];
 	}
 	interface Props { token: string; data?: Info; galat?: string }
 
@@ -158,7 +160,7 @@
 					{#if berhasil}
 						<div class="flex gap-3 rounded-xl bg-green-500/10 p-4 text-sm text-green-800 dark:text-green-300" role="status">
 							<CircleCheck class="h-5 w-5 shrink-0" />
-							<p>Jazakumullahu khairan, data Anda sudah terkirim. Admin akan memeriksanya sebelum ijazah dicetak.</p>
+							<p>Jazakumullahu khairan, data Anda sudah terkirim. Admin akan memeriksanya, lalu ijazah bisa diunduh di link ini.</p>
 						</div>
 					{/if}
 
@@ -271,10 +273,19 @@
 								<p class="mt-1 text-right text-xl text-neutral-900 dark:text-white" dir="rtl" lang="ar">{info.data.nama_arab}</p>
 							</div>
 						</div>
-						{#if info.terkunci}
+						{#if info.terkunci && info.unduhan?.length}
+							<div class="space-y-2.5">
+								<p class="text-sm font-medium text-neutral-900 dark:text-white">Ijazah Anda sudah bisa diunduh.</p>
+								{#each info.unduhan as u (u.jenis)}
+									<a href={`/ijazah/${encodeURIComponent(token)}/unduh/${u.jenis}`}
+										class="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 text-base font-semibold text-white transition hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:bg-gold-500 dark:text-neutral-950"><Download class="h-5 w-5" /> Unduh {u.label}</a>
+								{/each}
+								<p class="text-xs text-neutral-600 dark:text-neutral-400">File PDF. Simpan link ini; ijazah bisa diunduh lagi kapan saja. Bila ada nama yang keliru, hubungi admin Ruang Sanad.</p>
+							</div>
+						{:else if info.terkunci}
 							<div class="flex gap-3 rounded-xl bg-neutral-100 p-4 text-sm text-neutral-700 dark:bg-white/[0.04] dark:text-neutral-300">
 								<Lock class="h-5 w-5 shrink-0" />
-								<p>Data sudah disetujui admin dan siap dicetak. Bila ada yang perlu diubah, hubungi admin Ruang Sanad.</p>
+								<p>Data sudah disetujui admin. Ijazah sedang disiapkan dan bisa diunduh di halaman ini begitu selesai. Bila ada yang perlu diubah, hubungi admin Ruang Sanad.</p>
 							</div>
 						{:else}
 							{#if !berhasil}

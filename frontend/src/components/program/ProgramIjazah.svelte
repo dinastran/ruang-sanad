@@ -19,16 +19,21 @@
 	import { router } from "@inertiajs/svelte";
 	import { Toast } from "@lib/notifications/toast";
 	import { cocokPeserta } from "@lib/utils/cariPeserta";
-	import { Check, Download, GraduationCap, Link2, MessageSquareText, RotateCcw, Search, Send, X } from "lucide-svelte";
+	import { Check, Download, FileArchive, GraduationCap, Link2, MessageSquareText, RotateCcw, Search, Send, X } from "lucide-svelte";
+	import type { GuruBatchIjazah } from "./IjazahGuru.svelte";
 
 	// Ijazah for graduates of a short program: participants who attend 3
 	// sessions in a row are marked lulus automatically (staff can also mark or
 	// cancel by hand), the private form links go out as a draft broadcast that
-	// staff check and send, staff review and approve the data, then export
-	// names + 3x4 photos as a ZIP for the designer.
-	interface PesertaIjazah { order_id: number; order_no: string; nama: string; no_wa: string; ijazah?: Ijazah | null }
+	// staff check and send, staff review and approve the data, then the two
+	// certificates (Samai, IWQ) can be downloaded here and by the participant.
+	interface PesertaIjazah { order_id: number; order_no: string; nama: string; no_wa?: string; ijazah?: Ijazah | null }
 	interface Props {
-		programId: number;
+		// Path of the ijazah actions: the CRM program page or the Ijazah
+		// Program page, which has no marking, broadcast, or raw data export.
+		base: string;
+		cetakSaja?: boolean;
+		guru: GuruBatchIjazah;
 		programNama: string;
 		batchNama: string;
 		batchID: number;
@@ -36,15 +41,16 @@
 		canEdit: boolean;
 		// Draft broadcast with this batch's links (0 = none); broadcastSiap:
 		// WhatsApp broadcast is set up, so one can be prepared.
-		broadcastId: number;
-		broadcastSiap: boolean;
+		broadcastId?: number;
+		broadcastSiap?: boolean;
 	}
-	let { programId, programNama, batchNama, batchID, peserta, canEdit, broadcastId, broadcastSiap }: Props = $props();
+	let { base, cetakSaja = false, guru, programNama, batchNama, batchID, peserta, canEdit, broadcastId = 0, broadcastSiap = false }: Props = $props();
 
 	let busy = $state(false);
 	const opts = (onSuccess?: () => void) => ({ preserveScroll: true, onFinish: () => (busy = false), onSuccess });
 	const qBatch = $derived(`batch=${batchID}`);
-	const base = $derived(`/app/leads/program/${programId}/ijazah`);
+	const siapCetak = $derived(guru.ijazah.filter((g) => g.lengkap));
+	const semuaSiap = $derived(guru.ijazah.length > 0 && siapCetak.length === guru.ijazah.length);
 
 	const lulus = $derived(peserta.filter((p) => p.ijazah));
 	const belumLulus = $derived(peserta.filter((p) => !p.ijazah));
@@ -112,7 +118,9 @@
 		const x = p.ijazah!;
 		const sapa = `Assalamu'alaikum ${p.nama},`;
 		const isi =
-			x.status === "perlu_perbaikan" && x.alasan_perbaikan
+			x.status === "disetujui"
+				? `alhamdulillah ijazah ${programNama} Anda sudah jadi dan bisa diunduh lewat link berikut`
+				: x.status === "perlu_perbaikan" && x.alasan_perbaikan
 				? `mohon perbaiki data ijazah ${programNama} Anda: ${x.alasan_perbaikan}`
 				: `alhamdulillah Anda lulus ${programNama}. Mohon isi data untuk ijazah (nama lengkap, bin/binti, nama dalam huruf Arab, dan pas foto 3x4) lewat link berikut`;
 		return `${sapa}\n${isi}\n${linkIjazah(x)}\n\nLink ini khusus untuk Anda, mohon tidak dibagikan.`;
@@ -140,7 +148,7 @@
 	<div class="flex flex-wrap items-start justify-between gap-3 p-4 sm:p-5">
 		<div class="min-w-0">
 			<h2 id="ijazah-title" class="flex items-center gap-2 text-base font-semibold text-neutral-950 dark:text-white"><GraduationCap size={18} aria-hidden="true" /> Ijazah <span class="text-sm font-normal text-neutral-500">({lulus.length} lulus{batchNama ? ` · ${batchNama}` : ""})</span></h2>
-			<p class="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">Peserta yang hadir 3 sesi berturut-turut di batch ini otomatis ditandai lulus; admin tetap bisa menandai atau membatalkan. Link data ijazah tiap peserta disiapkan sebagai draf broadcast yang tinggal dicek lalu dikirim. Peserta mengisi nama, bin/binti, nama Arab, dan pas foto 3x4. Data terkunci setelah disetujui.</p>
+			<p class="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">{#if cetakSaja}Peserta mengisi nama, bin/binti, nama Arab, dan pas foto lewat link pribadinya. Periksa datanya lalu setujui; setelah itu ijazah bisa diunduh di sini dan oleh peserta di link yang sama.{:else}Peserta yang hadir 3 sesi berturut-turut di batch ini otomatis ditandai lulus; admin tetap bisa menandai atau membatalkan. Link data ijazah disiapkan sebagai draf broadcast yang tinggal dicek lalu dikirim. Setelah datanya disetujui, ijazah bisa diunduh di sini dan oleh peserta di link yang sama.{/if}</p>
 			{#if lulus.length}
 				<p class="mt-2 flex flex-wrap gap-1.5 text-[11px] font-medium">
 					{#each URUTAN as s (s)}
@@ -151,23 +159,32 @@
 		</div>
 		{#if canEdit}
 			<div class="flex flex-wrap gap-2">
-				{#if broadcastId}
-					<a href={`/app/broadcast/${broadcastId}`} class={btnPrimary}><Send size={13} /> Cek & kirim broadcast link</a>
+				{#if hitung.disetujui && siapCetak.length}
+					<a href={`${base}/pdf-zip?${qBatch}`} class={btnPrimary}><Download size={13} /> Unduh semua ijazah ({hitung.disetujui} peserta)</a>
+				{/if}
+				{#if cetakSaja}
+					<!-- Marking, broadcast, and raw data stay on the CRM program page. -->
+				{:else if broadcastId}
+					<a href={`/app/broadcast/${broadcastId}`} class={btnGhost}><Send size={13} /> Cek & kirim broadcast link</a>
 				{:else if broadcastSiap && hitung.belum_isi}
 					<button type="button" class={btnGhost} disabled={busy} onclick={siapkanBroadcast} title="Draf untuk peserta lulus yang belum dikirimi link"><Send size={13} /> Siapkan broadcast link</button>
 				{/if}
-				{#if belumLulus.length && !memilih}
+				{#if !cetakSaja && belumLulus.length && !memilih}
 					<button type="button" class={btnGhost} onclick={() => (memilih = true)}><GraduationCap size={13} /> Tandai lulus</button>
 				{/if}
-				{#if hitung.disetujui}
-					<a href={`${base}/ekspor?${qBatch}`} class={btnPrimary}><Download size={13} /> Unduh ZIP ({hitung.disetujui})</a>
+				{#if !cetakSaja && hitung.disetujui}
+					<a href={`${base}/ekspor?${qBatch}`} class={btnGhost} title="Daftar nama dan foto peserta yang disetujui, tanpa ijazah"><FileArchive size={13} /> ZIP data &amp; foto</a>
 				{/if}
-				{#if hitung.sudah_isi}
-					<a href={`${base}/ekspor?${qBatch}&semua=1`} class={btnGhost} title="Termasuk data yang belum dicek">ZIP + belum dicek</a>
+				{#if !cetakSaja && hitung.sudah_isi}
+					<a href={`${base}/ekspor?${qBatch}&semua=1`} class={btnGhost} title="Daftar nama dan foto, termasuk data yang belum dicek">ZIP data + belum dicek</a>
 				{/if}
 			</div>
 		{/if}
 	</div>
+
+	{#if canEdit && hitung.disetujui && !semuaSiap}
+		<p class="border-t border-neutral-100 bg-amber-500/5 px-4 py-2.5 text-xs text-amber-800 sm:px-5 dark:border-white/[0.05] dark:text-amber-300">{hitung.disetujui} peserta sudah disetujui, tetapi {guru.ijazah.filter((g) => !g.lengkap).map((g) => g.label).join(" dan ")} belum bisa diunduh karena data gurunya belum lengkap.</p>
+	{/if}
 
 	{#if memilih}
 		<div class="border-t border-neutral-100 bg-neutral-50/60 p-4 sm:px-5 dark:border-white/[0.05] dark:bg-white/[0.02]">
@@ -198,14 +215,14 @@
 			<label class="relative block sm:max-w-sm">
 				<span class="sr-only">Cari peserta ijazah</span>
 				<Search size={15} class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
-				<input type="search" bind:value={cari} placeholder="Cari nama, nomor WA, atau nomor pesanan"
+				<input type="search" bind:value={cari} placeholder={cetakSaja ? "Cari nama atau nomor pesanan" : "Cari nama, nomor WA, atau nomor pesanan"}
 					class="h-9 w-full rounded-md border border-neutral-200 bg-white pl-8 pr-2.5 text-sm text-neutral-900 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/35 dark:border-white/10 dark:bg-neutral-950 dark:text-white" />
 			</label>
 		</div>
 	{/if}
 
 	{#if lulus.length === 0}
-		{#if !memilih}<p class="border-t border-neutral-100 px-4 py-6 text-center text-sm text-neutral-500 dark:border-white/[0.05]">Belum ada peserta yang ditandai lulus.</p>{/if}
+		{#if !memilih}<p class="border-t border-neutral-100 px-4 py-6 text-center text-sm text-neutral-500 dark:border-white/[0.05]">Belum ada peserta yang ditandai lulus{cetakSaja ? " di batch ini. Peserta yang hadir 3 sesi berturut-turut ditandai otomatis." : "."}</p>{/if}
 	{:else}
 		<ul class="divide-y divide-neutral-100 border-t border-neutral-100 dark:divide-white/[0.05] dark:border-white/[0.05]">
 			{#if lulusTampil.length === 0}
@@ -235,6 +252,14 @@
 					</div>
 					{#if canEdit}
 						<div class="flex flex-wrap gap-1.5 sm:max-w-[22rem] sm:justify-end">
+							{#if x.status === "disetujui"}
+								{#each siapCetak as g (g.jenis)}
+									<a href={`${base}/${p.order_id}/pdf/${g.jenis}?${qBatch}`} class={btnGhost} aria-label={`Unduh ${g.label} ${p.nama}`}><Download size={13} /> {g.label.replace(/^Ijazah /, "")}</a>
+								{/each}
+								{#if siapCetak.length}
+									<button type="button" class={btnGhost} title="Pesan berisi link unduh ijazah peserta" onclick={() => salin(pesanWA(p), `m${p.order_id}`)}>{#if tersalin === `m${p.order_id}`}<Check size={13} /> Tersalin{:else}<MessageSquareText size={13} /> Salin pesan{/if}</button>
+								{/if}
+							{/if}
 							{#if x.status !== "disetujui"}
 								<button type="button" class={btnGhost} onclick={() => salin(linkIjazah(x), `l${p.order_id}`)}>{#if tersalin === `l${p.order_id}`}<Check size={13} /> Tersalin{:else}<Link2 size={13} /> Salin link{/if}</button>
 								<button type="button" class={btnGhost} onclick={() => salin(pesanWA(p), `m${p.order_id}`)}>{#if tersalin === `m${p.order_id}`}<Check size={13} /> Tersalin{:else}<MessageSquareText size={13} /> Salin pesan{/if}</button>
@@ -245,7 +270,7 @@
 							{#if x.status === "sudah_isi" || x.status === "disetujui"}
 								<button type="button" class={btnGhost} disabled={busy} onclick={() => (perbaikan = { order_id: p.order_id, alasan: "" })}><RotateCcw size={13} /> Minta perbaikan</button>
 							{/if}
-							{#if x.status !== "disetujui"}
+							{#if !cetakSaja && x.status !== "disetujui"}
 								<button type="button" class={btnGhost + " px-2 !text-red-600"} disabled={busy} aria-label={`Batalkan lulus ${p.nama}`} title="Batalkan lulus" onclick={() => batalLulus(p)}><X size={13} /></button>
 							{/if}
 						</div>

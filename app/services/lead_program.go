@@ -260,6 +260,8 @@ type ProgramDetail struct {
 	// and APP_URL are set up, so such a draft can be prepared.
 	IjazahBroadcastID   int64 `json:"ijazah_broadcast_id"`
 	IjazahBroadcastSiap bool  `json:"ijazah_broadcast_siap"`
+	// IjazahGuru: teachers printed on this batch's certificates.
+	IjazahGuru models.ProgramIjazahGuruBatch `json:"ijazah_guru"`
 	// MenungguVerifikasi: proofs uploaded, waiting for staff verification.
 	MenungguVerifikasi []models.ProgramMenungguVerifikasi `json:"menunggu_verifikasi"`
 }
@@ -438,6 +440,11 @@ func (s *LeadProgramService) DetailBatch(id, batchID int64) (*ProgramDetail, err
 			d.IjazahBroadcastSiap = s.ijazah.BroadcastSiap()
 			if d.IjazahBroadcastID, err = s.ijazah.DrafBroadcast(ctx, id, d.BatchID); err != nil {
 				return nil, err
+			}
+			if p.ProdukID > 0 {
+				if d.IjazahGuru, err = s.ijazah.GuruBatch(ctx, id, d.BatchID); err != nil {
+					return nil, err
+				}
 			}
 		}
 	}

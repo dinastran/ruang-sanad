@@ -64,6 +64,7 @@ type Handlers struct {
 	LeadPrograms                *handlers.LeadProgramHandler
 	ProgramKelas                *handlers.ProgramKelasHandler
 	ProgramIjazah               *handlers.ProgramIjazahHandler
+	IjazahCetak                 *handlers.IjazahCetakHandler
 	RegistrationPublic          *handlers.RegistrationPublicHandler
 	AffiliatePublic             *handlers.AffiliatePublicHandler
 	Affiliate                   *handlers.AffiliateHandler
@@ -106,7 +107,7 @@ func SetupRoutes(app *fiber.App, h Handlers, store *session.Store, userService *
 		app.Post("/integrations/gowa/broadcast", h.BroadcastWebhook.Receive)
 	}
 	setupProgramPublicRoutes(app, h.LeadPrograms)
-	setupIjazahPublicRoutes(app, h.ProgramIjazah)
+	setupIjazahPublicRoutes(app, h.ProgramIjazah, h.IjazahCetak)
 	setupRegistrationPublicRoutes(app, h.RegistrationPublic)
 	if h.AffiliatePublic != nil {
 		app.Get("/r/:kode", middlewares.AffiliateClickRateLimit.Limit(), h.AffiliatePublic.Redirect)
@@ -152,13 +153,46 @@ func setupProgramPublicRoutes(app *fiber.App, h *handlers.LeadProgramHandler) {
 // setupIjazahPublicRoutes exposes the private certificate data form a
 // participant who passed a short program opens from their own link. No
 // login: the unguessable per-participant token is the key.
-func setupIjazahPublicRoutes(app *fiber.App, h *handlers.ProgramIjazahHandler) {
+func setupIjazahPublicRoutes(app *fiber.App, h *handlers.ProgramIjazahHandler, cetak *handlers.IjazahCetakHandler) {
 	if h == nil {
 		return
 	}
 	app.Get("/ijazah/:token", h.Page)
 	app.Get("/ijazah/:token/foto", h.PublicFoto)
 	app.Post("/ijazah/:token", middlewares.IjazahRateLimit.Limit(), h.Submit)
+	if cetak != nil {
+		app.Get("/ijazah/:token/unduh/:jenis", middlewares.IjazahUnduhRateLimit.Limit(), cetak.PublicPDF)
+	}
+}
+
+// IjazahRoles may open the Ijazah Program page: fill in the teacher, check
+// participants' data and print certificates. admin_kelas gets this page only,
+// not the CRM program page (see LeadRoles).
+var IjazahRoles = []string{"admin_kelas", "cs", "super_admin"}
+
+// ijazahCetakRoutes registers the printing actions under one page's path.
+func ijazahCetakRoutes(r fiber.Router, base string, role fiber.Handler, h *handlers.IjazahCetakHandler) {
+	r.Post(base+"/guru/salin", role, h.SalinGuru)
+	r.Post(base+"/guru/:jenis", role, h.SimpanGuru)
+	r.Get(base+"/guru/:jenis/:berkas", role, h.BerkasGuru)
+	r.Get(base+"/contoh/:jenis", role, h.Contoh)
+	r.Get(base+"/pdf-zip", role, h.Zip)
+	r.Get(base+"/:oid/pdf/:jenis", role, h.PDF)
+}
+
+// setupIjazahProgramRoutes registers the Ijazah Program page.
+func setupIjazahProgramRoutes(protected fiber.Router, store *session.Store, userService *services.UserService, h Handlers) {
+	if h.ProgramIjazah == nil || h.IjazahCetak == nil {
+		return
+	}
+	role := middlewares.RoleRequired(store, userService, IjazahRoles...)
+	protected.Get("/ijazah-program", role, h.IjazahCetak.Index)
+	const base = "/ijazah-program/:pid"
+	protected.Get(base, role, h.IjazahCetak.Show)
+	ijazahCetakRoutes(protected, base, role, h.IjazahCetak)
+	protected.Get(base+"/:oid/foto", role, h.ProgramIjazah.Foto)
+	protected.Put(base+"/:oid/setujui", role, h.ProgramIjazah.Setujui)
+	protected.Put(base+"/:oid/perbaikan", role, h.ProgramIjazah.Perbaikan)
 }
 
 // setupIntegrationRoutes exposes machine-to-machine endpoints. They sit
@@ -493,6 +527,7 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 	protected.Get("/laporan/keuangan/export", kuRole, h.Laporan.Export)
 
 	setupLeadRoutes(protected, h, store, userService)
+	setupIjazahProgramRoutes(protected, store, userService, h)
 	setupBroadcastRoutes(protected, h, store, userService)
 
 	// Master data API (all authenticated)
@@ -739,6 +774,9 @@ func setupLeadRoutes(protected fiber.Router, h Handlers, store *session.Store, u
 		if h.ProgramIjazah != nil {
 			protected.Post("/leads/program/:pid/ijazah/lulus", programRole, h.ProgramIjazah.TandaiLulus)
 			protected.Get("/leads/program/:pid/ijazah/ekspor", programRole, h.ProgramIjazah.Ekspor)
+			if h.IjazahCetak != nil {
+				ijazahCetakRoutes(protected, "/leads/program/:pid/ijazah", programRole, h.IjazahCetak)
+			}
 			protected.Post("/leads/program/:pid/ijazah/broadcast", programRole, h.ProgramIjazah.SiapkanBroadcast)
 			protected.Get("/leads/program/:pid/ijazah/:oid/foto", leadRole, h.ProgramIjazah.Foto)
 			protected.Put("/leads/program/:pid/ijazah/:oid/setujui", programRole, h.ProgramIjazah.Setujui)

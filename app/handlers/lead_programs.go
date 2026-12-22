@@ -121,7 +121,7 @@ func (h *LeadProgramHandler) Show(c *fiber.Ctx) error {
 	return h.inertiaService.Render(c, "app/LeadProgramDetail", fiber.Map{
 		"user": sessionUser(sess), "program": detail.Program, "sesi": detail.Sesi, "peserta": detail.Peserta, "kelas": detail.Kelas, "menunggu_verifikasi": detail.MenungguVerifikasi,
 		"batches": detail.Batches, "batch_id": detail.BatchID,
-		"ijazah_broadcast_id": detail.IjazahBroadcastID, "ijazah_broadcast_siap": detail.IjazahBroadcastSiap,
+		"ijazah_broadcast_id": detail.IjazahBroadcastID, "ijazah_broadcast_siap": detail.IjazahBroadcastSiap, "ijazah_guru": detail.IjazahGuru,
 		"sources": sources, "produk": produk, "can_edit": h.canEdit(c),
 	})
 }
