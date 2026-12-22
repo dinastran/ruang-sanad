@@ -11,6 +11,7 @@ import (
 
 func TestKoordinatorMonitoringMenandaiJadwalTerlewat(t *testing.T) {
 	f := setupJadwalPertemuanService(t)
+	f.tambahSantri(t, "aktif")
 	yesterday := time.Now().AddDate(0, 0, -1).Format("2006-01-02")
 	_, err := f.db.Exec(`INSERT INTO jadwal_pertemuan (kelas_id, tanggal, jam_mulai, status) VALUES (?, ?, '08:00', 'dijadwalkan')`, f.kelasID, yesterday)
 	require.NoError(t, err)
@@ -35,6 +36,7 @@ func TestKoordinatorMonitoringMenandaiJadwalTerlewat(t *testing.T) {
 
 func TestKoordinatorMonitoringTetapMenandaiTerlambatPadaHariYangSama(t *testing.T) {
 	f := setupJadwalPertemuanService(t)
+	f.tambahSantri(t, "aktif")
 	now := time.Now().In(wib)
 	if now.Hour() == 0 && now.Minute() < 2 {
 		t.Skip("test membutuhkan waktu lewat 00:01 WIB")
@@ -81,6 +83,7 @@ func TestKoordinatorMonitoringMengecualikanSesiTambahanDariKPI(t *testing.T) {
 
 func TestKoordinatorMonitoringMengirimPengingatDanMencatatTindakLanjut(t *testing.T) {
 	f := setupJadwalPertemuanService(t)
+	f.tambahSantri(t, "aktif")
 	tomorrow := time.Now().AddDate(0, 0, 1).Format("2006-01-02")
 	scheduleID, err := f.service.Create(f.guruUtamaUser, models.BuatJadwalPertemuanRequest{
 		KelasID:  f.kelasID,
@@ -129,6 +132,7 @@ func TestKoordinatorMonitoringMemvalidasiRentangDanJenisPengingat(t *testing.T) 
 
 func TestKoordinatorMonitoringKPIHanyaMenilaiJadwalFinal(t *testing.T) {
 	f := setupJadwalPertemuanService(t)
+	f.tambahSantri(t, "aktif")
 	day := time.Now().In(wib).AddDate(0, 0, -2).Format("2006-01-02")
 	insert := func(jam, status string, isReschedule int, badal any) {
 		t.Helper()
@@ -162,6 +166,7 @@ func TestKoordinatorMonitoringKPIHanyaMenilaiJadwalFinal(t *testing.T) {
 
 func TestKoordinatorMonitoringKPITidakBerubahOlehFilterStatusDanBadal(t *testing.T) {
 	f := setupJadwalPertemuanService(t)
+	f.tambahSantri(t, "aktif")
 	day := time.Now().In(wib).AddDate(0, 0, -2).Format("2006-01-02")
 	_, err := f.db.Exec(`INSERT INTO jadwal_pertemuan (kelas_id, tanggal, jam_mulai, status) VALUES (?, ?, '07:00', 'selesai')`, f.kelasID, day)
 	require.NoError(t, err)

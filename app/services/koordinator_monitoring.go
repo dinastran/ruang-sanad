@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -49,14 +50,39 @@ func (s *KoordinatorMonitoringService) List(filter models.ClassMonitoringFilter)
 	}
 
 	now := time.Now()
+	pemenuh, err := cariPemenuhSlot(context.Background(), s.querier, start, end, now.In(wib).Format("2006-01-02"))
+	if err != nil {
+		return nil, err
+	}
+	berhenti, err := s.jadwalKelasBerhenti(start, end)
+	if err != nil {
+		return nil, err
+	}
 	items := make([]models.ClassMonitoringItem, 0, len(rows)+len(unscheduled))
+	// Pertemuan yang sudah tampil pada slot yang dipenuhinya tidak diulang
+	// sebagai sesi spontan atau sesi tambahan.
+	tampilDiSlot := map[int64]bool{}
 	for _, row := range rows {
 		item := mapClassMonitoringItem(row, now)
 		item.IsTambahan = extraScheduleIDs[item.ScheduleID]
+		if p, ok := pemenuh[item.ScheduleID]; ok {
+			if err := s.isiSlotDariPertemuan(&item, p); err != nil {
+				return nil, err
+			}
+			tampilDiSlot[p.PertemuanID] = true
+		} else if berhenti[item.ScheduleID] {
+			tandaiKelasBerhenti(&item)
+		}
 		item.KpiStatus = monitoringKpiStatus(item)
 		items = append(items, item)
 	}
+	items = slices.DeleteFunc(items, func(item models.ClassMonitoringItem) bool {
+		return item.IsTambahan && item.PertemuanID != nil && tampilDiSlot[*item.PertemuanID]
+	})
 	for _, row := range unscheduled {
+		if tampilDiSlot[row.PertemuanID] {
+			continue
+		}
 		item := mapUnscheduledMonitoringItem(row)
 		item.KpiStatus = monitoringKpiStatus(item)
 		items = append(items, item)
@@ -91,7 +117,7 @@ func (s *KoordinatorMonitoringService) List(filter models.ClassMonitoringFilter)
 		if filter.Status != "" && item.Status != filter.Status {
 			continue
 		}
-		if err := s.enrichMonitoringItem(&item); err != nil {
+		if err := s.enrichMonitoringItem(&item, pemenuh[item.ScheduleID].JadwalTambahanID); err != nil {
 			return nil, err
 		}
 		response.Items = append(response.Items, item)
@@ -142,6 +168,13 @@ func (s *KoordinatorMonitoringService) SendReminder(actorID, scheduleID, kelasID
 	}
 	if kind == "presensi_guru" && target.Status != "dijadwalkan" {
 		return fmt.Errorf("pertemuan sudah dimulai, pengingat presensi tidak diperlukan")
+	}
+	berhenti, err := s.jadwalKelasBerhenti(target.Tanggal, target.Tanggal)
+	if err != nil {
+		return err
+	}
+	if berhenti[scheduleID] {
+		return fmt.Errorf("tidak ada santri aktif di kelas ini pada jadwal tersebut, pengingat tidak diperlukan")
 	}
 	if !target.AssignedUserID.Valid {
 		return fmt.Errorf("guru yang bertugas belum terhubung ke akun pengguna")
@@ -242,7 +275,7 @@ func (s *KoordinatorMonitoringService) Cancel(actorID, scheduleID, kelasID int64
 		return fmt.Errorf("alasan pembatalan wajib diisi")
 	}
 	return s.withScheduleTx(func(ctx context.Context, q *queries.Querier) error {
-		if err := s.jadwalService.cancel(ctx, q, scheduleID, kelasID, reason); err != nil {
+		if err := batalkanJadwal(ctx, q, scheduleID, kelasID, reason); err != nil {
 			return err
 		}
 		return logScheduleActivity(ctx, q, actorID, scheduleID, "jadwal_dibatalkan", reason)
@@ -271,7 +304,74 @@ func logScheduleActivity(ctx context.Context, q *queries.Querier, actorID, sched
 	})
 }
 
-func (s *KoordinatorMonitoringService) enrichMonitoringItem(item *models.ClassMonitoringItem) error {
+// jadwalKelasBerhenti returns the unstarted schedules in the range that belong
+// to a stopped class or fall in a period without any active santri.
+func (s *KoordinatorMonitoringService) jadwalKelasBerhenti(start, end time.Time) (map[int64]bool, error) {
+	ids, err := s.querier.ListJadwalKelasBerhenti(context.Background(), queries.ListJadwalKelasBerhentiParams{StartDate: start, EndDate: end})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out, nil
+}
+
+func tandaiKelasBerhenti(item *models.ClassMonitoringItem) {
+	item.Status = "kelas_berhenti"
+	item.JatuhTempo = false
+	item.NeedsAction = false
+	item.TeacherAttendance = "tidak_berlaku"
+	item.StudentAttendance = "tidak_berlaku"
+}
+
+// isiSlotDariPertemuan shows an unstarted slot with the meeting that fulfilled
+// it. A meeting on another date counts as held, but not as on schedule.
+func (s *KoordinatorMonitoringService) isiSlotDariPertemuan(item *models.ClassMonitoringItem, p pemenuhSlot) error {
+	m, err := s.querier.GetMonitoringMeetingDetail(context.Background(), p.PertemuanID)
+	if err != nil {
+		return err
+	}
+	item.PertemuanID = &m.ID
+	item.Status = "berlangsung"
+	if m.Status == "selesai" {
+		item.Status = "selesai"
+	}
+	item.JatuhTempo = true
+	if p.Tanggal != item.Tanggal {
+		item.TerlaksanaTanggal = p.Tanggal
+	}
+	item.ActualStartTime = p.Tanggal + " " + m.JamMulai
+	if m.JamSelesai != "" {
+		item.ActualEndTime = p.Tanggal + " " + m.JamSelesai
+	}
+	item.TeacherCheckedInAt = m.CreatedAt.In(wib).Format("2006-01-02 15:04")
+	item.TeacherAttendance = "hadir"
+	if item.TerlaksanaTanggal == "" && item.TeacherCheckedInAt > item.Tanggal+" "+item.JamMulai {
+		item.TeacherAttendance = "terlambat"
+	}
+	item.ActiveStudentCount = m.ActiveStudentCount
+	item.AttendanceCount = m.AttendanceCount
+	item.StudentAttendance = "belum_lengkap"
+	if m.AttendanceCount >= m.ActiveStudentCount {
+		item.StudentAttendance = "lengkap"
+	}
+	item.Materi = m.Materi
+	item.MeetingNote = m.Catatan
+	if item.GuruPenggantiID == nil && m.GuruPenggantiID.Valid {
+		item.GuruPenggantiID = nullInt64Ptr(m.GuruPenggantiID)
+		item.GuruPenggantiNama = m.GuruPenggantiNama
+		item.AlasanBadal = m.AlasanBadal
+	}
+	item.NeedsAction = item.Status == "selesai" && item.StudentAttendance != "lengkap"
+	return nil
+}
+
+// enrichMonitoringItem loads attendance, notes and activity. jadwalTambahanID
+// is the extra session whose meeting fulfilled this slot (0 = none); its notes
+// and activity are shown with the slot.
+func (s *KoordinatorMonitoringService) enrichMonitoringItem(item *models.ClassMonitoringItem, jadwalTambahanID int64) error {
 	ctx := context.Background()
 	if item.PertemuanID != nil {
 		rows, err := s.querier.ListMonitoringAttendanceByMeeting(ctx, queries.ListMonitoringAttendanceByMeetingParams{
@@ -299,22 +399,27 @@ func (s *KoordinatorMonitoringService) enrichMonitoringItem(item *models.ClassMo
 		return nil
 	}
 
-	notes, err := s.querier.ListClassMonitoringNotes(ctx, item.ScheduleID)
-	if err != nil {
-		return err
+	scheduleIDs := []int64{item.ScheduleID}
+	if jadwalTambahanID > 0 {
+		scheduleIDs = append(scheduleIDs, jadwalTambahanID)
 	}
-	item.Notes = make([]models.MonitoringNote, 0, len(notes))
-	for _, row := range notes {
-		item.Notes = append(item.Notes, models.MonitoringNote{ID: row.ID, Note: row.Note, AuthorName: row.AuthorName, CreatedAt: row.CreatedAt.In(wib).Format("2006-01-02 15:04")})
-	}
-
-	activities, err := s.querier.ListScheduleActivityLogs(ctx, item.ScheduleID)
-	if err != nil {
-		return err
-	}
-	item.Activities = make([]models.ScheduleActivity, 0, len(activities))
-	for _, row := range activities {
-		item.Activities = append(item.Activities, models.ScheduleActivity{ID: row.ID, Action: row.Action, Details: row.Details, ActorName: row.ActorName, CreatedAt: row.CreatedAt.In(wib).Format("2006-01-02 15:04")})
+	item.Notes = []models.MonitoringNote{}
+	item.Activities = []models.ScheduleActivity{}
+	for _, id := range scheduleIDs {
+		notes, err := s.querier.ListClassMonitoringNotes(ctx, id)
+		if err != nil {
+			return err
+		}
+		for _, row := range notes {
+			item.Notes = append(item.Notes, models.MonitoringNote{ID: row.ID, Note: row.Note, AuthorName: row.AuthorName, CreatedAt: row.CreatedAt.In(wib).Format("2006-01-02 15:04")})
+		}
+		activities, err := s.querier.ListScheduleActivityLogs(ctx, id)
+		if err != nil {
+			return err
+		}
+		for _, row := range activities {
+			item.Activities = append(item.Activities, models.ScheduleActivity{ID: row.ID, Action: row.Action, Details: row.Details, ActorName: row.ActorName, CreatedAt: row.CreatedAt.In(wib).Format("2006-01-02 15:04")})
+		}
 	}
 	return nil
 }
@@ -525,6 +630,8 @@ func updateMonitoringSummary(summary *models.ClassMonitoringSummary, item models
 		summary.Selesai++
 	case "dibatalkan":
 		summary.Dibatalkan++
+	case "kelas_berhenti":
+		summary.KelasBerhenti++
 	}
 	if item.NeedsAction {
 		summary.PerluTindakan++
@@ -532,22 +639,23 @@ func updateMonitoringSummary(summary *models.ClassMonitoringSummary, item models
 }
 
 func updateMonitoringKpi(summary *models.ClassMonitoringSummary, item models.ClassMonitoringItem) {
-	if item.TanpaJadwal || item.IsTambahan {
+	if item.KpiStatus == "di_luar_kpi" {
 		return
 	}
+	dipindah := item.IsReschedule || item.TerlaksanaTanggal != ""
 	summary.TotalJadwal++
 	switch item.KpiStatus {
 	case "terlaksana", "tidak_terlaksana":
 		summary.Dinilai++
 		if item.KpiStatus == "terlaksana" {
 			summary.Terlaksana++
-			if !item.IsReschedule && item.GuruPenggantiID == nil {
+			if !dipindah && item.GuruPenggantiID == nil {
 				summary.TerlaksanaSesuaiJadwal++
 			}
 		} else {
 			summary.TidakTerlaksana++
 		}
-		if item.IsReschedule {
+		if dipindah {
 			summary.Reschedule++
 		}
 		if item.GuruPenggantiID != nil {
@@ -564,7 +672,7 @@ func updateMonitoringKpi(summary *models.ClassMonitoringSummary, item models.Cla
 // scored: a session still running, or today's class that has not started yet,
 // is "belum_final" until it is closed or the day ends.
 func monitoringKpiStatus(item models.ClassMonitoringItem) string {
-	if item.TanpaJadwal || item.IsTambahan {
+	if item.TanpaJadwal || item.IsTambahan || item.Status == "kelas_berhenti" {
 		return "di_luar_kpi"
 	}
 	switch item.Status {

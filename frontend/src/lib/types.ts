@@ -150,6 +150,8 @@ export interface JadwalPertemuanGuru {
 	can_manage: boolean;
 	can_start: boolean;
 	can_susulan?: boolean;
+	/** Tanggal pertemuan yang sudah memenuhi jadwal ini di luar tombol Mulai-nya. */
+	terlaksana_tanggal?: string;
 }
 
 export interface GuruDashboard {
@@ -494,6 +496,7 @@ export interface MonitoringKelasSummary {
 	tidak_terlaksana: number;
 	belum_final: number;
 	jadwal_dibatalkan: number;
+	kelas_berhenti: number;
 	keterlaksanaan_jadwal: number;
 	ketepatan_jadwal: number;
 }
@@ -536,13 +539,15 @@ export interface MonitoringKelasItem {
 	tanggal: string;
 	jam_mulai: string;
 	schedule_note: string;
-	status: "belum_mulai" | "berlangsung" | "selesai" | "dibatalkan" | "terlambat" | "tidak_terlaksana";
+	status: "belum_mulai" | "berlangsung" | "selesai" | "dibatalkan" | "terlambat" | "tidak_terlaksana" | "kelas_berhenti";
 	schedule_status: string;
 	jatuh_tempo: boolean;
 	kpi_status: "terlaksana" | "tidak_terlaksana" | "belum_final" | "dibatalkan" | "akan_datang" | "di_luar_kpi";
 	is_reschedule: boolean;
 	jadwal_semula: string;
 	alasan_reschedule: string;
+	/** Tanggal pelaksanaan bila berbeda dari tanggal jadwal tanpa reschedule tercatat. */
+	terlaksana_tanggal: string;
 	guru_utama_id?: number;
 	guru_utama_nama: string;
 	guru_pengganti_id?: number;

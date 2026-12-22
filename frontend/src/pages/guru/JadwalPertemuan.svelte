@@ -2,6 +2,7 @@
 	import { inertia, router } from "@inertiajs/svelte";
 	import AppLayout from "@layouts/AppLayout.svelte";
 	import PertemuanBelumDitutupList from "@components/PertemuanBelumDitutup.svelte";
+	import { formatTanggalJam } from "@lib/utils/jadwal";
 	import type { Flash, GuruDirectory, GuruKelas, JadwalPertemuanGuru, PertemuanBelumDitutup, User } from "@lib/types";
 	import {
 		AlertTriangle, ArrowLeft, Ban, BookOpen, CalendarClock, CalendarDays,
@@ -130,12 +131,20 @@
 		return item.status === "dijadwalkan" && item.tanggal === today && item.jam_mulai <= currentTime;
 	}
 
+	// Kelas sudah diabsen lewat pertemuan lain (dimajukan, spontan, atau sesi
+	// tambahan), jadi jadwal ini tidak lagi menunggu guru.
+	function sudahDilaksanakan(item: JadwalPertemuanGuru) {
+		return item.status === "dijadwalkan" && !!item.terlaksana_tanggal;
+	}
+
 	function needsAttention(item: JadwalPertemuanGuru) {
+		if (sudahDilaksanakan(item)) return false;
 		return item.status === "dimulai" || isOverdue(item) || isLateToday(item) || !!item.jadwal_kelas_berubah;
 	}
 
 	function statusInfo(item: JadwalPertemuanGuru) {
 		if (item.status === "dimulai") return { label: "Sedang berlangsung", cls: "bg-amber-500/10 text-amber-700 dark:text-amber-300" };
+		if (sudahDilaksanakan(item)) return { label: `Sudah dilaksanakan ${formatTanggalJam(item.terlaksana_tanggal ?? "")}`, cls: "bg-green-500/10 text-green-700 dark:text-green-400" };
 		if (isOverdue(item)) return { label: "Terlambat", cls: "bg-red-500/10 text-red-700 dark:text-red-300" };
 		if (isLateToday(item)) return { label: "Waktunya dimulai", cls: "bg-red-500/10 text-red-700 dark:text-red-300" };
 		if (item.tanggal === today) return { label: "Hari ini", cls: "bg-brand-400/10 text-brand-700 dark:text-brand-300" };
@@ -144,7 +153,7 @@
 
 	function cardClass(item: JadwalPertemuanGuru) {
 		if (item.status === "dimulai") return "border-amber-500/30 bg-amber-500/[0.035]";
-		if (isOverdue(item) || isLateToday(item)) return "border-red-500/25 bg-red-500/[0.025]";
+		if (!sudahDilaksanakan(item) && (isOverdue(item) || isLateToday(item))) return "border-red-500/25 bg-red-500/[0.025]";
 		if (item.tanggal === today) return "border-brand-400/25 bg-brand-400/[0.025]";
 		return "border-neutral-200/80 bg-white dark:border-white/[0.06] dark:bg-neutral-925/50";
 	}
@@ -379,6 +388,10 @@
 											{#if item.is_reschedule}<span class="inline-flex items-center gap-1 rounded-full bg-blue-500/10 px-2.5 py-1 text-blue-700 dark:text-blue-400"><RotateCcw class="h-3.5 w-3.5" /> Reschedule dari {item.jadwal_semula}</span>{/if}
 											{#if item.guru_pengganti_id}<span class="inline-flex items-center gap-1 rounded-full bg-secondary-500/10 px-2.5 py-1 text-secondary-700 dark:text-secondary-400"><UserRoundCheck class="h-3.5 w-3.5" /> Badal: {item.guru_pengganti_nama}</span>{/if}
 										</div>
+									{/if}
+
+									{#if sudahDilaksanakan(item)}
+										<p class="mt-3 text-xs leading-5 text-neutral-600 dark:text-neutral-400">Absensi {formatTanggalJam(item.terlaksana_tanggal ?? "")} sudah dihitung untuk jadwal ini. Isi lagi hanya bila ada pertemuan lain yang belum tercatat.</p>
 									{/if}
 
 									<div class="mt-4 border-t border-neutral-200/70 pt-4 dark:border-white/[0.05]">

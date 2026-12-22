@@ -21,7 +21,7 @@
 	let { user, flash, error, dashboard, kelas_hari_ini = [], kelas_error, belum_ditutup = [], belum_ditutup_error, alfa_beruntun }: Props = $props();
 
 	const KELAS_TAMPIL = 8;
-	const statusOrder: Record<string, number> = { terlambat: 0, tidak_terlaksana: 1, berlangsung: 2, belum_mulai: 3, selesai: 4, dibatalkan: 5 };
+	const statusOrder: Record<string, number> = { terlambat: 0, tidak_terlaksana: 1, berlangsung: 2, belum_mulai: 3, selesai: 4, dibatalkan: 5, kelas_berhenti: 6 };
 	const statusLabel: Record<string, string> = {
 		terlambat: "Belum mulai",
 		tidak_terlaksana: "Tidak terlaksana",
@@ -29,6 +29,7 @@
 		belum_mulai: "Nanti",
 		selesai: "Selesai",
 		dibatalkan: "Dibatalkan",
+		kelas_berhenti: "Kelas berhenti/cuti",
 	};
 	const jenisLabel: Record<string, string> = { apresiasi: "Apresiasi", monitoring: "Monitoring", koordinasi: "Koordinasi", coaching: "Coaching", pembinaan: "Pembinaan" };
 
@@ -41,7 +42,7 @@
 	const kelasUrut = $derived(
 		[...kelas_hari_ini].sort((a, b) => (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9) || a.jam_mulai.localeCompare(b.jam_mulai)),
 	);
-	const kelasAktif = $derived(kelas_hari_ini.filter((k) => k.status !== "dibatalkan"));
+	const kelasAktif = $derived(kelas_hari_ini.filter((k) => k.status !== "dibatalkan" && k.status !== "kelas_berhenti"));
 	const kelasSelesai = $derived(kelasAktif.filter((k) => k.status === "selesai").length);
 	const progres = $derived(kelasAktif.length ? Math.round((kelasSelesai / kelasAktif.length) * 100) : 0);
 	const kelasTelat = $derived(kelas_hari_ini.filter((k) => k.status === "terlambat").length);

@@ -228,6 +228,8 @@ func resolveRiwayatMengajarRange(c *fiber.Ctx) (string, string, string) {
 		days = 14
 	case "30":
 		days = 30
+	case "bulan":
+		days = today.Day()
 	case "custom":
 		startRaw := c.Query("start")
 		endRaw := c.Query("end")

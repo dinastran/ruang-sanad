@@ -83,6 +83,7 @@ func insertTestGuru(t *testing.T, db *sql.DB, name string, userID int64) int64 {
 
 func TestJadwalRutinMenghasilkanBeberapaOccurrenceDanIdempotent(t *testing.T) {
 	f := setupJadwalPertemuanService(t)
+	f.tambahSantri(t, "aktif")
 	kelasService := NewKelasService(f.querier)
 	today := startOfToday()
 	tomorrow := today.AddDate(0, 0, 1)
@@ -116,6 +117,7 @@ func TestJadwalRutinMenghasilkanBeberapaOccurrenceDanIdempotent(t *testing.T) {
 
 func TestJadwalRutinHariIniMenghalangiPertemuanTambahan(t *testing.T) {
 	f := setupJadwalPertemuanService(t)
+	f.tambahSantri(t, "aktif")
 	kelasService := NewKelasService(f.querier)
 	today := startOfToday()
 
@@ -147,6 +149,7 @@ func TestPertemuanTambahanMemerlukanKonfirmasi(t *testing.T) {
 
 func TestPerubahanJadwalRutinMenjagaExceptionMendatang(t *testing.T) {
 	f := setupJadwalPertemuanService(t)
+	f.tambahSantri(t, "aktif")
 	kelasService := NewKelasService(f.querier)
 	today := startOfToday()
 	tomorrow := today.AddDate(0, 0, 1)
@@ -220,6 +223,7 @@ func TestPerubahanJadwalRutinBerulangDiHariYangSamaMenggantiVersiPending(t *test
 
 func TestGeneratorMengadopsiJadwalManualYangSamaTanpaDuplikasi(t *testing.T) {
 	f := setupJadwalPertemuanService(t)
+	f.tambahSantri(t, "aktif")
 	kelasService := NewKelasService(f.querier)
 	today := startOfToday()
 	manualID, err := f.service.Create(f.guruUtamaUser, models.BuatJadwalPertemuanRequest{
@@ -255,6 +259,7 @@ func TestGeneratorMengadopsiJadwalManualYangSamaTanpaDuplikasi(t *testing.T) {
 
 func TestSesiTambahanTidakBolehMenduplikasiOccurrenceRutin(t *testing.T) {
 	f := setupJadwalPertemuanService(t)
+	f.tambahSantri(t, "aktif")
 	kelasService := NewKelasService(f.querier)
 	today := startOfToday()
 
@@ -344,6 +349,7 @@ func TestListDueMengembalikanJadwalHariIniDanTerlewat(t *testing.T) {
 
 func TestGuruBadalDapatMemulaiJadwalDanMetadataTersalin(t *testing.T) {
 	f := setupJadwalPertemuanService(t)
+	santriID := f.tambahSantri(t, "aktif")
 	today := time.Now().Format("2006-01-02")
 	jadwalID, err := f.service.Create(f.guruUtamaUser, models.BuatJadwalPertemuanRequest{
 		KelasID: f.kelasID, Tanggal: today, JamMulai: "09:00", Catatan: "Persiapan materi",
@@ -387,7 +393,9 @@ func TestGuruBadalDapatMemulaiJadwalDanMetadataTersalin(t *testing.T) {
 	require.Error(t, f.service.Reschedule(jadwalID, f.kelasID, models.RescheduleRequest{
 		TanggalBaru: today, JamBaru: "11:00",
 	}))
-	require.NoError(t, f.pertemuan.SelesaiPertemuan(pertemuan.ID, f.kelasID, models.SelesaiPertemuanRequest{Materi: "Materi uji"}, f.guruBadalUser))
+	require.NoError(t, f.pertemuan.SelesaiPertemuan(pertemuan.ID, f.kelasID, models.SelesaiPertemuanRequest{
+		Materi: "Materi uji", Absensi: []models.AbsensiInput{{SantriID: santriID, Status: "hadir"}},
+	}, f.guruBadalUser))
 	badalList, err = f.service.List(&badalID)
 	require.NoError(t, err)
 	require.Empty(t, badalList)
@@ -580,6 +588,7 @@ func TestStartTerjadwalDanSpontanBersamaanHanyaMembuatSatuPertemuan(t *testing.T
 
 func TestJadwalRutinTidakMengadopsiJadwalManualJikaOccurrenceSudahAda(t *testing.T) {
 	f := setupJadwalPertemuanService(t)
+	f.tambahSantri(t, "aktif")
 	kelasService := NewKelasService(f.querier)
 	today := startOfToday()
 
@@ -640,6 +649,7 @@ func TestBatalkanJadwalWajibAlasanDanMemberitahuKoordinator(t *testing.T) {
 
 func TestAbsenSusulanMemakaiTanggalJadwalDanTercatat(t *testing.T) {
 	f := setupJadwalPertemuanService(t)
+	f.tambahSantri(t, "aktif")
 	koordinator := insertKoordinatorUser(t, f.db)
 	lalu := startOfToday().AddDate(0, 0, -7)
 	_, err := f.db.Exec(`INSERT INTO jadwal_pertemuan (kelas_id, tanggal, jam_mulai, status) VALUES (?, ?, '19:30', 'dijadwalkan')`, f.kelasID, lalu)

@@ -228,11 +228,15 @@ func (h *PertemuanHandler) Batal(c *fiber.Ctx) error {
 		h.store.Flash(c, "error", "Data tidak valid")
 		return h.inertiaService.Back(c, fallback)
 	}
-	if err := h.pertemuanService.BatalkanPertemuan(pertemuanID, kelasID, userID, req.Alasan); err != nil {
+	batalkan, pesan := h.pertemuanService.BatalkanPertemuan, "Pertemuan dibatalkan. Kelas bisa memulai pertemuan baru."
+	if req.KelasLibur {
+		batalkan, pesan = h.pertemuanService.LiburkanPertemuan, "Pertemuan dan jadwalnya dibatalkan."
+	}
+	if err := batalkan(pertemuanID, kelasID, userID, req.Alasan); err != nil {
 		h.store.Flash(c, "error", "Gagal membatalkan pertemuan: "+err.Error())
 		return h.inertiaService.Back(c, fallback)
 	}
-	h.store.Flash(c, "success", "Pertemuan dibatalkan. Kelas bisa memulai pertemuan baru.")
+	h.store.Flash(c, "success", pesan)
 	return h.inertiaService.Redirect(c, fallback)
 }
 

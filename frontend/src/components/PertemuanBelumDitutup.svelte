@@ -5,7 +5,7 @@
 	import { AlertTriangle, CheckSquare, XCircle } from "lucide-svelte";
 
 	// Daftar pertemuan yang masih berstatus berlangsung, dengan aksi
-	// Selesaikan (isi absensi) dan Batalkan (salah klik Mulai).
+	// Selesaikan (isi absensi) dan Batalkan (salah klik Mulai atau kelas libur).
 	interface Props { items?: PertemuanBelumDitutup[]; showGuru?: boolean; }
 	let { items = [], showGuru = false }: Props = $props();
 
@@ -24,7 +24,7 @@
 			<AlertTriangle class="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
 			<div>
 				<h2 class="text-sm font-semibold text-neutral-900 dark:text-white">Pertemuan belum ditutup ({items.length})</h2>
-				<p class="mt-0.5 text-xs leading-5 text-neutral-600 dark:text-neutral-400">Kelas tidak bisa memulai pertemuan baru sebelum pertemuan ini ditutup. Pilih <strong>Selesaikan</strong> bila kelas benar berlangsung (isi absensi), atau <strong>Batalkan</strong> bila salah klik Mulai.</p>
+				<p class="mt-0.5 text-xs leading-5 text-neutral-600 dark:text-neutral-400">Kelas tidak bisa memulai pertemuan baru sebelum pertemuan ini ditutup. Pilih <strong>Selesaikan</strong> bila kelas benar berlangsung (isi absensi), atau <strong>Batalkan</strong> bila salah klik Mulai atau kelas libur.</p>
 			</div>
 		</div>
 		<ul class="mt-3 divide-y divide-amber-500/15">

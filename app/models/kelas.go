@@ -172,4 +172,7 @@ type PertemuanBelumDitutup struct {
 
 type BatalkanPertemuanRequest struct {
 	Alasan string `json:"alasan"`
+	// KelasLibur: the class did not take place, so its schedule is cancelled
+	// too. False = Mulai was clicked by mistake and the schedule stays open.
+	KelasLibur bool `json:"kelas_libur"`
 }
