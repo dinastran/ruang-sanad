@@ -183,7 +183,7 @@ func main() {
 	})
 	leadService.WithMetaCAPI(metaCAPIService)
 	startMetaCAPIWorker(metaCAPIService)
-	registrationService := services.NewRegistrationService(querier, leadService, jadwalService, []byte(cfg.SessionSecret)).WithMeta(metaCAPIService).WithAppURL(cfg.AppURL)
+	registrationService := services.NewRegistrationService(querier, leadService, jadwalService, []byte(cfg.SessionSecret)).WithMeta(metaCAPIService).WithAppURL(cfg.AppURL).WithOutbox(waOutboxService)
 	affiliateService := services.NewAffiliateService(querier, leadService, []byte(cfg.SessionSecret))
 	leadService.WithAffiliates(affiliateService)
 	registrationService.WithAffiliates(affiliateService)

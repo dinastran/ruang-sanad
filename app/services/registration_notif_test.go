@@ -60,8 +60,10 @@ func TestSubmitQueuesRegistrationNotices(t *testing.T) {
 	require.True(t, list.Items[0].IsiUlang)
 	require.False(t, list.Items[2].IsiUlang, "pendaftaran pertama bukan isi ulang")
 	require.Equal(t, "queued", list.Items[0].NotifStatus)
+	require.Equal(t, int64(30), list.Items[0].Form.Usia)
+	require.Equal(t, testJadwal, list.Items[0].Form.JadwalKode)
 	require.Equal(t, "", list.Items[1].NotifStatus, "isi ulang <24 jam tidak mengirim ke pendaftar")
-	require.Equal(t, "Bandung", list.Items[0].Domisili)
+	require.Equal(t, "Bandung", list.Items[0].Form.Domisili)
 }
 
 func TestSubmitNoticesOff(t *testing.T) {
@@ -102,4 +104,38 @@ func TestIngestIgnoresAdminNoticeEcho(t *testing.T) {
 	_, err := f.service.ingestOne(t.Context(), ev)
 	require.NoError(t, err)
 	require.Zero(t, f.count(t, `SELECT COUNT(*) FROM leads WHERE phone = '628983878621'`))
+}
+
+func TestRegistrationPaketAndRetry(t *testing.T) {
+	f, linkID := setupSubmitFixture(t, "wa")
+	enableRegistrationNotif(t, f, "628983878621")
+	res, err := f.db.Exec(`INSERT INTO produk_varian (produk_id, nama, harga, paket_kode, urutan, is_aktif, created_at, updated_at)
+		VALUES (?, 'Infaq 75rb', 75000, '', 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`, f.produkID)
+	require.NoError(t, err)
+	varianID, _ := res.LastInsertId()
+	in := validSubmit("081234567890")
+	in.VarianID = varianID
+	_, err = f.submit(t, in)
+	require.NoError(t, err)
+
+	var admin string
+	require.NoError(t, f.db.QueryRow(`SELECT body FROM wa_outbox WHERE purpose = ?`, OutboxPurposeRegistrationAdmin).Scan(&admin))
+	require.Contains(t, admin, "Paket: Infaq 75rb · Rp75.000")
+
+	_, err = f.db.Exec(`UPDATE wa_outbox SET status = 'failed', last_error = 'bridge menolak pesan: HTTP 400 invalid: purpose tidak dikenal'`)
+	require.NoError(t, err)
+	list, err := f.reg.ListLinkRegistrations(t.Context(), linkID)
+	require.NoError(t, err)
+	require.Equal(t, "Infaq 75rb", list.Items[0].Paket)
+	require.EqualValues(t, 75000, list.Items[0].PaketHarga)
+	require.Equal(t, "failed", list.Items[0].NotifStatus)
+	require.Contains(t, list.Items[0].NotifError, "purpose tidak dikenal")
+	require.Equal(t, "failed", list.Items[0].AdminStatus)
+	require.Equal(t, 1, list.Gagal)
+
+	f.reg.WithOutbox(NewWAOutboxService(f.querier, nil))
+	n, err := f.reg.RetryFailedNotices(t.Context(), linkID, f.adminID)
+	require.NoError(t, err)
+	require.Equal(t, 2, n)
+	require.Equal(t, 2, f.count(t, `SELECT COUNT(*) FROM wa_outbox WHERE status = 'queued'`))
 }

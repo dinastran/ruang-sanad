@@ -42,6 +42,7 @@ type RegistrationService struct {
 	gateway    PaymentGateway    // nil = online payment off
 	affiliates *AffiliateService // nil = no affiliate attribution
 	meta       *MetaCAPIService  // nil = no Meta Pixel / CAPI web events
+	outbox     *WAOutboxService  // nil = no retry of form notices
 	appURL     string
 
 	mu        sync.Mutex

@@ -349,6 +349,41 @@ func (q *Queries) GetRegistrationSettings(ctx context.Context) (GetRegistrationS
 	return i, err
 }
 
+const listFailedRegistrationOutbox = `-- name: ListFailedRegistrationOutbox :many
+SELECT id FROM wa_outbox
+WHERE purpose IN ('registration_ack', 'registration_admin') AND status = 'failed' AND reference_type = 'lead'
+  AND reference_id IN (SELECT lr.lead_id FROM lead_registrations lr WHERE lr.link_id = ?1 AND lr.created_at >= ?2)
+ORDER BY id
+`
+
+type ListFailedRegistrationOutboxParams struct {
+	LinkID int64
+	Since  time.Time
+}
+
+func (q *Queries) ListFailedRegistrationOutbox(ctx context.Context, arg ListFailedRegistrationOutboxParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listFailedRegistrationOutbox, arg.LinkID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLeadRegistrationsByLead = `-- name: ListLeadRegistrationsByLead :many
 SELECT r.id, r.lead_id, r.link_id, r.ref, r.payload, r.ip, r.user_agent, r.created_at, l.judul AS link_judul, l.slug AS link_slug, l.mode AS link_mode
 FROM lead_registrations r JOIN registration_links l ON l.id = r.link_id
@@ -406,11 +441,22 @@ func (q *Queries) ListLeadRegistrationsByLead(ctx context.Context, leadID int64)
 
 const listLinkRegistrationsSince = `-- name: ListLinkRegistrationsSince :many
 SELECT r.id, r.lead_id, r.payload, r.created_at,
-    ld.nama, ld.wa_name, ld.phone, ld.jenis_kelamin, ld.stage, ld.status,
+    ld.nama, ld.wa_name, ld.phone, ld.jenis_kelamin, ld.stage, ld.status, ld.payment_amount,
+    CAST(COALESCE(ack.id, 0) AS INTEGER) AS ack_id,
+    CAST(COALESCE(ack.status, '') AS TEXT) AS ack_status,
+    CAST(COALESCE(ack.last_error, '') AS TEXT) AS ack_error,
     CAST(COALESCE((SELECT o.status FROM wa_outbox o
-        WHERE o.purpose = 'registration_ack' AND o.reference_type = 'lead' AND o.reference_id = r.lead_id
-          AND o.created_at = r.created_at ORDER BY o.id DESC LIMIT 1), '') AS TEXT) AS notif_status
-FROM lead_registrations r JOIN leads ld ON ld.id = r.lead_id
+        WHERE o.purpose = 'registration_admin' AND o.reference_type = 'lead' AND o.reference_id = r.lead_id
+          AND o.created_at = r.created_at
+        ORDER BY CASE o.status WHEN 'failed' THEN 0 WHEN 'queued' THEN 1 WHEN 'sending' THEN 1 ELSE 2 END, o.id
+        LIMIT 1), '') AS TEXT) AS admin_status
+FROM lead_registrations r
+JOIN leads ld ON ld.id = r.lead_id
+LEFT JOIN wa_outbox ack ON ack.id = (
+    SELECT o.id FROM wa_outbox o
+    WHERE o.purpose = 'registration_ack' AND o.reference_type = 'lead' AND o.reference_id = r.lead_id
+      AND o.created_at = r.created_at
+    ORDER BY o.id DESC LIMIT 1)
 WHERE r.link_id = ?1 AND r.created_at >= ?2
 ORDER BY r.created_at DESC, r.id DESC
 LIMIT 500
@@ -422,17 +468,21 @@ type ListLinkRegistrationsSinceParams struct {
 }
 
 type ListLinkRegistrationsSinceRow struct {
-	ID           int64
-	LeadID       int64
-	Payload      string
-	CreatedAt    time.Time
-	Nama         string
-	WaName       string
-	Phone        string
-	JenisKelamin string
-	Stage        string
-	Status       string
-	NotifStatus  string
+	ID            int64
+	LeadID        int64
+	Payload       string
+	CreatedAt     time.Time
+	Nama          string
+	WaName        string
+	Phone         string
+	JenisKelamin  string
+	Stage         string
+	Status        string
+	PaymentAmount int64
+	AckID         int64
+	AckStatus     string
+	AckError      string
+	AdminStatus   string
 }
 
 func (q *Queries) ListLinkRegistrationsSince(ctx context.Context, arg ListLinkRegistrationsSinceParams) ([]ListLinkRegistrationsSinceRow, error) {
@@ -455,7 +505,11 @@ func (q *Queries) ListLinkRegistrationsSince(ctx context.Context, arg ListLinkRe
 			&i.JenisKelamin,
 			&i.Stage,
 			&i.Status,
-			&i.NotifStatus,
+			&i.PaymentAmount,
+			&i.AckID,
+			&i.AckStatus,
+			&i.AckError,
+			&i.AdminStatus,
 		); err != nil {
 			return nil, err
 		}

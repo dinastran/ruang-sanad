@@ -63,11 +63,28 @@ WHERE purpose = sqlc.arg(purpose) AND reference_type = 'lead' AND reference_id =
 
 -- name: ListLinkRegistrationsSince :many
 SELECT r.id, r.lead_id, r.payload, r.created_at,
-    ld.nama, ld.wa_name, ld.phone, ld.jenis_kelamin, ld.stage, ld.status,
+    ld.nama, ld.wa_name, ld.phone, ld.jenis_kelamin, ld.stage, ld.status, ld.payment_amount,
+    CAST(COALESCE(ack.id, 0) AS INTEGER) AS ack_id,
+    CAST(COALESCE(ack.status, '') AS TEXT) AS ack_status,
+    CAST(COALESCE(ack.last_error, '') AS TEXT) AS ack_error,
     CAST(COALESCE((SELECT o.status FROM wa_outbox o
-        WHERE o.purpose = 'registration_ack' AND o.reference_type = 'lead' AND o.reference_id = r.lead_id
-          AND o.created_at = r.created_at ORDER BY o.id DESC LIMIT 1), '') AS TEXT) AS notif_status
-FROM lead_registrations r JOIN leads ld ON ld.id = r.lead_id
+        WHERE o.purpose = 'registration_admin' AND o.reference_type = 'lead' AND o.reference_id = r.lead_id
+          AND o.created_at = r.created_at
+        ORDER BY CASE o.status WHEN 'failed' THEN 0 WHEN 'queued' THEN 1 WHEN 'sending' THEN 1 ELSE 2 END, o.id
+        LIMIT 1), '') AS TEXT) AS admin_status
+FROM lead_registrations r
+JOIN leads ld ON ld.id = r.lead_id
+LEFT JOIN wa_outbox ack ON ack.id = (
+    SELECT o.id FROM wa_outbox o
+    WHERE o.purpose = 'registration_ack' AND o.reference_type = 'lead' AND o.reference_id = r.lead_id
+      AND o.created_at = r.created_at
+    ORDER BY o.id DESC LIMIT 1)
 WHERE r.link_id = sqlc.arg(link_id) AND r.created_at >= sqlc.arg(since)
 ORDER BY r.created_at DESC, r.id DESC
 LIMIT 500;
+
+-- name: ListFailedRegistrationOutbox :many
+SELECT id FROM wa_outbox
+WHERE purpose IN ('registration_ack', 'registration_admin') AND status = 'failed' AND reference_type = 'lead'
+  AND reference_id IN (SELECT lr.lead_id FROM lead_registrations lr WHERE lr.link_id = sqlc.arg(link_id) AND lr.created_at >= sqlc.arg(since))
+ORDER BY id;
