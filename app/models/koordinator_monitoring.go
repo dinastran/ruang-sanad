@@ -28,6 +28,7 @@ type ClassMonitoringSummary struct {
 	TidakTerlaksana        int64   `json:"tidak_terlaksana"`
 	BelumFinal             int64   `json:"belum_final"`
 	JadwalDibatalkan       int64   `json:"jadwal_dibatalkan"`
+	KelasBerhenti          int64   `json:"kelas_berhenti"`
 	KeterlaksanaanJadwal   float64 `json:"keterlaksanaan_jadwal"`
 	KetepatanJadwal        float64 `json:"ketepatan_jadwal"`
 }
@@ -57,26 +58,29 @@ type ScheduleActivity struct {
 }
 
 type ClassMonitoringItem struct {
-	ScheduleID         int64                  `json:"schedule_id"`
-	TanpaJadwal        bool                   `json:"tanpa_jadwal"`
-	IsTambahan         bool                   `json:"is_tambahan"`
-	KelasID            int64                  `json:"kelas_id"`
-	NamaKelas          string                 `json:"nama_kelas"`
-	Angkatan           string                 `json:"angkatan"`
-	Level              string                 `json:"level"`
-	Frekuensi          string                 `json:"frekuensi"`
-	JadwalKelas        string                 `json:"jadwal_kelas"`
-	MateriIndividual   bool                   `json:"materi_individual"`
-	Tanggal            string                 `json:"tanggal"`
-	JamMulai           string                 `json:"jam_mulai"`
-	ScheduleNote       string                 `json:"schedule_note"`
-	Status             string                 `json:"status"`
-	ScheduleStatus     string                 `json:"schedule_status"`
-	JatuhTempo         bool                   `json:"jatuh_tempo"`
-	KpiStatus          string                 `json:"kpi_status"` // terlaksana/tidak_terlaksana/belum_final/dibatalkan/akan_datang/di_luar_kpi
-	IsReschedule       bool                   `json:"is_reschedule"`
-	JadwalSemula       string                 `json:"jadwal_semula"`
-	AlasanReschedule   string                 `json:"alasan_reschedule"`
+	ScheduleID       int64  `json:"schedule_id"`
+	TanpaJadwal      bool   `json:"tanpa_jadwal"`
+	IsTambahan       bool   `json:"is_tambahan"`
+	KelasID          int64  `json:"kelas_id"`
+	NamaKelas        string `json:"nama_kelas"`
+	Angkatan         string `json:"angkatan"`
+	Level            string `json:"level"`
+	Frekuensi        string `json:"frekuensi"`
+	JadwalKelas      string `json:"jadwal_kelas"`
+	MateriIndividual bool   `json:"materi_individual"`
+	Tanggal          string `json:"tanggal"`
+	JamMulai         string `json:"jam_mulai"`
+	ScheduleNote     string `json:"schedule_note"`
+	Status           string `json:"status"`
+	ScheduleStatus   string `json:"schedule_status"`
+	JatuhTempo       bool   `json:"jatuh_tempo"`
+	KpiStatus        string `json:"kpi_status"` // terlaksana/tidak_terlaksana/belum_final/dibatalkan/akan_datang/di_luar_kpi
+	IsReschedule     bool   `json:"is_reschedule"`
+	JadwalSemula     string `json:"jadwal_semula"`
+	AlasanReschedule string `json:"alasan_reschedule"`
+	// TerlaksanaTanggal is set when the slot was fulfilled by a meeting held on
+	// another date without a recorded reschedule.
+	TerlaksanaTanggal  string                 `json:"terlaksana_tanggal"`
 	GuruUtamaID        *int64                 `json:"guru_utama_id,omitempty"`
 	GuruUtamaNama      string                 `json:"guru_utama_nama"`
 	GuruPenggantiID    *int64                 `json:"guru_pengganti_id,omitempty"`

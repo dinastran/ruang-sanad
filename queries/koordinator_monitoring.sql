@@ -116,6 +116,95 @@ WHERE substr(p.tanggal, 1, 10) >= substr(sqlc.arg(start_date), 1, 10)
   AND NOT EXISTS (SELECT 1 FROM jadwal_pertemuan jp WHERE jp.pertemuan_id = p.id)
 ORDER BY p.tanggal, p.jam_mulai, k.nama_kelas, p.id;
 
+-- name: ListJadwalKelasBerhenti :many
+-- Jadwal yang belum dimulai tetapi tidak perlu ditagih ke guru:
+-- 1. Kelas sekarang berhenti (dinonaktifkan atau tanpa santri aktif) dan tidak
+--    ada pertemuan lagi sejak tanggal jadwal itu. Jadwal yang terlewat sebelum
+--    pertemuan terakhir tetap dinilai.
+-- 2. Pada tanggal jadwal tidak ada santri kelas yang aktif menurut riwayat
+--    status, mis. masa cuti kelas private yang sekarang sudah kembali.
+SELECT jp.id
+FROM jadwal_pertemuan jp
+JOIN kelas k ON k.id = jp.kelas_id
+WHERE jp.status = 'dijadwalkan'
+  AND substr(jp.tanggal, 1, 10) >= substr(sqlc.arg(start_date), 1, 10)
+  AND substr(jp.tanggal, 1, 10) <= substr(sqlc.arg(end_date), 1, 10)
+  AND (
+    (
+        (k.is_aktif = 0 OR NOT EXISTS (SELECT 1 FROM santri s WHERE s.kelas_id = k.id AND s.status = 'aktif'))
+        AND NOT EXISTS (
+            SELECT 1 FROM pertemuan p
+            WHERE p.kelas_id = k.id AND substr(p.tanggal, 1, 10) >= substr(jp.tanggal, 1, 10)
+        )
+    )
+    OR (
+        EXISTS (SELECT 1 FROM santri s WHERE s.kelas_id = k.id)
+        AND NOT EXISTS (
+            SELECT 1 FROM santri s
+            WHERE s.kelas_id = k.id
+              AND COALESCE(
+                (SELECT l.status_baru FROM santri_status_log l
+                 WHERE l.santri_id = s.id AND l.tanggal_efektif != ''
+                   AND l.status_baru IN ('aktif', 'cuti', 'nonaktif', 'tidak_lanjut')
+                   AND l.tanggal_efektif <= substr(jp.tanggal, 1, 10)
+                 ORDER BY l.tanggal_efektif DESC, l.id DESC LIMIT 1),
+                (SELECT l.status_lama FROM santri_status_log l
+                 WHERE l.santri_id = s.id AND l.tanggal_efektif != ''
+                   AND l.status_baru IN ('aktif', 'cuti', 'nonaktif', 'tidak_lanjut')
+                   AND l.tanggal_efektif > substr(jp.tanggal, 1, 10)
+                 ORDER BY l.tanggal_efektif, l.id LIMIT 1),
+                s.status
+              ) = 'aktif'
+        )
+    )
+  )
+ORDER BY jp.id;
+
+-- name: ListSlotJadwal :many
+-- Slot jadwal resmi (bukan sesi tambahan) untuk mencocokkan pertemuan yang
+-- tidak terhubung ke jadwalnya. Lihat slot_terpenuhi.go.
+SELECT id, kelas_id, tanggal, status
+FROM jadwal_pertemuan
+WHERE is_tambahan = 0
+  AND status != 'dibatalkan'
+  AND substr(tanggal, 1, 10) >= substr(sqlc.arg(start_date), 1, 10)
+  AND substr(tanggal, 1, 10) <= substr(sqlc.arg(end_date), 1, 10)
+ORDER BY kelas_id, tanggal, id;
+
+-- name: ListPertemuanDiLuarSlot :many
+-- Pertemuan yang tidak dimulai dari slot jadwal resmi: tanpa jadwal sama
+-- sekali, atau dimulai dari sesi tambahan (jadwal_tambahan_id > 0).
+SELECT p.id, p.kelas_id, p.tanggal, CAST(COALESCE(jp.id, 0) AS INTEGER) AS jadwal_tambahan_id
+FROM pertemuan p
+LEFT JOIN jadwal_pertemuan jp ON jp.kelas_id = p.kelas_id AND jp.pertemuan_id = p.id
+WHERE substr(p.tanggal, 1, 10) >= substr(sqlc.arg(start_date), 1, 10)
+  AND substr(p.tanggal, 1, 10) <= substr(sqlc.arg(end_date), 1, 10)
+  AND (jp.id IS NULL OR jp.is_tambahan = 1)
+ORDER BY p.kelas_id, p.tanggal, p.id;
+
+-- name: GetMonitoringMeetingDetail :one
+SELECT
+    p.id,
+    p.tanggal,
+    p.jam_mulai,
+    p.jam_selesai,
+    p.status,
+    p.materi,
+    p.catatan,
+    p.created_at,
+    p.guru_pengganti_id,
+    COALESCE(gb.nama, '') AS guru_pengganti_nama,
+    p.alasan_badal,
+    CAST(CASE
+        WHEN EXISTS (SELECT 1 FROM absensi a WHERE a.pertemuan_id = p.id)
+            THEN (SELECT COUNT(*) FROM absensi a WHERE a.pertemuan_id = p.id)
+        ELSE (SELECT COUNT(*) FROM santri s WHERE s.kelas_id = p.kelas_id AND s.status = 'aktif')
+    END AS INTEGER) AS active_student_count,
+    (SELECT COUNT(*) FROM absensi a WHERE a.pertemuan_id = p.id) AS attendance_count
+FROM pertemuan p
+LEFT JOIN guru gb ON gb.id = p.guru_pengganti_id
+WHERE p.id = ?;
+
 -- name: GetMonitoringReminderTarget :one
 SELECT
     jp.id AS schedule_id,

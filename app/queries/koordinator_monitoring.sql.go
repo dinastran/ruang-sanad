@@ -108,6 +108,67 @@ func (q *Queries) CreateScheduleActivityLog(ctx context.Context, arg CreateSched
 	return err
 }
 
+const getMonitoringMeetingDetail = `-- name: GetMonitoringMeetingDetail :one
+SELECT
+    p.id,
+    p.tanggal,
+    p.jam_mulai,
+    p.jam_selesai,
+    p.status,
+    p.materi,
+    p.catatan,
+    p.created_at,
+    p.guru_pengganti_id,
+    COALESCE(gb.nama, '') AS guru_pengganti_nama,
+    p.alasan_badal,
+    CAST(CASE
+        WHEN EXISTS (SELECT 1 FROM absensi a WHERE a.pertemuan_id = p.id)
+            THEN (SELECT COUNT(*) FROM absensi a WHERE a.pertemuan_id = p.id)
+        ELSE (SELECT COUNT(*) FROM santri s WHERE s.kelas_id = p.kelas_id AND s.status = 'aktif')
+    END AS INTEGER) AS active_student_count,
+    (SELECT COUNT(*) FROM absensi a WHERE a.pertemuan_id = p.id) AS attendance_count
+FROM pertemuan p
+LEFT JOIN guru gb ON gb.id = p.guru_pengganti_id
+WHERE p.id = ?
+`
+
+type GetMonitoringMeetingDetailRow struct {
+	ID                 int64
+	Tanggal            time.Time
+	JamMulai           string
+	JamSelesai         string
+	Status             string
+	Materi             string
+	Catatan            string
+	CreatedAt          time.Time
+	GuruPenggantiID    sql.NullInt64
+	GuruPenggantiNama  string
+	AlasanBadal        string
+	ActiveStudentCount int64
+	AttendanceCount    int64
+}
+
+func (q *Queries) GetMonitoringMeetingDetail(ctx context.Context, id int64) (GetMonitoringMeetingDetailRow, error) {
+	row := q.db.QueryRowContext(ctx, getMonitoringMeetingDetail, id)
+	var i GetMonitoringMeetingDetailRow
+	err := row.Scan(
+		&i.ID,
+		&i.Tanggal,
+		&i.JamMulai,
+		&i.JamSelesai,
+		&i.Status,
+		&i.Materi,
+		&i.Catatan,
+		&i.CreatedAt,
+		&i.GuruPenggantiID,
+		&i.GuruPenggantiNama,
+		&i.AlasanBadal,
+		&i.ActiveStudentCount,
+		&i.AttendanceCount,
+	)
+	return i, err
+}
+
 const getMonitoringReminderTarget = `-- name: GetMonitoringReminderTarget :one
 SELECT
     jp.id AS schedule_id,
@@ -361,6 +422,79 @@ func (q *Queries) ListClassMonitoringSchedules(ctx context.Context, arg ListClas
 	return items, nil
 }
 
+const listJadwalKelasBerhenti = `-- name: ListJadwalKelasBerhenti :many
+SELECT jp.id
+FROM jadwal_pertemuan jp
+JOIN kelas k ON k.id = jp.kelas_id
+WHERE jp.status = 'dijadwalkan'
+  AND substr(jp.tanggal, 1, 10) >= substr(?1, 1, 10)
+  AND substr(jp.tanggal, 1, 10) <= substr(?2, 1, 10)
+  AND (
+    (
+        (k.is_aktif = 0 OR NOT EXISTS (SELECT 1 FROM santri s WHERE s.kelas_id = k.id AND s.status = 'aktif'))
+        AND NOT EXISTS (
+            SELECT 1 FROM pertemuan p
+            WHERE p.kelas_id = k.id AND substr(p.tanggal, 1, 10) >= substr(jp.tanggal, 1, 10)
+        )
+    )
+    OR (
+        EXISTS (SELECT 1 FROM santri s WHERE s.kelas_id = k.id)
+        AND NOT EXISTS (
+            SELECT 1 FROM santri s
+            WHERE s.kelas_id = k.id
+              AND COALESCE(
+                (SELECT l.status_baru FROM santri_status_log l
+                 WHERE l.santri_id = s.id AND l.tanggal_efektif != ''
+                   AND l.status_baru IN ('aktif', 'cuti', 'nonaktif', 'tidak_lanjut')
+                   AND l.tanggal_efektif <= substr(jp.tanggal, 1, 10)
+                 ORDER BY l.tanggal_efektif DESC, l.id DESC LIMIT 1),
+                (SELECT l.status_lama FROM santri_status_log l
+                 WHERE l.santri_id = s.id AND l.tanggal_efektif != ''
+                   AND l.status_baru IN ('aktif', 'cuti', 'nonaktif', 'tidak_lanjut')
+                   AND l.tanggal_efektif > substr(jp.tanggal, 1, 10)
+                 ORDER BY l.tanggal_efektif, l.id LIMIT 1),
+                s.status
+              ) = 'aktif'
+        )
+    )
+  )
+ORDER BY jp.id
+`
+
+type ListJadwalKelasBerhentiParams struct {
+	StartDate interface{}
+	EndDate   interface{}
+}
+
+// Jadwal yang belum dimulai tetapi tidak perlu ditagih ke guru:
+//  1. Kelas sekarang berhenti (dinonaktifkan atau tanpa santri aktif) dan tidak
+//     ada pertemuan lagi sejak tanggal jadwal itu. Jadwal yang terlewat sebelum
+//     pertemuan terakhir tetap dinilai.
+//  2. Pada tanggal jadwal tidak ada santri kelas yang aktif menurut riwayat
+//     status, mis. masa cuti kelas private yang sekarang sudah kembali.
+func (q *Queries) ListJadwalKelasBerhenti(ctx context.Context, arg ListJadwalKelasBerhentiParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listJadwalKelasBerhenti, arg.StartDate, arg.EndDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listMonitoringAttendanceByMeeting = `-- name: ListMonitoringAttendanceByMeeting :many
 SELECT
     s.id AS santri_id,
@@ -558,6 +692,58 @@ func (q *Queries) ListNotificationsForUser(ctx context.Context, userID int64) ([
 	return items, nil
 }
 
+const listPertemuanDiLuarSlot = `-- name: ListPertemuanDiLuarSlot :many
+SELECT p.id, p.kelas_id, p.tanggal, CAST(COALESCE(jp.id, 0) AS INTEGER) AS jadwal_tambahan_id
+FROM pertemuan p
+LEFT JOIN jadwal_pertemuan jp ON jp.kelas_id = p.kelas_id AND jp.pertemuan_id = p.id
+WHERE substr(p.tanggal, 1, 10) >= substr(?1, 1, 10)
+  AND substr(p.tanggal, 1, 10) <= substr(?2, 1, 10)
+  AND (jp.id IS NULL OR jp.is_tambahan = 1)
+ORDER BY p.kelas_id, p.tanggal, p.id
+`
+
+type ListPertemuanDiLuarSlotParams struct {
+	StartDate interface{}
+	EndDate   interface{}
+}
+
+type ListPertemuanDiLuarSlotRow struct {
+	ID               int64
+	KelasID          int64
+	Tanggal          time.Time
+	JadwalTambahanID int64
+}
+
+// Pertemuan yang tidak dimulai dari slot jadwal resmi: tanpa jadwal sama
+// sekali, atau dimulai dari sesi tambahan (jadwal_tambahan_id > 0).
+func (q *Queries) ListPertemuanDiLuarSlot(ctx context.Context, arg ListPertemuanDiLuarSlotParams) ([]ListPertemuanDiLuarSlotRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPertemuanDiLuarSlot, arg.StartDate, arg.EndDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPertemuanDiLuarSlotRow
+	for rows.Next() {
+		var i ListPertemuanDiLuarSlotRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.KelasID,
+			&i.Tanggal,
+			&i.JadwalTambahanID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listScheduleActivityLogs = `-- name: ListScheduleActivityLogs :many
 SELECT
     l.id,
@@ -597,6 +783,58 @@ func (q *Queries) ListScheduleActivityLogs(ctx context.Context, jadwalPertemuanI
 			&i.Details,
 			&i.CreatedAt,
 			&i.ActorName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSlotJadwal = `-- name: ListSlotJadwal :many
+SELECT id, kelas_id, tanggal, status
+FROM jadwal_pertemuan
+WHERE is_tambahan = 0
+  AND status != 'dibatalkan'
+  AND substr(tanggal, 1, 10) >= substr(?1, 1, 10)
+  AND substr(tanggal, 1, 10) <= substr(?2, 1, 10)
+ORDER BY kelas_id, tanggal, id
+`
+
+type ListSlotJadwalParams struct {
+	StartDate interface{}
+	EndDate   interface{}
+}
+
+type ListSlotJadwalRow struct {
+	ID      int64
+	KelasID int64
+	Tanggal time.Time
+	Status  string
+}
+
+// Slot jadwal resmi (bukan sesi tambahan) untuk mencocokkan pertemuan yang
+// tidak terhubung ke jadwalnya. Lihat slot_terpenuhi.go.
+func (q *Queries) ListSlotJadwal(ctx context.Context, arg ListSlotJadwalParams) ([]ListSlotJadwalRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSlotJadwal, arg.StartDate, arg.EndDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSlotJadwalRow
+	for rows.Next() {
+		var i ListSlotJadwalRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.KelasID,
+			&i.Tanggal,
+			&i.Status,
 		); err != nil {
 			return nil, err
 		}

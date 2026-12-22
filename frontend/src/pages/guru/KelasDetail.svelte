@@ -5,6 +5,7 @@
 	import GenderBadge from "@components/GenderBadge.svelte";
 	import type { AbsensiGuru, Flash, User, GuruKelas, PertemuanGuru, SantriGuru, Riayah } from "@lib/types";
 	import { nomorPertemuan } from "@lib/pertemuan";
+	import { formatTanggalJam } from "@lib/utils/jadwal";
 	import { getCSRFToken } from "@lib/utils/csrf";
 	import { Toast } from "@lib/notifications/toast";
 	import {
@@ -35,6 +36,11 @@
 	const attendanceLabels: Record<string, string> = { hadir: "Hadir", izin: "Izin", sakit: "Sakit", alpa: "Alpa", telat: "Telat" };
 	let batasMateriBySantri = $derived(Object.fromEntries(santri.map((item) => [item.id, item.batas_materi_terakhir])));
 	let broadcastMessage = $derived(`Assalamu'alaikum warahmatullahi wabarakatuh.\n\n*Laporan Kelas ${kelas.nama_kelas}* 📚\n\n*Pertemuan terakhir:* ${last_pertemuan ? `Ke-${nomorPertemuan(last_pertemuan)}${last_pertemuan.level_nama ? ` level ${last_pertemuan.level_nama}` : ""} (${last_pertemuan.tanggal})` : "Belum ada pertemuan tercatat"}\n*Materi:* ${last_pertemuan?.materi || "Belum diisi"}\n\n*Absensi Pertemuan Terakhir* 📝\n${last_absensi.length > 0 ? last_absensi.map((item, index) => `${index + 1}. *${item.santri_nama}*: ${attendanceLabels[item.status] || item.status}${kelas.materi_individual ? `\n   Batas materi: ${item.batas_materi || batasMateriBySantri[item.santri_id] || "Belum tercatat"}` : ""}${item.catatan.trim() ? `\n   Catatan: ${item.catatan.trim()}` : ""}`).join("\n\n") : "Belum ada absensi pertemuan tercatat."}\n\nJazakumullahu khairan.`);
+
+	// Broadcast selalu memuat pertemuan terakhir yang sudah ditutup. Tanpa
+	// peringatan ini, guru mengira absensi hari ini sudah masuk dashboard.
+	const hariIniWIB = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
+	let broadcastBukanHariIni = $derived(!!last_pertemuan && last_pertemuan.tanggal.slice(0, 10) !== hariIniWIB);
 
 	function openBroadcast() {
 		isBroadcastCopied = false;
@@ -362,6 +368,14 @@
 						<div><h2 id="broadcast-title" class="font-semibold text-neutral-900 dark:text-white">Broadcast WhatsApp</h2><p class="text-sm text-neutral-500 dark:text-neutral-400">Salin pesan atau buka WhatsApp, lalu pilih grup kelas sebagai penerima.</p></div>
 						<button onclick={() => (isBroadcastOpen = false)} class="rounded-lg px-2 py-1 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800">Tutup</button>
 					</div>
+					{#if active_pertemuan}
+						<div role="alert" class="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm leading-6 text-amber-800 dark:text-amber-300">
+							<p><strong>Absensi pertemuan {formatTanggalJam(active_pertemuan.tanggal.slice(0, 10))} belum tersimpan.</strong> Pesan di bawah masih berisi {last_pertemuan ? `pertemuan ${formatTanggalJam(last_pertemuan.tanggal.slice(0, 10))}` : "laporan kosong"}.</p>
+							<a href={"/app/guru/kelas/" + kelas.id + "/pertemuan/" + active_pertemuan.id + "/selesai"} use:inertia class="mt-1 inline-block font-semibold underline underline-offset-2">Isi absensi dan selesaikan dulu</a>
+						</div>
+					{:else if broadcastBukanHariIni && last_pertemuan}
+						<p class="mt-4 rounded-xl bg-neutral-100 p-3 text-sm leading-6 text-neutral-700 dark:bg-neutral-800/60 dark:text-neutral-300">Laporan ini untuk pertemuan {formatTanggalJam(last_pertemuan.tanggal.slice(0, 10))}, bukan hari ini. Bila hari ini ada kelas, mulai dan isi absensinya dulu. Mengirim pesan ke grup tidak mencatat absensi di dashboard.</p>
+					{/if}
 					<textarea readonly value={broadcastMessage} aria-label="Pesan broadcast WhatsApp" class="mt-4 h-80 w-full resize-none rounded-xl border border-neutral-200 bg-neutral-50 p-3 tabular-nums lining-nums text-xs leading-relaxed text-neutral-700 outline-none dark:border-white/[0.06] dark:bg-neutral-900/50 dark:text-neutral-300"></textarea>
 					<div class="mt-4 flex flex-wrap justify-end gap-2">
 						<button onclick={copyBroadcastMessage} class="inline-flex items-center gap-2 rounded-xl bg-neutral-100 px-4 py-2.5 text-sm font-semibold text-neutral-700 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700">

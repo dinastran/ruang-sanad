@@ -56,6 +56,18 @@ func (s *PertemuanService) ListBelumDitutup(guruID *int64, now time.Time) ([]mod
 // yet. A schedule that started it becomes startable again, and the
 // cancellation is kept in the class change history.
 func (s *PertemuanService) BatalkanPertemuan(pertemuanID, kelasID, userID int64, alasan string) error {
+	return s.batalkanPertemuan(pertemuanID, kelasID, userID, alasan, false)
+}
+
+// LiburkanPertemuan removes a started meeting because the class did not take
+// place after all. Unlike BatalkanPertemuan, the schedule that started it is
+// cancelled too and the koordinator is notified, so it does not come back as
+// a missed session.
+func (s *PertemuanService) LiburkanPertemuan(pertemuanID, kelasID, userID int64, alasan string) error {
+	return s.batalkanPertemuan(pertemuanID, kelasID, userID, alasan, true)
+}
+
+func (s *PertemuanService) batalkanPertemuan(pertemuanID, kelasID, userID int64, alasan string, jadwalIkutBatal bool) error {
 	alasan = strings.TrimSpace(alasan)
 	if alasan == "" {
 		return fmt.Errorf("alasan pembatalan wajib diisi")
@@ -113,6 +125,11 @@ func (s *PertemuanService) BatalkanPertemuan(pertemuanID, kelasID, userID int64,
 			CreatedBy:         nullUserID(userID),
 		}); err != nil {
 			return err
+		}
+		if jadwalIkutBatal {
+			if err := batalkanJadwalOlehGuru(ctx, q, jadwalID, kelasID, userID, alasan); err != nil {
+				return err
+			}
 		}
 	}
 	return tx.Commit()

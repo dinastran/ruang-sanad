@@ -201,6 +201,9 @@ type JadwalPertemuanResponse struct {
 	// CanSusulan: the date has passed but is still inside the window in which
 	// the guru may fill in attendance late (BatasAbsenSusulanHari).
 	CanSusulan bool `json:"can_susulan"`
+	// TerlaksanaTanggal is the date of the meeting that already fulfilled this
+	// slot without being linked to it; empty when there is none.
+	TerlaksanaTanggal string `json:"terlaksana_tanggal"`
 }
 
 type AbsensiResponse struct {

@@ -92,12 +92,14 @@
 		tidak_terlaksana: 0,
 		belum_final: 0,
 		jadwal_dibatalkan: 0,
+		kelas_berhenti: 0,
 		keterlaksanaan_jadwal: 0,
 		ketepatan_jadwal: 0,
 	};
 	const inputClass = "mt-1.5 w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2.5 text-sm text-neutral-900 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-white";
 	const activityLabel: Record<string, string> = {
 		jadwal_dibatalkan: "Jadwal dibatalkan",
+		pertemuan_dibatalkan: "Pertemuan dibatalkan, jadwal dibuka lagi",
 		absen_susulan: "Absen diisi susulan",
 		jadwal_diubah: "Jadwal diubah",
 		guru_pengganti_ditetapkan: "Guru pengganti ditetapkan",
@@ -111,6 +113,7 @@
 		dibatalkan: "Dibatalkan",
 		terlambat: "Terlambat",
 		tidak_terlaksana: "Tidak terlaksana",
+		kelas_berhenti: "Kelas berhenti/cuti",
 	};
 	const attendanceLabel: Record<string, string> = {
 		belum_hadir: "Belum hadir",
@@ -248,8 +251,20 @@
 		return Boolean(item.guru_pengganti_id);
 	}
 
+	// Dipindah lewat Reschedule, atau dilaksanakan di hari lain tanpa reschedule.
+	function isBedaHari(item: MonitoringKelasItem): boolean {
+		return item.is_reschedule || Boolean(item.terlaksana_tanggal);
+	}
+
 	function isSesuaiJadwal(item: MonitoringKelasItem): boolean {
-		return item.status === "selesai" && !item.is_reschedule && !isBadal(item);
+		return item.status === "selesai" && !isBedaHari(item) && !isBadal(item);
+	}
+
+	// Guru sempat memulai lalu membatalkan pertemuannya; jadwalnya terbuka lagi.
+	// Koordinator perlu melihat alasannya sebelum mengingatkan guru.
+	function alasanBatalMulai(item: MonitoringKelasItem): string {
+		if (item.status !== "terlambat" && item.status !== "tidak_terlaksana") return "";
+		return item.activities.find((entry) => entry.action === "pertemuan_dibatalkan")?.details ?? "";
 	}
 
 	// Mengikuti aturan KPI backend (kpi_status): hanya jadwal yang sudah final
@@ -279,7 +294,7 @@
 				};
 				grouped.set(key, row);
 			}
-			if (item.is_reschedule || isBadal(item)) row.perubahan++;
+			if (isBedaHari(item) || isBadal(item)) row.perubahan++;
 			if (item.kpi_status === "belum_final") row.belumFinal++;
 			if (item.kpi_status === "dibatalkan") row.dibatalkan++;
 			if (item.kpi_status !== "terlaksana" && item.kpi_status !== "tidak_terlaksana") continue;
@@ -287,7 +302,7 @@
 			if (item.kpi_status === "terlaksana") row.terlaksana++;
 			else row.tidakTerlaksana++;
 			if (isSesuaiJadwal(item)) row.sesuai++;
-			if (item.is_reschedule) row.reschedule++;
+			if (isBedaHari(item)) row.reschedule++;
 			if (isBadal(item)) row.badal++;
 		}
 		return Array.from(grouped.values())
@@ -331,7 +346,7 @@
 			}
 			row.total++;
 			if (isSesuaiJadwal(item)) row.sesuai++;
-			if (item.is_reschedule) row.reschedule++;
+			if (isBedaHari(item)) row.reschedule++;
 			if (isBadal(item)) row.badal++;
 			if (item.status === "tidak_terlaksana") row.tidakTerlaksana++;
 		}
@@ -484,9 +499,9 @@
 			<div class="mb-3 flex flex-wrap items-end justify-between gap-3">
 				<div>
 					<h2 id="kpi-title" class="text-sm font-semibold text-neutral-900 dark:text-white">KPI pelaksanaan kelas</h2>
-					<p class="mt-1 text-xs text-neutral-500">Hanya jadwal resmi yang sudah final (terlaksana atau tidak terlaksana) yang dinilai. Jadwal dibatalkan, sesi yang belum ditutup, kelas hari ini yang belum dimulai, sesi spontan, dan sesi tambahan tidak menurunkan KPI.</p>
+					<p class="mt-1 text-xs text-neutral-500">Hanya jadwal resmi yang sudah final (terlaksana atau tidak terlaksana) yang dinilai. Jadwal dibatalkan, kelas berhenti atau cuti, sesi yang belum ditutup, kelas hari ini yang belum dimulai, sesi spontan, dan sesi tambahan tidak menurunkan KPI.</p>
 				</div>
-				<p class="text-xs text-neutral-500">{data.summary.total_jadwal} jadwal · {data.summary.belum_final} belum final · {data.summary.jadwal_dibatalkan} dibatalkan</p>
+				<p class="text-xs text-neutral-500">{data.summary.total_jadwal} jadwal · {data.summary.belum_final} belum final · {data.summary.jadwal_dibatalkan} dibatalkan{data.summary.kelas_berhenti > 0 ? ` · ${data.summary.kelas_berhenti} sesi kelas berhenti/cuti, tidak dinilai` : ""}</p>
 			</div>
 			<div class="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
 				<div class="rounded-xl border border-neutral-200/80 bg-white p-4 dark:border-white/[0.06] dark:bg-neutral-925/50"><CalendarClock class="h-4 w-4 text-neutral-500" /><p class="mt-3 text-2xl font-bold text-neutral-900 dark:text-white">{data.summary.dinilai}</p><p class="text-xs text-neutral-500">Jadwal dinilai</p></div>
@@ -566,7 +581,7 @@
 				<label class="text-xs font-medium text-neutral-600 dark:text-neutral-300">Tanggal selesai<input type="date" min={startDate || undefined} bind:value={endDate} class={inputClass} /></label>
 				<label class="text-xs font-medium text-neutral-600 dark:text-neutral-300">Guru<select bind:value={guruID} class={inputClass}><option value="">Semua guru</option>{#each guru as item (item.id)}<option value={String(item.id)}>{item.nama}</option>{/each}</select></label>
 				<label class="text-xs font-medium text-neutral-600 dark:text-neutral-300">Kelas<select bind:value={kelasID} class={inputClass}><option value="">Semua kelas</option>{#each kelas as item (item.id)}<option value={String(item.id)}>{item.nama_kelas}</option>{/each}</select></label>
-				<label class="text-xs font-medium text-neutral-600 dark:text-neutral-300">Status<select bind:value={status} class={inputClass}><option value="">Semua status</option><option value="belum_mulai">Belum mulai</option><option value="berlangsung">Berlangsung</option><option value="selesai">Selesai</option><option value="dibatalkan">Dibatalkan</option><option value="terlambat">Terlambat</option><option value="tidak_terlaksana">Tidak terlaksana</option></select></label>
+				<label class="text-xs font-medium text-neutral-600 dark:text-neutral-300">Status<select bind:value={status} class={inputClass}><option value="">Semua status</option><option value="belum_mulai">Belum mulai</option><option value="berlangsung">Berlangsung</option><option value="selesai">Selesai</option><option value="dibatalkan">Dibatalkan</option><option value="terlambat">Terlambat</option><option value="tidak_terlaksana">Tidak terlaksana</option><option value="kelas_berhenti">Kelas berhenti/cuti</option></select></label>
 			</div>
 			<div class="mt-4 flex flex-wrap justify-end gap-2 border-t border-neutral-200/70 pt-4 dark:border-white/[0.05]">
 				<button type="button" onclick={() => runFilter(true)} disabled={filtering} class="rounded-lg px-4 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-100 disabled:opacity-50 dark:text-neutral-300 dark:hover:bg-neutral-800">Reset</button>
@@ -686,6 +701,7 @@
 											<h3 class="min-w-0 max-w-full break-words text-base font-semibold leading-6 text-neutral-900 dark:text-white" title={item.nama_kelas}>{displayClassName(item)}</h3>
 											<span class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold {statusClass(item.status)}">{statusLabel[item.status] ?? item.status}</span>
 											{#if item.is_reschedule}<span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-400" title={item.alasan_reschedule ? `Alasan: ${item.alasan_reschedule}` : "Jadwal ini dipindah dari jadwal asalnya"}><RotateCcw class="h-3.5 w-3.5" /> Reschedule{#if item.jadwal_semula} · dari {formatJadwalSemula(item.jadwal_semula)}{/if}</span>{/if}
+											{#if item.terlaksana_tanggal}<span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-400" title="Guru melaksanakan kelas ini di hari lain tanpa mencatat reschedule"><RotateCcw class="h-3.5 w-3.5" /> Dilaksanakan {formatTanggalJam(item.terlaksana_tanggal)}</span>{/if}
 											{#if item.guru_pengganti_id}<span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary-500/10 px-2.5 py-1 text-xs font-semibold text-secondary-700 dark:text-secondary-300" title={badalTitle(item)}><UserRoundCheck class="h-3.5 w-3.5" /> Badal · {item.guru_pengganti_nama}</span>{/if}
 											{#if item.is_susulan}<span class="shrink-0 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-400" title={item.alasan_susulan ? `Absen diisi setelah tanggal jadwal. Alasan: ${item.alasan_susulan}` : "Absen diisi setelah tanggal jadwal"}>Susulan</span>{/if}
 											{#if item.tanpa_jadwal}<span class="shrink-0 rounded-full bg-neutral-200/70 px-2.5 py-1 text-xs font-semibold text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300" title="Guru memulai sesi langsung tanpa jadwal pertemuan yang dibuat sebelumnya">Sesi spontan</span>{/if}
@@ -749,14 +765,20 @@
 									{/if}
 								</div>
 
+								{#if item.status === "kelas_berhenti"}
+									<p class="mt-3 text-xs text-neutral-500">Kelas ini nonaktif atau tidak punya santri aktif pada tanggal jadwal. Guru tidak perlu diingatkan dan sesi ini tidak dinilai.</p>
+								{:else if alasanBatalMulai(item)}
+									<p class="mt-3 rounded-lg bg-warning/10 px-3 py-2 text-xs leading-5 text-amber-800 dark:text-amber-300">Guru sempat memulai lalu membatalkan pertemuan ini: {alasanBatalMulai(item)}. Bila kelas memang libur, klik Batalkan agar tidak terhitung tidak terlaksana.</p>
+								{/if}
+
 								{#if item.tanpa_jadwal}
 									<p class="mt-3 text-xs text-neutral-500">Sesi ini dimulai langsung oleh guru tanpa jadwal sesi yang dibuat sebelumnya, sehingga pengingat, catatan koordinator, dan perubahan jadwal tidak tersedia.</p>
 								{:else}
 								<div class="mt-4 flex flex-wrap gap-2 border-t border-neutral-200/70 pt-4 dark:border-white/[0.05]">
-									<button onclick={() => openAction("reminder_teacher", item)} disabled={!item.assigned_user_id || (item.status !== "belum_mulai" && item.status !== "terlambat")} title={!item.assigned_user_id ? "Akun guru belum terhubung" : item.status !== "belum_mulai" && item.status !== "terlambat" ? "Pertemuan sudah dimulai atau dibatalkan" : "Kirim pengingat presensi guru"} class="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-neutral-700 hover:border-brand-400/40 hover:text-brand-700 disabled:opacity-40 dark:border-neutral-700 dark:text-neutral-300 dark:hover:text-brand-300"><BellRing class="h-3.5 w-3.5" /> Presensi guru</button>
-									<button onclick={() => openAction("reminder_students", item)} disabled={!item.assigned_user_id || item.status === "dibatalkan"} title={!item.assigned_user_id ? "Akun guru belum terhubung" : item.status === "dibatalkan" ? "Jadwal sudah dibatalkan" : "Kirim pengingat absensi peserta"} class="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-neutral-700 hover:border-brand-400/40 hover:text-brand-700 disabled:opacity-40 dark:border-neutral-700 dark:text-neutral-300 dark:hover:text-brand-300"><UsersRound class="h-3.5 w-3.5" /> Absensi peserta</button>
+									<button onclick={() => openAction("reminder_teacher", item)} disabled={!item.assigned_user_id || (item.status !== "belum_mulai" && item.status !== "terlambat")} title={!item.assigned_user_id ? "Akun guru belum terhubung" : item.status !== "belum_mulai" && item.status !== "terlambat" ? "Tidak perlu pengingat untuk status ini" : "Kirim pengingat presensi guru"} class="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-neutral-700 hover:border-brand-400/40 hover:text-brand-700 disabled:opacity-40 dark:border-neutral-700 dark:text-neutral-300 dark:hover:text-brand-300"><BellRing class="h-3.5 w-3.5" /> Presensi guru</button>
+									<button onclick={() => openAction("reminder_students", item)} disabled={!item.assigned_user_id || item.status === "dibatalkan" || item.status === "kelas_berhenti"} title={!item.assigned_user_id ? "Akun guru belum terhubung" : item.status === "dibatalkan" ? "Jadwal sudah dibatalkan" : item.status === "kelas_berhenti" ? "Tidak ada santri aktif pada jadwal ini" : "Kirim pengingat absensi peserta"} class="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-neutral-700 hover:border-brand-400/40 hover:text-brand-700 disabled:opacity-40 dark:border-neutral-700 dark:text-neutral-300 dark:hover:text-brand-300"><UsersRound class="h-3.5 w-3.5" /> Absensi peserta</button>
 									<button onclick={() => openAction("note", item)} class="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-neutral-700 hover:border-brand-400/40 hover:text-brand-700 dark:border-neutral-700 dark:text-neutral-300 dark:hover:text-brand-300"><MessageSquarePlus class="h-3.5 w-3.5" /> Tambah catatan</button>
-									{#if item.schedule_status === "dijadwalkan"}
+									{#if item.schedule_status === "dijadwalkan" && !item.pertemuan_id}
 										<button onclick={() => openAction("reschedule", item)} class="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-neutral-700 hover:border-brand-400/40 hover:text-brand-700 dark:border-neutral-700 dark:text-neutral-300 dark:hover:text-brand-300"><RotateCcw class="h-3.5 w-3.5" /> Jadwal ulang</button>
 										<button onclick={() => openAction("substitute", item)} class="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-neutral-700 hover:border-brand-400/40 hover:text-brand-700 dark:border-neutral-700 dark:text-neutral-300 dark:hover:text-brand-300"><UserRoundCheck class="h-3.5 w-3.5" /> Guru pengganti</button>
 										<button onclick={() => openAction("cancel", item)} class="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-red-700 hover:bg-error/10 dark:text-red-400"><Ban class="h-3.5 w-3.5" /> Batalkan</button>

@@ -54,6 +54,7 @@ SELECT r.id, r.kelas_id, r.hari, r.jam_mulai, r.berlaku_mulai, r.berlaku_sampai,
 FROM kelas_jadwal_rutin r
 JOIN kelas k ON k.id = r.kelas_id
 WHERE k.is_aktif = 1
+  AND EXISTS (SELECT 1 FROM santri s WHERE s.kelas_id = k.id AND s.status = 'aktif')
   AND r.berlaku_mulai <= ?
   AND (r.berlaku_sampai IS NULL OR r.berlaku_sampai >= ?)
   AND (? IS NULL OR r.kelas_id = ?)

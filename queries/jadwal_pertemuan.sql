@@ -30,6 +30,11 @@ LEFT JOIN guru gu ON gu.id = k.guru_id
 LEFT JOIN guru gb ON gb.id = jp.guru_pengganti_id
 WHERE jp.status IN ('dijadwalkan', 'dimulai')
   AND k.is_aktif = 1
+  -- Kelas tanpa santri aktif (cuti/berhenti) tidak ditagih; pertemuan yang
+  -- masih terbuka tetap tampil agar bisa ditutup.
+  AND (jp.status = 'dimulai' OR EXISTS (
+      SELECT 1 FROM santri s WHERE s.kelas_id = k.id AND s.status = 'aktif'
+  ))
   AND (
       sqlc.narg(guru_id) IS NULL
       OR k.guru_id = sqlc.narg(guru_id)

@@ -86,15 +86,8 @@
 
 	let hasLocalFilters = $derived(searchQuery.trim() !== "" || selectedClass !== "" || selectedStatus !== "");
 
-	const rangeLabel = $derived(
-		range === "7"
-			? "7 hari terakhir"
-			: range === "14"
-				? "14 hari terakhir"
-				: range === "custom"
-					? `${start_date} sampai ${end_date}`
-					: "30 hari terakhir",
-	);
+	// Tanggal awal ditulis jelas: pertemuan sebelum tanggal itu tidak tampil.
+	const rangeLabel = $derived(`Menampilkan ${formatTanggal(start_date)} sampai ${formatTanggal(end_date)}`);
 
 	function resetLocalFilters() {
 		searchQuery = "";
@@ -146,6 +139,9 @@
 				<a href="/app/guru/riwayat-mengajar?range=30" use:inertia
 					class="rounded-xl px-4 py-2 text-sm font-semibold transition-colors {range === '30' ? 'bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 text-white' : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700'}"
 				>30 Hari</a>
+				<a href="/app/guru/riwayat-mengajar?range=bulan" use:inertia
+					class="rounded-xl px-4 py-2 text-sm font-semibold transition-colors {range === 'bulan' ? 'bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 text-white' : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700'}"
+				>Bulan ini</a>
 				<button type="button" onclick={() => (showCustom = !showCustom)}
 					class="rounded-xl px-4 py-2 text-sm font-semibold transition-colors {range === 'custom' || showCustom ? 'bg-brand-400/15 text-brand-700 dark:text-brand-300' : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700'}"
 				>Custom</button>

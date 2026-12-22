@@ -100,6 +100,10 @@ func (s *JadwalPertemuanService) List(guruID *int64) ([]models.JadwalPertemuanRe
 	}
 
 	today := startOfToday()
+	pemenuh, err := cariPemenuhSlot(context.Background(), s.querier, today.AddDate(0, 0, -BatasAbsenSusulanHari), today, today.Format("2006-01-02"))
+	if err != nil {
+		return nil, err
+	}
 	out := make([]models.JadwalPertemuanResponse, 0, len(rows))
 	for _, row := range rows {
 		canManage := row.Status == "dijadwalkan" && (guruID == nil || (row.GuruUtamaID.Valid && row.GuruUtamaID.Int64 == *guruID))
@@ -124,7 +128,8 @@ func (s *JadwalPertemuanService) List(guruID *int64) ([]models.JadwalPertemuanRe
 			CanManage:          canManage,
 			CanStart:           row.Status == "dijadwalkan" && !lampau,
 			// guruID nil = admin kelas/super admin, yang tidak dibatasi jendela susulan.
-			CanSusulan: row.Status == "dijadwalkan" && lampau && (guruID == nil || withinSusulanWindow(row.Tanggal, today)),
+			CanSusulan:        row.Status == "dijadwalkan" && lampau && (guruID == nil || withinSusulanWindow(row.Tanggal, today)),
+			TerlaksanaTanggal: pemenuh[row.ID].Tanggal,
 		}
 		if row.GuruPenggantiID.Valid {
 			item.GuruPenggantiID = &row.GuruPenggantiID.Int64
@@ -325,9 +330,16 @@ func (s *JadwalPertemuanService) Cancel(id, kelasID, actorID int64, alasan strin
 		return err
 	}
 	defer tx.Rollback()
-	q := s.querier.WithTx(tx)
+	if err := batalkanJadwalOlehGuru(ctx, s.querier.WithTx(tx), id, kelasID, actorID, alasan); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
 
-	if err := s.cancel(ctx, q, id, kelasID, alasan); err != nil {
+// batalkanJadwalOlehGuru cancels a schedule in the caller's transaction, logs
+// it, and notifies every koordinator.
+func batalkanJadwalOlehGuru(ctx context.Context, q *queries.Querier, id, kelasID, actorID int64, alasan string) error {
+	if err := batalkanJadwal(ctx, q, id, kelasID, alasan); err != nil {
 		return err
 	}
 	jadwal, err := q.GetJadwalPertemuanByID(ctx, queries.GetJadwalPertemuanByIDParams{ID: id, KelasID: kelasID})
@@ -342,13 +354,10 @@ func (s *JadwalPertemuanService) Cancel(id, kelasID, actorID int64, alasan strin
 		return err
 	}
 	message := fmt.Sprintf("Kelas %s pada %s pukul %s dibatalkan. Alasan: %s", kelas.NamaKelas, jadwal.Tanggal.Format("02/01/2006"), jadwal.JamMulai, alasan)
-	if err := notifyKoordinator(ctx, q, actorID, id, "jadwal_dibatalkan", "Kelas dibatalkan guru", message); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return notifyKoordinator(ctx, q, actorID, id, "jadwal_dibatalkan", "Kelas dibatalkan guru", message)
 }
 
-func (s *JadwalPertemuanService) cancel(ctx context.Context, querier *queries.Querier, id, kelasID int64, alasan string) error {
+func batalkanJadwal(ctx context.Context, querier *queries.Querier, id, kelasID int64, alasan string) error {
 	rows, err := querier.CancelJadwalPertemuan(ctx, queries.CancelJadwalPertemuanParams{AlasanBatal: alasan, ID: id, KelasID: kelasID})
 	if err != nil {
 		return err

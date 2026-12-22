@@ -42,6 +42,48 @@ func TestBatalkanPertemuanMengembalikanJadwalDanMencatatRiwayat(t *testing.T) {
 	require.Equal(t, p.PertemuanKe, again.PertemuanKe)
 }
 
+// Kelas diliburkan setelah guru telanjur klik Mulai: jadwalnya ikut batal,
+// bukan kembali menunggu dan terbaca "tidak terlaksana" di Monitoring Kelas.
+func TestLiburkanPertemuanMembatalkanJadwalnya(t *testing.T) {
+	f := setupJadwalPertemuanService(t)
+	f.tambahSantri(t, "aktif")
+	koordinator := insertKoordinatorUser(t, f.db)
+	today := startOfToday().Format("2006-01-02")
+	jadwalID, err := f.service.Create(f.guruUtamaUser, models.BuatJadwalPertemuanRequest{KelasID: f.kelasID, Tanggal: today, JamMulai: "00:00"})
+	require.NoError(t, err)
+	p, err := f.service.Start(jadwalID, f.kelasID, f.guruUtamaUser, false)
+	require.NoError(t, err)
+
+	require.ErrorContains(t, f.pertemuan.LiburkanPertemuan(p.ID, f.kelasID, f.guruUtamaUser, " "), "alasan")
+	require.NoError(t, f.pertemuan.LiburkanPertemuan(p.ID, f.kelasID, f.guruUtamaUser, "Santri minta libur"))
+
+	var count int
+	require.NoError(t, f.db.QueryRow(`SELECT COUNT(*) FROM pertemuan WHERE id = ?`, p.ID).Scan(&count))
+	require.Zero(t, count)
+	var status, alasan string
+	require.NoError(t, f.db.QueryRow(`SELECT status, alasan_batal FROM jadwal_pertemuan WHERE id = ?`, jadwalID).Scan(&status, &alasan))
+	require.Equal(t, "dibatalkan", status)
+	require.Equal(t, "Santri minta libur", alasan)
+	require.NoError(t, f.db.QueryRow(`SELECT COUNT(*) FROM schedule_activity_logs WHERE jadwal_pertemuan_id = ? AND action = 'jadwal_dibatalkan'`, jadwalID).Scan(&count))
+	require.Equal(t, 1, count)
+	require.NoError(t, f.db.QueryRow(`SELECT COUNT(*) FROM notifications WHERE user_id = ? AND type = 'jadwal_dibatalkan'`, koordinator).Scan(&count))
+	require.Equal(t, 1, count)
+
+	item := itemPada(t, f.monitoring(t, today, today), today)
+	require.Equal(t, "dibatalkan", item.Status)
+	require.False(t, item.NeedsAction)
+}
+
+func TestLiburkanPertemuanTanpaJadwalCukupMenghapusPertemuan(t *testing.T) {
+	f := setupJadwalPertemuanService(t)
+	p, err := f.pertemuan.MulaiPertemuan(f.kelasID, f.guruUtamaUser, models.MulaiPertemuanRequest{KonfirmasiTambahan: true})
+	require.NoError(t, err)
+	require.NoError(t, f.pertemuan.LiburkanPertemuan(p.ID, f.kelasID, f.guruUtamaUser, "Tidak jadi"))
+	var count int
+	require.NoError(t, f.db.QueryRow(`SELECT COUNT(*) FROM pertemuan`).Scan(&count))
+	require.Zero(t, count)
+}
+
 func TestBatalkanPertemuanSelesaiDitolak(t *testing.T) {
 	f := setupJadwalPertemuanService(t)
 	p, err := f.pertemuan.MulaiPertemuan(f.kelasID, f.guruUtamaUser, models.MulaiPertemuanRequest{KonfirmasiTambahan: true})
