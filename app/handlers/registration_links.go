@@ -94,6 +94,19 @@ func (h *RegistrationLinkHandler) Pendaftar(c *fiber.Ctx) error {
 	return c.JSON(list)
 }
 
+// KirimUlang requeues the link's failed form notices (after a bridge fix).
+func (h *RegistrationLinkHandler) KirimUlang(c *fiber.Ctx) error {
+	id, err := strconv.ParseInt(c.Params("lid"), 10, 64)
+	if err != nil {
+		return h.done(c, errors.New("link tidak valid"), "")
+	}
+	n, err := h.reg.RetryFailedNotices(c.UserContext(), id, actorID(c))
+	if err == nil && n == 0 {
+		err = errors.New("tidak ada notifikasi gagal untuk dikirim ulang")
+	}
+	return h.done(c, err, strconv.Itoa(n)+" notifikasi dimasukkan lagi ke antrean kirim")
+}
+
 func (h *RegistrationLinkHandler) SaveSettings(c *fiber.Ctx) error {
 	var req models.RegistrationSettings
 	if c.BodyParser(&req) != nil {

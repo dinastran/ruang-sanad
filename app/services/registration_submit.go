@@ -330,6 +330,7 @@ func (s *RegistrationService) Submit(ctx context.Context, slug string, raw model
 		}
 		if err := s.queueRegistrationNotices(ctx, q, notif, registrationNotice{
 			lead: l, link: link, program: prog.Nama, jadwal: in.jadwalLabel, isiUlang: len(earlier) > 0,
+			paket: paketLabel(varian, amount),
 		}, now); err != nil {
 			return err
 		}

@@ -100,7 +100,7 @@
 					<legend class="sr-only">Notifikasi WhatsApp</legend>
 					<div>
 						<p class="text-sm font-semibold text-neutral-900 dark:text-white">Notifikasi WhatsApp saat form diisi</p>
-						<p class="mt-0.5 text-xs text-neutral-500">Dikirim dari nomor CS lewat bridge CS AI, antre bersama follow-up (±1 pesan/menit). Variabel: <code>{"{nama}"}</code> <code>{"{program}"}</code> <code>{"{jadwal_baris}"}</code> <code>{"{ref}"}</code> <code>{"{link}"}</code> <code>{"{wa}"}</code> <code>{"{gender}"}</code> <code>{"{url_lead}"}</code> <code>{"{isi_ulang}"}</code></p>
+						<p class="mt-0.5 text-xs text-neutral-500">Dikirim dari nomor CS lewat bridge CS AI, antre bersama follow-up (±1 pesan/menit). Variabel: <code>{"{nama}"}</code> <code>{"{program}"}</code> <code>{"{jadwal_baris}"}</code> <code>{"{paket_baris}"}</code> <code>{"{ref}"}</code> <code>{"{link}"}</code> <code>{"{wa}"}</code> <code>{"{gender}"}</code> <code>{"{url_lead}"}</code> <code>{"{isi_ulang}"}</code></p>
 					</div>
 					<div class="grid gap-3 lg:grid-cols-2">
 						<div class="space-y-2 rounded-lg border border-neutral-200 p-3 dark:border-white/10">

@@ -359,20 +359,42 @@ type MetaPixelInfo struct {
 	DefaultEvents  map[string][]string `json:"default_events"`
 }
 
+// LinkRegistrationForm is what the registrant typed into the form.
+type LinkRegistrationForm struct {
+	Nama           string `json:"nama"`
+	NoWA           string `json:"no_wa"`
+	JenisKelamin   string `json:"jenis_kelamin"`
+	Usia           int64  `json:"usia"`
+	Domisili       string `json:"domisili"`
+	JadwalKode     string `json:"jadwal_kode"`
+	Jadwal         string `json:"jadwal"`
+	RiwayatBelajar string `json:"riwayat_belajar"`
+	BelajarDimana  string `json:"belajar_dimana"`
+	UntukSiapa     string `json:"untuk_siapa"`
+	WaktuBelajar   string `json:"waktu_belajar"`
+	KodeReferal    string `json:"kode_referal"`
+	PageURL        string `json:"page_url"`
+}
+
 // LinkRegistrationItem is one form submit on the "who registered" list.
 type LinkRegistrationItem struct {
-	ID           int64  `json:"id"`
-	LeadID       int64  `json:"lead_id"`
-	Nama         string `json:"nama"`
-	WaName       string `json:"wa_name"`
-	Phone        string `json:"phone"`
-	JenisKelamin string `json:"jenis_kelamin"`
-	Domisili     string `json:"domisili"`
-	Stage        string `json:"stage"`
-	Status       string `json:"status"`
+	ID           int64                `json:"id"`
+	LeadID       int64                `json:"lead_id"`
+	Nama         string               `json:"nama"`
+	WaName       string               `json:"wa_name"`
+	Phone        string               `json:"phone"`
+	JenisKelamin string               `json:"jenis_kelamin"`
+	Stage        string               `json:"stage"`
+	Status       string               `json:"status"`
+	Paket        string               `json:"paket"`       // variant chosen on this submit
+	PaketHarga   int64                `json:"paket_harga"` // its list price
+	Tagihan      int64                `json:"tagihan"`     // the lead's current payment amount
+	Form         LinkRegistrationForm `json:"form"`
 	// NotifStatus is the registrant acknowledgement queued with this submit
 	// (queued/sending/sent/failed/cancelled), "" when none was queued.
 	NotifStatus string `json:"notif_status"`
+	NotifError  string `json:"notif_error"`
+	AdminStatus string `json:"admin_status"`
 	IsiUlang    bool   `json:"isi_ulang"`
 	CreatedAt   string `json:"created_at"`
 }
@@ -382,5 +404,6 @@ type LinkRegistrationList struct {
 	Judul  string                 `json:"judul"`
 	Total  int                    `json:"total"`
 	Unik   int                    `json:"unik"`
+	Gagal  int                    `json:"gagal"` // submits with a failed notice
 	Items  []LinkRegistrationItem `json:"items"`
 }
