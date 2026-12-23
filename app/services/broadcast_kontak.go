@@ -48,6 +48,9 @@ func cekKirimImpor(f models.BroadcastFilter, langkah []queries.Broadcast, set qu
 	}
 	for _, b := range langkah {
 		if b.SertakanStop != 1 {
+			if len(langkah) > 1 {
+				return fmt.Errorf("%w di langkah %d", errBroadcastImporStop, b.LangkahKe)
+			}
 			return errBroadcastImporStop
 		}
 	}

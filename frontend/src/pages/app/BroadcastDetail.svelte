@@ -2,18 +2,20 @@
 	import { inertia, router } from "@inertiajs/svelte";
 	import { onDestroy, untrack } from "svelte";
 	import AppLayout from "@layouts/AppLayout.svelte";
+	import ImporKontak from "@components/broadcast/ImporKontak.svelte";
 	import type { Flash, User } from "@lib/types";
 	import { Toast } from "@lib/notifications/toast";
 	import { getCSRFToken } from "@lib/utils/csrf";
 	import { STAGE_LABELS, STATUS_LABELS } from "@lib/leads";
 	import {
-		PENERIMA_STATUS, JENIS_LABEL, MEDIA_LABEL, SANTRI_STATUS, statusClass, rapikanFilter, labelStatus, kelasStatus, tanggalWIB,
-		type BroadcastDetail, type Penerima, type Pengaturan, type Perangkat, type Referensi, type Pratinjau, type Opsi,
+		PENERIMA_STATUS, JENIS_LABEL, MEDIA_LABEL, SANTRI_STATUS, TIPE_KELAS, statusClass, rapikanFilter, labelStatus, kelasStatus, tanggalWIB, pesanImpor,
+		type BroadcastDetail, type Penerima, type Pengaturan, type Perangkat, type Referensi, type Pratinjau, type Opsi, type ImporDraf, type KontakDaftar, type KontakHasil,
 	} from "@lib/broadcast";
-	import { ArrowLeft, Plus, Trash2, Users, Paperclip, Send, CalendarClock, Pause, Play, X, RotateCcw, Save, Bot, Check, ListOrdered } from "lucide-svelte";
+	import { ArrowLeft, Plus, Trash2, Users, Paperclip, Send, CalendarClock, Pause, Play, X, RotateCcw, Save, Bot, Check, ListOrdered, Upload, Download } from "lucide-svelte";
 
 	interface Props {
 		user?: User; referensi: Referensi; perangkat: Perangkat[] | null; pengaturan: Pengaturan;
+		daftarKontak?: KontakDaftar[] | null; impor?: ImporDraf;
 		broadcast: BroadcastDetail | null; penerima?: Penerima[] | null; penerimaTotal?: number; filterStatus?: string; halaman?: number;
 	}
 	let props: Props = $props();
@@ -42,6 +44,16 @@
 		mulai_at: awal?.mulai_input ?? "",
 		jeda_hari: awal?.jeda_hari ?? 0,
 	});
+	// Imported contact lists. A list deleted since the draft was saved is dropped from the filter.
+	let daftarKontak = $state(untrack(() => props.daftarKontak ?? []));
+	form.filter.impor.daftar_ids = untrack(() => form.filter.impor.daftar_ids.filter((id) => daftarKontak.some((d) => d.id === id)));
+	let imporBuka = $state(false);
+	// Messages to imported contacts always carry the STOP line (the server checks this too).
+	let stopWajib = $derived(form.filter.impor.aktif && !langkahLanjut);
+	let sertakanStop = $derived(form.sertakan_stop || stopWajib);
+	// Counted from the saved draft, so scheduling asks about what will really be sent.
+	let belumDikenal = $derived(props.impor?.belum_dikenal ?? 0);
+	let konfirmasiImpor = $state(false);
 	let busy = $state(false);
 	let pratinjau = $state<Pratinjau | null>(null);
 	let pratinjauLoading = $state(false);
@@ -76,7 +88,7 @@
 	}
 
 	function simpan() {
-		const data = { ...form, varian: form.varian.map((v) => v.trim()).filter(Boolean) };
+		const data = { ...form, sertakan_stop: sertakanStop, varian: form.varian.map((v) => v.trim()).filter(Boolean) };
 		post(b ? `/app/broadcast/${b.id}` : "/app/broadcast", data);
 	}
 
@@ -99,6 +111,14 @@
 		}
 	}
 
+	function kontakDiimpor(h: KontakHasil) {
+		daftarKontak = [h.daftar, ...daftarKontak.filter((d) => d.id !== h.daftar.id)];
+		if (!form.filter.impor.daftar_ids.includes(h.daftar.id)) form.filter.impor.daftar_ids.push(h.daftar.id);
+		imporBuka = false;
+		pratinjau = null;
+		Toast(pesanImpor(h), "success");
+	}
+
 	function unggah() {
 		const file = berkas?.[0];
 		if (!b || !file) return;
@@ -111,7 +131,7 @@
 		const jumlah = pratinjau ? `${pratinjau.total} penerima` : "semua penerima yang cocok";
 		const isi = rangkaian ? `seluruh rangkaian "${rangkaian.judul}"` : `"${b.judul}"`;
 		if (!confirm(`Jadwalkan ${isi} ke ${jumlah}, ${kapan}?\n\nPesan akan benar-benar terkirim lewat ${b.device_id}. Simpan draf dulu bila ada perubahan.`)) return;
-		post(`/app/broadcast/${b.id}/jadwalkan`);
+		post(`/app/broadcast/${b.id}/jadwalkan`, { konfirmasi_impor: konfirmasiImpor });
 	}
 
 	function setujui() {
@@ -119,7 +139,7 @@
 		const isi = rangkaian ? `seluruh rangkaian "${rangkaian.judul}" (${rangkaian.langkah?.length ?? 0} langkah)` : `"${b.judul}"`;
 		const kapan = b.mulai_at ? `mulai ${b.mulai_at} WIB` : "secepatnya";
 		if (!confirm(`Setujui ${isi} dan jadwalkan ${kapan}?\n\nPesan akan benar-benar terkirim lewat ${b.device_id} ke penerima yang cocok saat ini.`)) return;
-		post(`/app/broadcast/${b.id}/setujui`);
+		post(`/app/broadcast/${b.id}/setujui`, { konfirmasi_impor: konfirmasiImpor });
 	}
 
 	function tolak() {
@@ -172,9 +192,18 @@
 	const n = (k: string) => b?.per_status?.[k] ?? 0;
 	let contohPesan = $derived(
 		(form.varian[0] ?? "").replaceAll("{nama}", "Fulan").replaceAll("{program}", "Tahsin Dasar").replaceAll("{link_ijazah}", `${location.origin}/ijazah/link-pribadi-peserta`) +
-			(form.sertakan_stop && props.pengaturan.teks_stop ? `\n\n${props.pengaturan.teks_stop}` : ""),
+			(sertakanStop && props.pengaturan.teks_stop ? `\n\n${props.pengaturan.teks_stop}` : ""),
 	);
 </script>
+
+{#snippet cekImpor()}
+	{#if belumDikenal}
+		<div class="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+			<p>{belumDikenal} kontak impor belum ada di data lead, santri, atau peserta program. Kiriman massal ke orang yang tidak mengenal nomor ini bisa membuat nomornya diblokir WhatsApp.</p>
+			<label class="flex items-start gap-2 font-semibold"><input type="checkbox" class="mt-0.5" bind:checked={konfirmasiImpor} /> <span>Mereka sudah setuju dihubungi Ruang Sanad lewat WhatsApp</span></label>
+		</div>
+	{/if}
+{/snippet}
 
 <svelte:head><title>{b ? b.judul : "Broadcast baru"} · Ruang Sanad</title></svelte:head>
 <AppLayout user={props.user}>
@@ -198,8 +227,9 @@
 						{:else if b.status === "draf"}Masih draf, belum diajukan.{/if}</span>
 				</p>
 				{#if menunggu}
+					{@render cekImpor()}
 					<div class="flex flex-wrap items-center gap-2">
-						<button type="button" class={btnUtama} disabled={busy} onclick={setujui}><Check class="h-4 w-4" /> {rangkaian ? "Setujui dan jadwalkan rangkaian" : "Setujui dan jadwalkan"}</button>
+						<button type="button" class={btnUtama} disabled={busy || (belumDikenal > 0 && !konfirmasiImpor)} onclick={setujui}><Check class="h-4 w-4" /> {rangkaian ? "Setujui dan jadwalkan rangkaian" : "Setujui dan jadwalkan"}</button>
 						<input class="{input} sm:w-72" maxlength="500" placeholder="Alasan menolak (opsional)" bind:value={alasanTolak} />
 						<button type="button" class="{btn} text-error hover:bg-error/10" disabled={busy} onclick={tolak}><X class="h-4 w-4" /> Tolak</button>
 					</div>
@@ -300,7 +330,10 @@
 					<label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" bind:checked={form.filter.santri.aktif} /> Santri</label>
 					{#if form.filter.santri.aktif}
 						<div class="space-y-2 pl-6">
-							<div class="flex flex-wrap gap-1.5">{#each Object.entries(SANTRI_STATUS) as [k, v] (k)}<button type="button" class={chip(form.filter.santri.status.includes(k))} onclick={() => (form.filter.santri.status = toggle(form.filter.santri.status, k))}>{v}</button>{/each}</div>
+							<div><span class={label}>Tipe kelas (kosong = semua)</span>
+								<div class="flex flex-wrap gap-1.5">{#each Object.entries(TIPE_KELAS) as [k, v] (k)}<button type="button" class={chip(form.filter.santri.tipe!.includes(k))} aria-pressed={form.filter.santri.tipe!.includes(k)} onclick={() => (form.filter.santri.tipe = toggle(form.filter.santri.tipe!, k))}>{v}</button>{/each}</div></div>
+							<div><span class={label}>Status santri (kosong = semua)</span>
+								<div class="flex flex-wrap gap-1.5">{#each Object.entries(SANTRI_STATUS) as [k, v] (k)}<button type="button" class={chip(form.filter.santri.status.includes(k))} onclick={() => (form.filter.santri.status = toggle(form.filter.santri.status, k))}>{v}</button>{/each}</div></div>
 							<select class="{input} sm:w-56" aria-label="Jenis kelamin santri" bind:value={form.filter.santri.gender}><option value="">Ikhwan dan akhwat</option><option value="L">Ikhwan</option><option value="P">Akhwat</option></select>
 						</div>
 					{/if}
@@ -313,6 +346,30 @@
 							<div class="flex flex-wrap gap-1.5">{#each opsi(props.referensi.program_pendek) as o (o.id)}<button type="button" class={chip(form.filter.peserta.program_ids.includes(o.id))} onclick={() => (form.filter.peserta.program_ids = toggle(form.filter.peserta.program_ids, o.id))}>{o.nama}</button>{/each}</div></div>
 						<label class="flex items-start gap-2 pl-6 text-sm"><input type="checkbox" class="mt-0.5" bind:checked={form.filter.peserta.ijazah} />
 							<span>Hanya peserta lulus yang belum dikirimi link data ijazah{#if form.filter.peserta.ijazah && form.filter.peserta.batch_id !== undefined} (satu batch){/if}. Tiap pesan wajib memuat <code>{"{link_ijazah}"}</code>.</span></label>
+					{/if}
+				</div>
+
+				<div class="space-y-2 rounded-lg border border-neutral-100 p-3 dark:border-white/5">
+					<label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" bind:checked={form.filter.impor.aktif} /> Kontak impor</label>
+					{#if form.filter.impor.aktif}
+						<div class="space-y-3 pl-6">
+							{#if daftarKontak.length}
+								<div><span class={label}>Daftar kontak (pilih minimal satu)</span>
+									<div class="flex flex-wrap gap-1.5">{#each daftarKontak as d (d.id)}<button type="button" class={chip(form.filter.impor.daftar_ids.includes(d.id))} aria-pressed={form.filter.impor.daftar_ids.includes(d.id)} onclick={() => (form.filter.impor.daftar_ids = toggle(form.filter.impor.daftar_ids, d.id))}>{d.nama} ({d.jumlah})</button>{/each}</div></div>
+							{:else if !imporBuka}
+								<p class="text-xs text-neutral-600 dark:text-neutral-400">Belum ada daftar kontak. Unduh template, isi nomornya, lalu import di sini.</p>
+							{/if}
+							{#if imporBuka}
+								<ImporKontak daftar={daftarKontak} onselesai={kontakDiimpor} ontutup={() => (imporBuka = false)} />
+							{:else}
+								<div class="flex flex-wrap items-center gap-2">
+									<button type="button" class={btnBiasa} onclick={() => (imporBuka = true)}><Upload class="h-4 w-4" /> Import kontak</button>
+									<a href="/app/broadcast/kontak/template" class={btnBiasa}><Download class="h-4 w-4" /> Unduh template</a>
+									{#if daftarKontak.length}<a href="/app/broadcast/kontak" target="_blank" rel="noopener" class="text-xs underline">Kelola daftar (tab baru)</a>{/if}
+								</div>
+							{/if}
+							{#if !props.pengaturan.teks_stop.trim()}<p class="text-xs text-amber-700 dark:text-amber-300">Kalimat berhenti di Pengaturan masih kosong. Super admin perlu mengisinya sebelum broadcast ke kontak impor bisa dijadwalkan.</p>{/if}
+						</div>
 					{/if}
 				</div>
 
@@ -331,6 +388,7 @@
 							{#each Object.entries(pratinjau.per_jenis ?? {}) as [k, v] (k)}{JENIS_LABEL[k] ?? k}: {v} · {/each}
 							Dilewati: {pratinjau.dobel} nomor ganda, {pratinjau.optout} minta berhenti atau tidak mau dihubungi, {pratinjau.baru_dikirim} baru dapat broadcast, {pratinjau.tanpa_nomor} tanpa nomor valid.
 						</p>
+						{#if pratinjau.impor_belum_dikenal}<p class="mt-1 text-xs text-amber-700 dark:text-amber-300">{pratinjau.impor_belum_dikenal} kontak impor belum ada di data lead, santri, atau peserta program.</p>{/if}
 						{#if pratinjau.contoh?.length}
 							<ul class="mt-2 space-y-0.5 text-xs text-neutral-700 dark:text-neutral-300">
 								{#each pratinjau.contoh as c (c.phone)}<li>{c.nama || "(tanpa nama)"} · {JENIS_LABEL[c.jenis]} · {c.program || "-"} · {c.phone}</li>{/each}
@@ -356,8 +414,8 @@
 					</div>
 				{/each}
 				{#if form.varian.length < 5}<button type="button" class={btnBiasa} onclick={() => (form.varian = [...form.varian, ""])}><Plus class="h-4 w-4" /> Tambah variasi</button>{/if}
-				<label class="flex items-start gap-2 text-sm"><input type="checkbox" class="mt-0.5" bind:checked={form.sertakan_stop} />
-					<span>Tambahkan kalimat berhenti di akhir pesan: <em class="text-neutral-600 dark:text-neutral-400">{props.pengaturan.teks_stop}</em></span></label>
+				<label class="flex items-start gap-2 text-sm"><input type="checkbox" class="mt-0.5" disabled={stopWajib} bind:checked={() => sertakanStop, (v) => (form.sertakan_stop = v)} />
+					<span>Tambahkan kalimat berhenti di akhir pesan: <em class="text-neutral-600 dark:text-neutral-400">{props.pengaturan.teks_stop}</em>{#if stopWajib}<span class="block text-xs text-neutral-600 dark:text-neutral-400">Wajib untuk kontak impor.</span>{/if}</span></label>
 				<div><span class={label}>Contoh hasil (variasi 1)</span>
 					<pre class="whitespace-pre-wrap rounded-lg bg-emerald-50 p-3 font-sans text-sm text-neutral-800 dark:bg-emerald-500/10 dark:text-neutral-100">{contohPesan}</pre></div>
 			</section>
@@ -406,8 +464,9 @@
 						<button type="button" class={btnBiasa} disabled={busy || !tes.nomor.trim()} onclick={() => post(`/app/broadcast/${b!.id}/tes`, tes)}>Kirim tes</button>
 					</div>
 					{#if !menunggu}
-						<div class="border-t border-neutral-100 pt-3 dark:border-white/5">
-							<button type="button" class={btnUtama} disabled={busy} onclick={jadwalkan}><CalendarClock class="h-4 w-4" /> {rangkaian ? "Jadwalkan seluruh rangkaian" : "Jadwalkan broadcast"}</button>
+						<div class="space-y-3 border-t border-neutral-100 pt-3 dark:border-white/5">
+							{@render cekImpor()}
+							<button type="button" class={btnUtama} disabled={busy || (belumDikenal > 0 && !konfirmasiImpor)} onclick={jadwalkan}><CalendarClock class="h-4 w-4" /> {rangkaian ? "Jadwalkan seluruh rangkaian" : "Jadwalkan broadcast"}</button>
 						</div>
 					{/if}
 				</section>

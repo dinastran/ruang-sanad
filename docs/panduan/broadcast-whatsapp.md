@@ -15,7 +15,7 @@ Panduan ini untuk admin server, dipakai setelah menu **CRM → Broadcast WhatsAp
 | `GOWA_BROADCAST_WEBHOOK_SECRET` | Wajib bila memakai device selain CS AI dan Admin Kelas | Kunci untuk memeriksa webhook balasan dan STOP |
 | Webhook GOWA ke `/integrations/gowa/broadcast` | Sama seperti di atas | Supaya balasan dan STOP dari device itu tercatat |
 | API key dengan izin REST Tools | Wajib bila mau kirim gambar, video, atau file | Teks saja cukup dengan izin bawaan |
-| Migrasi database 0183–0186 | Otomatis | Jalan sendiri saat aplikasi start |
+| Migrasi database 0183–0186 dan 0196–0198 | Otomatis | Jalan sendiri saat aplikasi start |
 | Folder lampiran `data/broadcast-media/` | Otomatis | Dibuat sendiri saat lampiran pertama diunggah |
 
 Tanpa `GOWA_BROADCAST_DEVICES`, menu Broadcast tetap tampil tetapi tidak bisa membuat atau mengirim broadcast. Halamannya menampilkan pesan bahwa device belum diatur.
@@ -126,6 +126,7 @@ Hasil yang benar: `{"catatan":"bukan event pesan","ok":true}`. Bila hasilnya "ta
 2. Klik **Broadcast baru**, isi judul, pilih device, pilih penerima, tulis pesan, lalu **Simpan dan lanjut**. Draf belum mengirim apa pun.
 3. Klik **Cek penerima** untuk melihat jumlah dan contoh penerima. Ini hanya menghitung, tidak mengirim.
    Untuk lead, filter **Tanggal lead masuk / chat pertama** membatasi penerima ke lead yang pertama kali chat pada tanggal tertentu (WIB). Contoh: iklan tanggal 20 Desember, isi Dari dan Sampai dengan 20 Desember. Tombol cepat **Hari ini**, **Kemarin**, dan **7 hari terakhir** mengisi kedua tanggal. Filter ini bisa dipakai bersama **Chat terakhir dalam N hari**.
+   Untuk santri, filter **Tipe kelas** membatasi penerima ke Reguler, Private, Semi Private, atau yang tipenya belum diisi. Kosong berarti semua. Isi `{program}` santri mengikuti tipenya, misalnya "Tahsin Private".
 4. Bila memakai lampiran, unggah filenya. Batasnya: gambar JPG atau PNG maksimal 5 MB, video MP4, atau file PDF, DOC, XLS, PPT, TXT, CSV, atau ZIP maksimal 16 MB.
 5. Di bagian **Kirim tes**, isi nomor WhatsApp kamu sendiri, lalu klik **Kirim tes**. Ini pesan WhatsApp sungguhan, hanya ke nomor itu. Pesan tes memakai variasi 1, lampiran yang tersimpan, dan kalimat STOP bila dicentang.
 6. Pastikan pesan tes masuk ke HP kamu dan lampirannya terbuka.
@@ -145,9 +146,26 @@ Perubahan berlaku langsung, termasuk untuk broadcast yang sedang berjalan.
 
 ---
 
+## Kontak impor dari Excel atau CSV
+
+Kontak di luar data dashboard, misalnya peserta webinar, bisa diimpor sebagai **daftar kontak** lalu dipakai sebagai penerima. Kontak ini tidak masuk ke data lead. Aksesnya untuk CS dan super admin.
+
+1. Di form broadcast, centang **Kontak impor**, lalu klik **Unduh template**. Isi lembar **Kontak** mulai baris 2. Kolom `nomor_wa` wajib; `nama` dan `program` opsional. Contoh pengisian ada di lembar **Petunjuk** dan tidak ikut terkirim.
+2. Klik **Import kontak** dan pilih filenya (.xlsx atau .csv, maksimal 5.000 kontak dan 5 MB). Dashboard menampilkan jumlah nomor yang bisa dipakai, yang dobel, dan yang salah beserta nomor barisnya. Belum ada yang tersimpan sampai kamu klik **Simpan**.
+3. Simpan sebagai daftar baru atau tambahkan ke daftar yang ada. Untuk nomor yang sudah ada di daftar, nama dan program yang terisi menggantikan yang lama.
+4. Kelola daftar di **Broadcast → Daftar kontak**: cari, tambah dari file, hapus satu kontak, atau hapus daftar. Daftar yang masih dipakai draf tidak bisa dihapus. Broadcast yang sudah dijadwalkan tidak berubah bila daftarnya diubah atau dihapus.
+
+Aturan yang berlaku otomatis:
+
+- Nomor yang sama hanya dikirimi satu kali, dengan urutan data: peserta program, santri, lead, lalu kontak impor. Nomor yang pernah membalas STOP atau minta tidak dihubungi dilewati.
+- Kalimat berhenti selalu ikut di pesan bila kontak impor dipakai, dan teksnya di Pengaturan tidak boleh kosong.
+- Bila ada nomor yang belum ada di data lead, santri, atau peserta program, tombol **Jadwalkan** baru aktif setelah kamu mencentang bahwa mereka sudah setuju dihubungi. Centang ini tidak menghilangkan risiko: kiriman massal ke orang yang tidak mengenal nomor pengirim bisa membuat nomor itu diblokir WhatsApp. Pakai device khusus broadcast, bukan nomor CS utama, untuk daftar seperti ini.
+- Nomor yang dirusak Excel (tampil seperti `6,28E+12`) ditolak karena angka belakangnya hilang. Ubah kolomnya ke format Teks lalu isi ulang, atau pakai template.
+- AI lewat MCP tidak bisa melihat atau memakai daftar kontak impor.
+
 ## Broadcast yang dibuat AI lewat MCP
 
-Token MCP milik role CS atau Admin yang punya izin tulis bisa merencanakan broadcast: menulis copy dan variasinya, memilih penerima dengan filter yang sama seperti di form (sumber, program, tahap, status, label, gender, tanggal lead masuk, santri, peserta program), mengatur jadwal, melampirkan media yang sudah pernah diunggah, dan membuat rangkaian follow-up berjenjang. Tidak ada yang perlu diatur di server; tool muncul sendiri setelah deploy.
+Token MCP milik role CS atau Admin yang punya izin tulis bisa merencanakan broadcast: menulis copy dan variasinya, memilih penerima dengan filter yang sama seperti di form (sumber, program, tahap, status, label, gender, tanggal lead masuk, santri termasuk tipe kelasnya, peserta program), mengatur jadwal, melampirkan media yang sudah pernah diunggah, dan membuat rangkaian follow-up berjenjang. Tidak ada yang perlu diatur di server; tool muncul sendiri setelah deploy.
 
 Yang perlu diketahui tim:
 
