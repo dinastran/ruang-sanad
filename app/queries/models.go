@@ -174,6 +174,23 @@ type Broadcast struct {
 	JedaHari        int64
 }
 
+type BroadcastKontak struct {
+	ID        int64
+	DaftarID  int64
+	Phone     string
+	Nama      string
+	Program   string
+	CreatedAt time.Time
+}
+
+type BroadcastKontakDaftar struct {
+	ID         int64
+	Nama       string
+	DibuatOleh sql.NullInt64
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
 type BroadcastNomorTe struct {
 	UserID    int64
 	Phone     string
@@ -1214,6 +1231,19 @@ type ProgramIjazah struct {
 	DisetujuiAt     sql.NullTime
 	UpdatedAt       time.Time
 	Sumber          string
+}
+
+type ProgramIjazahGuru struct {
+	ProgramID     int64
+	ProdukBatchID int64
+	Jenis         string
+	Nama          string
+	NamaArab      string
+	FotoPath      string
+	TtdPath       string
+	Tanggal       string
+	DiubahOleh    sql.NullInt64
+	UpdatedAt     time.Time
 }
 
 type ProgramIjazahKecuali struct {
