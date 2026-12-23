@@ -55,7 +55,7 @@ func TestBroadcastAIMenungguPersetujuan(t *testing.T) {
 	require.ErrorIs(t, f.svc.TarikPengajuanAI(ctx, id, lain), ErrBroadcastBukanMilikAI, "token pengguna lain")
 	manusia := f.buat(t, models.BroadcastInput{Varian: []string{"x"}, Filter: bcSemuaLead})
 	require.ErrorIs(t, f.svc.UbahDrafAI(ctx, manusia, in, 0, false, ai), ErrBroadcastBukanMilikAI, "draf buatan manusia")
-	_, err = f.svc.Setujui(ctx, manusia, admin)
+	_, err = f.svc.Setujui(ctx, manusia, admin, false)
 	require.Error(t, err, "draf manusia tidak lewat Setujui")
 
 	require.NoError(t, f.svc.Tolak(ctx, id, "Harga belum pasti", admin))
@@ -63,14 +63,14 @@ func TestBroadcastAIMenungguPersetujuan(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "ditolak", d.Persetujuan)
 	require.Equal(t, "Harga belum pasti", d.DitolakAlasan)
-	_, err = f.svc.Setujui(ctx, id, admin)
+	_, err = f.svc.Setujui(ctx, id, admin, false)
 	require.Error(t, err, "yang ditolak harus diajukan ulang")
 
 	require.NoError(t, f.svc.UbahDrafAI(ctx, id, in, 0, false, ai))
 	n, err := f.svc.AjukanAI(ctx, id, ai)
 	require.NoError(t, err)
 	require.Equal(t, 2, n)
-	n, err = f.svc.Setujui(ctx, id, admin)
+	n, err = f.svc.Setujui(ctx, id, admin, false)
 	require.NoError(t, err)
 	require.Equal(t, 2, n)
 	d, err = f.svc.Detail(ctx, id)
@@ -115,7 +115,7 @@ func TestBroadcastAIRangkaianBerhenti(t *testing.T) {
 
 	f.tickSampai(t, f.clock.Add(5*time.Minute))
 	require.Empty(t, f.gw.texts)
-	n, err := f.svc.Setujui(ctx, langkah[2].ID, admin) // menyetujui satu langkah = seluruh rangkaian
+	n, err := f.svc.Setujui(ctx, langkah[2].ID, admin, false) // menyetujui satu langkah = seluruh rangkaian
 	require.NoError(t, err)
 	require.Equal(t, 4, n)
 

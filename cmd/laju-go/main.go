@@ -337,6 +337,7 @@ func main() {
 		Todo:                        handlers.NewTodoAdminKelasHandler(todoService, izinService, adminKelasOutbox, sessionStore, inertiaService),
 		SapaWebhook:                 handlers.NewSapaWebhookHandler(sapaService, cfg.SapaGowaWebhookSecret),
 		Broadcast:                   handlers.NewBroadcastHandler(broadcastService, sessionStore, inertiaService),
+		BroadcastKontak:             handlers.NewBroadcastKontakHandler(broadcastService, sessionStore, inertiaService),
 		BroadcastWebhook:            handlers.NewBroadcastWebhookHandler(broadcastService, cfg.GowaBroadcastWebhookSecret),
 		IntegrasiWhatsApp: handlers.NewIntegrasiWhatsAppHandler(services.NewCRMIntegrationService(querier, services.CRMIntegrationConfig{
 			IngestEnabled: cfg.CSBridgeIngestToken != "",

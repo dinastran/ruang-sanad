@@ -81,6 +81,7 @@ type Handlers struct {
 	Todo                        *handlers.TodoAdminKelasHandler
 	SapaWebhook                 *handlers.SapaWebhookHandler
 	Broadcast                   *handlers.BroadcastHandler
+	BroadcastKontak             *handlers.BroadcastKontakHandler
 	BroadcastWebhook            *handlers.BroadcastWebhookHandler
 	PWA                         *handlers.PWAHandler
 }
@@ -922,6 +923,15 @@ func setupBroadcastRoutes(protected fiber.Router, h Handlers, store *session.Sto
 	protected.Post("/broadcast/pengaturan", admin, b.SimpanPengaturan)
 	protected.Post("/broadcast/optout", role, b.TambahOptout)
 	protected.Post("/broadcast/optout/hapus", admin, b.HapusOptout)
+	// Imported contact lists; before /broadcast/:id so "kontak" is not read as an id.
+	k := h.BroadcastKontak
+	protected.Get("/broadcast/kontak", role, k.Index)
+	protected.Get("/broadcast/kontak/template", role, k.Template)
+	protected.Post("/broadcast/kontak/pratinjau", role, k.Pratinjau)
+	protected.Post("/broadcast/kontak/impor", role, k.Impor)
+	protected.Get("/broadcast/kontak/:id", role, k.Show)
+	protected.Post("/broadcast/kontak/:id/hapus", role, k.HapusDaftar)
+	protected.Post("/broadcast/kontak/:id/hapus-kontak", role, k.HapusKontak)
 	protected.Get("/broadcast/:id", role, b.Show)
 	protected.Post("/broadcast/:id", role, b.Ubah)
 	protected.Post("/broadcast/:id/hapus", role, b.Hapus)

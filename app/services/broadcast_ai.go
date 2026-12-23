@@ -143,6 +143,16 @@ func (s *BroadcastService) RencanaKampanyeAI(ctx context.Context, drafs []Broadc
 		b     queries.Broadcast
 		media *broadcastMediaSalinan
 	}
+	for _, d := range drafs {
+		if err := tolakImporAI(d.Input.Filter); err != nil {
+			return nil, nil, err
+		}
+	}
+	for _, r := range rangkaian {
+		if err := tolakImporAI(r.Filter); err != nil {
+			return nil, nil, err
+		}
+	}
 	salinan := []*broadcastMediaSalinan{}
 	gagal := func(err error) ([]int64, []int64, error) {
 		s.buangSalinan(salinan)
@@ -257,6 +267,9 @@ func (s *BroadcastService) UbahDrafAI(ctx context.Context, id int64, in models.B
 	if lama.Persetujuan == "menunggu" {
 		return ErrBroadcastMenunggu
 	}
+	if err := tolakImporAI(in.Filter); err != nil {
+		return err
+	}
 	if lama.RangkaianID.Valid {
 		if in.DeviceID != lama.DeviceID {
 			return broadcastInvalid("device rangkaian tidak bisa diubah per langkah")
@@ -350,6 +363,9 @@ func (s *BroadcastService) AjukanAI(ctx context.Context, id int64, pembuat model
 	if err := json.Unmarshal([]byte(list[0].Filter), &f); err != nil {
 		return 0, err
 	}
+	if err := tolakImporAI(f); err != nil {
+		return 0, err
+	}
 	p, err := s.Pratinjau(ctx, f, list[0].KecualikanHari)
 	if err != nil {
 		return 0, err
@@ -391,7 +407,7 @@ func (s *BroadcastService) TarikPengajuanAI(ctx context.Context, id int64, pembu
 // --- Persetujuan oleh manusia ----------------------------------------------------------
 
 // Setujui approves a waiting AI draft and schedules it (the whole sequence for a step).
-func (s *BroadcastService) Setujui(ctx context.Context, id, userID int64) (int, error) {
+func (s *BroadcastService) Setujui(ctx context.Context, id, userID int64, konfirmasiImpor bool) (int, error) {
 	b, err := s.q.GetBroadcast(ctx, id)
 	if err != nil {
 		return 0, err
@@ -399,7 +415,7 @@ func (s *BroadcastService) Setujui(ctx context.Context, id, userID int64) (int, 
 	if b.Status != "draf" || b.Persetujuan != "menunggu" {
 		return 0, broadcastInvalid("broadcast ini tidak sedang menunggu persetujuan")
 	}
-	return s.Jadwalkan(ctx, id, userID)
+	return s.Jadwalkan(ctx, id, userID, konfirmasiImpor)
 }
 
 // Tolak rejects a waiting AI draft (the whole sequence for a step) with a reason.
@@ -437,7 +453,7 @@ func (s *BroadcastService) Tolak(ctx context.Context, id int64, alasan string, u
 
 // jadwalkanRangkaian freezes one audience for every step of a sequence:
 // step 1 is sent first, later steps wait for the previous step per person.
-func (s *BroadcastService) jadwalkanRangkaian(ctx context.Context, rangkaianID, userID int64) (int, error) {
+func (s *BroadcastService) jadwalkanRangkaian(ctx context.Context, rangkaianID, userID int64, konfirmasiImpor bool) (int, error) {
 	now := s.t()
 	jumlah := 0
 	err := s.withTx(ctx, func(q *queries.Querier) error {
@@ -474,6 +490,9 @@ func (s *BroadcastService) jadwalkanRangkaian(ctx context.Context, rangkaianID, 
 		}
 		if len(h.daftar) == 0 {
 			return ErrBroadcastKosong
+		}
+		if err := cekKirimImpor(f, list, set, h.info.ImporBelumDikenal, konfirmasiImpor); err != nil {
+			return err
 		}
 		daftar := s.acakUrutan(h.daftar)
 		leadIDs := []int64{}
