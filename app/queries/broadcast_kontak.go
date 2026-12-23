@@ -166,3 +166,23 @@ func (q *Queries) kolomTeks(ctx context.Context, sqlText string, args ...any) ([
 	}
 	return out, rows.Err()
 }
+
+// BroadcastKandidatImpor returns the contacts of the given lists.
+func (q *Queries) BroadcastKandidatImpor(ctx context.Context, daftarIDs []int64) ([]models.BroadcastKandidat, error) {
+	args := []any{}
+	where := `WHERE 1 = 1` + inInt("daftar_id", daftarIDs, &args)
+	rows, err := q.db.QueryContext(ctx, `SELECT phone, nama, program FROM broadcast_kontak `+where+` ORDER BY daftar_id, id`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []models.BroadcastKandidat{}
+	for rows.Next() {
+		k := models.BroadcastKandidat{Jenis: "impor"}
+		if err := rows.Scan(&k.Phone, &k.Nama, &k.Program); err != nil {
+			return nil, err
+		}
+		out = append(out, k)
+	}
+	return out, rows.Err()
+}

@@ -35,7 +35,7 @@ func pesanError(err error) string {
 	switch {
 	case errors.Is(err, services.ErrBroadcastInvalid), errors.Is(err, services.ErrBroadcastStatus),
 		errors.Is(err, services.ErrBroadcastNoDevice), errors.Is(err, services.ErrBroadcastKosong),
-		errors.Is(err, queries.ErrBroadcastNotFound):
+		errors.Is(err, queries.ErrBroadcastNotFound), errors.Is(err, queries.ErrBroadcastKontakNotFound):
 		return err.Error()
 	case errors.As(err, &apiErr):
 		if apiErr.Code != "" {
@@ -99,7 +99,11 @@ func (h *BroadcastHandler) formProps(c *fiber.Ctx) (fiber.Map, error) {
 	if err != nil {
 		return nil, err
 	}
-	return fiber.Map{"user": sessionUser(sess), "referensi": ref, "perangkat": perangkat, "pengaturan": set}, nil
+	kontak, err := h.bc.DaftarKontak(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return fiber.Map{"user": sessionUser(sess), "referensi": ref, "perangkat": perangkat, "pengaturan": set, "daftarKontak": kontak}, nil
 }
 
 func (h *BroadcastHandler) Baru(c *fiber.Ctx) error {
@@ -134,6 +138,11 @@ func (h *BroadcastHandler) Show(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	impor, err := h.bc.ImporDraf(c.UserContext(), id)
+	if err != nil {
+		return err
+	}
+	props["impor"] = impor
 	props["broadcast"] = d
 	props["penerima"] = penerima
 	props["penerimaTotal"] = total
@@ -270,12 +279,20 @@ func (h *BroadcastHandler) KirimTes(c *fiber.Ctx) error {
 	return h.done(c, nil, msg, path)
 }
 
+// konfirmasiImpor: the person ticked that unknown imported contacts may be messaged.
+func konfirmasiImpor(c *fiber.Ctx) bool {
+	var in struct {
+		Konfirmasi bool `json:"konfirmasi_impor"`
+	}
+	return c.BodyParser(&in) == nil && in.Konfirmasi
+}
+
 func (h *BroadcastHandler) Jadwalkan(c *fiber.Ctx) error {
 	id, path, err := broadcastID(c)
 	if err != nil {
 		return h.done(c, err, "", path)
 	}
-	n, err := h.bc.Jadwalkan(c.UserContext(), id, userID(c))
+	n, err := h.bc.Jadwalkan(c.UserContext(), id, userID(c), konfirmasiImpor(c))
 	return h.done(c, err, fmt.Sprintf("Broadcast dijadwalkan untuk %d penerima", n), path)
 }
 
@@ -286,7 +303,7 @@ func (h *BroadcastHandler) Setujui(c *fiber.Ctx) error {
 	if err != nil {
 		return h.done(c, err, "", path)
 	}
-	n, err := h.bc.Setujui(c.UserContext(), id, userID(c))
+	n, err := h.bc.Setujui(c.UserContext(), id, userID(c), konfirmasiImpor(c))
 	return h.done(c, err, fmt.Sprintf("Disetujui dan dijadwalkan untuk %d penerima", n), path)
 }
 

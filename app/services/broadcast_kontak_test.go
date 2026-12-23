@@ -108,7 +108,7 @@ func TestBacaKontakDitolak(t *testing.T) {
 		"xls lama":       []byte("\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1isi"),
 		"biner":          []byte("PK\x03\x04bukan xlsx"),
 		"utf16":          []byte("\xff\xfen\x00o\x00"),
-		"terlalu besar":  bytes.Repeat([]byte("a"), broadcastMaxFileKontak+1),
+		"terlalu besar":  bytes.Repeat([]byte("a"), BroadcastMaxFileKontak+1),
 	} {
 		_, err := bacaKontakFile(data)
 		require.ErrorIs(t, err, ErrBroadcastInvalid, nama)
@@ -248,4 +248,141 @@ func TestMigrasiPenerimaImpor(t *testing.T) {
 	cek("lead")
 	_, err = db.Exec(`INSERT INTO broadcast_penerima (broadcast_id, phone, jenis) VALUES (1, '62800', 'impor')`)
 	require.Error(t, err)
+}
+
+func (f *bcFixture) daftarKontak(t *testing.T, nama string, isi ...string) int64 {
+	t.Helper()
+	h, err := f.svc.ImporKontak(context.Background(), []byte("nomor_wa,nama,program\n"+strings.Join(isi, "\n")+"\n"), 0, nama, 0)
+	require.NoError(t, err)
+	return h.Daftar.ID
+}
+
+func filterImpor(ids ...int64) models.BroadcastFilter {
+	return models.BroadcastFilter{Impor: models.BroadcastImporFilter{Aktif: true, DaftarIDs: ids}}
+}
+
+func TestBroadcastKontakImporPenerima(t *testing.T) {
+	f := setupBroadcast(t)
+	ctx := context.Background()
+	f.exec(t, `INSERT INTO leads (wa_chat_id, phone, nama) VALUES ('628111100001@s.whatsapp.net', '', 'Lead')`)
+	f.exec(t, `INSERT INTO leads (wa_chat_id, phone, nama, followup_permission) VALUES ('628111100002@s.whatsapp.net', '628111100002', 'Tolak', 'no')`)
+	f.exec(t, `INSERT INTO santri (nama, status, no_wa, tipe) VALUES ('Santri', 'aktif', '08111100003', 'Private')`)
+	require.NoError(t, f.svc.TambahOptout(ctx, "08111100004", "", 0))
+	a := f.daftarKontak(t, "Alumni", "08111100001,Lead Impor,", "08111100002,Tolak,", "08111100003,Santri Impor,", "08111100004,Stop,", "08111100005,Baru,Kelas A")
+	b := f.daftarKontak(t, "Webinar", "08111100005,Dobel,", "+81 90 1234 5678,Jepang,")
+
+	filter := filterImpor(a, b)
+	filter.Santri = models.BroadcastSantriFilter{Aktif: true}
+	p, err := f.svc.Pratinjau(ctx, filter, 0)
+	require.NoError(t, err)
+	require.Equal(t, map[string]int{"lead": 0, "santri": 1, "peserta": 0, "impor": 3}, p.PerJenis)
+	require.Equal(t, 2, p.Dobel, "santri menang atas impor; nomor yang ada di dua daftar dikirim sekali")
+	require.Equal(t, 2, p.Optout)
+	require.Equal(t, 2, p.ImporBelumDikenal, "nomor Lead sudah dikenal")
+	per := map[string]models.BroadcastKandidat{}
+	for _, k := range p.Contoh {
+		per[k.Phone] = k
+	}
+	require.Equal(t, "Santri", per["628111100003"].Nama)
+	require.Equal(t, "Kelas A", per["628111100005"].Program)
+	require.Contains(t, per, "819012345678", "nomor luar negeri tidak ditambah 62")
+
+	for _, salah := range []models.BroadcastFilter{filterImpor(), filterImpor(a, 999)} {
+		_, err = f.svc.Pratinjau(ctx, salah, 0)
+		require.Error(t, err, "tanpa daftar atau daftar tidak ada tidak boleh berarti semua daftar")
+	}
+}
+
+func TestBroadcastKontakImporPengaman(t *testing.T) {
+	f := setupBroadcast(t)
+	ctx := context.Background()
+	id := f.daftarKontak(t, "Webinar", "08111100005,Baru,", "08111100006,Lain,")
+	in := models.BroadcastInput{Judul: "Info", DeviceID: "cs-ai", Varian: []string{"Halo {nama}, {program}"}, Filter: filterImpor(id)}
+	_, err := f.svc.Buat(ctx, in, 0)
+	require.ErrorIs(t, err, ErrBroadcastInvalid, "kalimat STOP wajib")
+	in.SertakanStop = true
+	bc := f.buat(t, in)
+
+	require.ErrorContains(t, f.svc.HapusDaftarKontak(ctx, id), "Info", "daftar dipakai draf")
+	info, err := f.svc.ImporDraf(ctx, bc)
+	require.NoError(t, err)
+	require.Equal(t, models.BroadcastImporDraf{Aktif: true, BelumDikenal: 2}, info)
+
+	_, err = f.svc.Jadwalkan(ctx, bc, 0, false)
+	require.ErrorIs(t, err, ErrBroadcastInvalid)
+	require.ErrorContains(t, err, "2 kontak impor")
+	require.Empty(t, f.penerima(t, bc))
+
+	f.exec(t, `UPDATE broadcast_pengaturan SET teks_stop = ''`)
+	_, err = f.svc.Jadwalkan(ctx, bc, 0, true)
+	require.ErrorIs(t, err, ErrBroadcastInvalid, "kalimat STOP di Pengaturan kosong")
+	f.exec(t, `UPDATE broadcast_pengaturan SET teks_stop = 'Balas STOP'`)
+
+	n, err := f.svc.Jadwalkan(ctx, bc, 0, true)
+	require.NoError(t, err)
+	require.Equal(t, 2, n)
+	rows := f.penerima(t, bc)
+	require.Len(t, rows, 2)
+	for _, r := range rows {
+		require.Equal(t, "impor", r.Jenis)
+		require.Contains(t, r.Isi, "Ruang Sanad\n\nBalas STOP")
+	}
+	require.NoError(t, f.svc.HapusDaftarKontak(ctx, id), "broadcast terjadwal tidak lagi memakai daftar")
+
+	// Orang ini minta tidak dihubungi lewat CS AI setelah broadcast dijadwalkan.
+	f.exec(t, `INSERT INTO leads (wa_chat_id, phone, nama, status) VALUES ('628111100005@s.whatsapp.net', '', 'Baru', 'do_not_contact')`)
+	f.tickSampai(t, f.clock.Add(15*60*1e9))
+	status := map[string]string{}
+	for _, r := range f.penerima(t, bc) {
+		status[r.Phone] = r.Status
+	}
+	require.Equal(t, map[string]string{"628111100005": "dilewati", "628111100006": "terkirim"}, status)
+}
+
+func TestBroadcastKontakImporDikenalTanpaKonfirmasi(t *testing.T) {
+	f := setupBroadcast(t)
+	ctx := context.Background()
+	f.exec(t, `INSERT INTO santri (nama, status, no_wa) VALUES ('Alumni', 'nonaktif', '08111100003')`)
+	id := f.daftarKontak(t, "Alumni", "08111100003,Alumni,")
+	bc := f.buat(t, models.BroadcastInput{Varian: []string{"Halo"}, Filter: filterImpor(id), SertakanStop: true})
+	n, err := f.svc.Jadwalkan(ctx, bc, 0, false)
+	require.NoError(t, err)
+	require.Equal(t, 1, n)
+}
+
+func TestBroadcastKontakImporTidakUntukAI(t *testing.T) {
+	f := setupBroadcast(t)
+	ctx := context.Background()
+	id := f.daftarKontak(t, "Webinar", "08111100005,Baru,")
+	f.lead(t, "628100000001", "Ahmad")
+	ai := f.aiPembuat(t, "Cs")
+	agent := NewAIAgentService(f.q, nil, nil, nil, nil, nil, nil, nil, nil)
+	agent.SetLayananBroadcast(f.svc)
+	p := &models.AIPrincipal{UserID: ai.UserID, TokenID: ai.TokenID, UserName: "Cs", Role: "cs", CanWrite: true, BaseURL: "https://dash.test"}
+	panggil := func(tool, args string) (string, bool) {
+		r := agent.Call(ctx, p, tool, []byte(args))
+		return r.Text, r.IsError
+	}
+	impor := fmt.Sprintf(`{"impor":{"aktif":true,"daftar_ids":[%d]}}`, id)
+	for tool, args := range map[string]string{
+		"cek_audiens_broadcast":   `{"filter":` + impor + `}`,
+		"buat_draf_broadcast":     `{"judul":"X","varian":["Halo"],"filter":` + impor + `}`,
+		"buat_rangkaian_followup": `{"judul":"X","filter":` + impor + `,"langkah":[{"varian":["a"]},{"jeda_hari":2,"varian":["b"]}]}`,
+	} {
+		text, isErr := panggil(tool, args)
+		require.True(t, isErr, tool)
+		require.Contains(t, text, "kontak impor", tool)
+	}
+	text, isErr := panggil("referensi_broadcast", `{}`)
+	require.False(t, isErr, text)
+	require.NotContains(t, text, "Webinar")
+
+	draf, err := f.svc.BuatDrafAI(ctx, BroadcastDrafAI{Input: models.BroadcastInput{Judul: "AI", DeviceID: "cs-ai", Varian: []string{"Halo"},
+		Filter: models.BroadcastFilter{Lead: models.BroadcastLeadFilter{Aktif: true}}}}, ai, false)
+	require.NoError(t, err)
+	text, isErr = panggil("ubah_draf_broadcast", fmt.Sprintf(`{"id":%d,"filter":%s}`, draf, impor))
+	require.True(t, isErr, text)
+	require.NoError(t, f.svc.Ubah(ctx, draf, models.BroadcastInput{Judul: "AI", DeviceID: "cs-ai", Varian: []string{"Halo"}, Filter: filterImpor(id), SertakanStop: true}))
+	_, err = f.svc.AjukanAI(ctx, draf, ai)
+	require.ErrorIs(t, err, ErrBroadcastInvalid)
 }

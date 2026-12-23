@@ -478,6 +478,9 @@ func (s *AIAgentService) toolCekAudiensBroadcast(ctx context.Context, p *models.
 	if err := aiDecode(raw, "filter", &f); err != nil {
 		return nil, err
 	}
+	if err := tolakImporAI(f); err != nil {
+		return nil, aiErrBroadcast(err)
+	}
 	hari, err := a.int("kecualikan_hari", 0, 0, 365)
 	if err != nil {
 		return nil, err

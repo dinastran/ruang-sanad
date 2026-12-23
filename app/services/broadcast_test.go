@@ -155,7 +155,7 @@ func TestBroadcastPenerimaDanJadwal(t *testing.T) {
 	require.Equal(t, map[string]int{"lead": 1, "santri": 1, "peserta": 0}, p.PerJenis)
 
 	id := f.buat(t, models.BroadcastInput{Varian: []string{"A {nama}", "B {nama}"}, Filter: filter, SertakanStop: true})
-	n, err := f.svc.Jadwalkan(ctx, id, 0)
+	n, err := f.svc.Jadwalkan(ctx, id, 0, false)
 	require.NoError(t, err)
 	require.Equal(t, 2, n)
 	rows := f.penerima(t, id)
@@ -165,11 +165,11 @@ func TestBroadcastPenerimaDanJadwal(t *testing.T) {
 		require.True(t, strings.HasSuffix(r.Isi, "Balas STOP bila tidak ingin menerima info seperti ini lagi."), r.Isi)
 		require.Equal(t, "antre", r.Status)
 	}
-	_, err = f.svc.Jadwalkan(ctx, id, 0)
+	_, err = f.svc.Jadwalkan(ctx, id, 0, false)
 	require.ErrorIs(t, err, ErrBroadcastStatus)
 
 	kosong := f.buat(t, models.BroadcastInput{Varian: []string{"x"}, Filter: models.BroadcastFilter{Peserta: models.BroadcastPesertaFilter{Aktif: true}}})
-	_, err = f.svc.Jadwalkan(ctx, kosong, 0)
+	_, err = f.svc.Jadwalkan(ctx, kosong, 0, false)
 	require.ErrorIs(t, err, ErrBroadcastKosong)
 
 	_, err = f.svc.Buat(ctx, models.BroadcastInput{Judul: "x", DeviceID: "tidak-ada", Varian: []string{"x"}, Filter: filter}, 0)
@@ -185,7 +185,7 @@ func TestBroadcastWorkerJedaAcakDanBatas(t *testing.T) {
 	_, err := f.db.Exec(`UPDATE broadcast_pengaturan SET batas_harian = 3`)
 	require.NoError(t, err)
 	id := f.buat(t, models.BroadcastInput{Varian: []string{"Halo {nama}"}, Filter: models.BroadcastFilter{Lead: models.BroadcastLeadFilter{Aktif: true}}})
-	_, err = f.svc.Jadwalkan(ctx, id, 0)
+	_, err = f.svc.Jadwalkan(ctx, id, 0, false)
 	require.NoError(t, err)
 
 	f.tickSampai(t, f.clock.Add(15*time.Minute))
@@ -229,7 +229,7 @@ func TestBroadcastJadwalJedaBatal(t *testing.T) {
 	f.exec(t, `INSERT INTO leads (wa_chat_id, phone, nama) VALUES ('628100000001@s.whatsapp.net', '628100000001', 'A')`)
 	f.exec(t, `INSERT INTO leads (wa_chat_id, phone, nama) VALUES ('628100000002@s.whatsapp.net', '628100000002', 'B')`)
 	id := f.buat(t, models.BroadcastInput{Varian: []string{"Halo"}, Filter: models.BroadcastFilter{Lead: models.BroadcastLeadFilter{Aktif: true}}, MulaiAt: "2026-12-14T13:00"})
-	_, err := f.svc.Jadwalkan(ctx, id, 0)
+	_, err := f.svc.Jadwalkan(ctx, id, 0, false)
 	require.NoError(t, err)
 	f.tickSampai(t, f.clock.Add(10*time.Minute))
 	require.Empty(t, f.gw.texts, "belum waktunya")
@@ -255,7 +255,7 @@ func TestBroadcastStopDanBalasan(t *testing.T) {
 	_, err := f.db.Exec(`UPDATE broadcast_pengaturan SET jeda_min_detik = 600, jeda_max_detik = 600`)
 	require.NoError(t, err)
 	id := f.buat(t, models.BroadcastInput{Varian: []string{"Halo"}, Filter: models.BroadcastFilter{Lead: models.BroadcastLeadFilter{Aktif: true}}})
-	_, err = f.svc.Jadwalkan(ctx, id, 0)
+	_, err = f.svc.Jadwalkan(ctx, id, 0, false)
 	require.NoError(t, err)
 	f.tickSampai(t, f.clock.Add(2*time.Minute))
 	require.Len(t, f.gw.texts, 1)
@@ -292,7 +292,7 @@ func TestBroadcastHasilTidakPasti(t *testing.T) {
 	ctx := context.Background()
 	f.exec(t, `INSERT INTO leads (wa_chat_id, phone, nama) VALUES ('628100000001@s.whatsapp.net', '628100000001', 'A')`)
 	id := f.buat(t, models.BroadcastInput{Varian: []string{"Halo"}, Filter: models.BroadcastFilter{Lead: models.BroadcastLeadFilter{Aktif: true}}})
-	_, err := f.svc.Jadwalkan(ctx, id, 0)
+	_, err := f.svc.Jadwalkan(ctx, id, 0, false)
 	require.NoError(t, err)
 	f.gw.nextErr = errors.New("timeout")
 	f.tickSampai(t, f.clock.Add(2*time.Minute))
@@ -308,7 +308,7 @@ func TestBroadcastHasilTidakPasti(t *testing.T) {
 	// Kirim ulang yang gagal permanen memakai kunci baru.
 	f.exec(t, `INSERT INTO leads (wa_chat_id, phone, nama) VALUES ('628100000002@s.whatsapp.net', '628100000002', 'B')`)
 	id2 := f.buat(t, models.BroadcastInput{Varian: []string{"Halo lagi"}, Filter: models.BroadcastFilter{Lead: models.BroadcastLeadFilter{Aktif: true}}})
-	_, err = f.svc.Jadwalkan(ctx, id2, 0)
+	_, err = f.svc.Jadwalkan(ctx, id2, 0, false)
 	require.NoError(t, err)
 	f.gw.nextErr = &GowaAPIError{Status: 400, Code: "INVALID_RECIPIENT", Permanent: true}
 	f.tickSampai(t, f.clock.Add(4*time.Minute))
@@ -338,7 +338,7 @@ func TestBroadcastMedia(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "gambar", d.MediaJenis)
 	require.Equal(t, "Brosur Desember.png", d.MediaNama)
-	_, err = f.svc.Jadwalkan(ctx, id, 0)
+	_, err = f.svc.Jadwalkan(ctx, id, 0, false)
 	require.NoError(t, err)
 	f.gw.nextErr = &GowaAPIError{Status: 502}
 	f.tickSampai(t, f.clock.Add(2*time.Minute))

@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	broadcastMaxFileKontak  = 5 << 20
+	BroadcastMaxFileKontak  = 5 << 20
 	broadcastMaxBarisKontak = 5000
 	kontakLembar            = "Kontak"
 )
@@ -106,7 +106,7 @@ func bacaKontakFile(data []byte) (models.BroadcastKontakBaca, error) {
 	if len(data) == 0 {
 		return hasil, broadcastInvalid("file kosong")
 	}
-	if len(data) > broadcastMaxFileKontak {
+	if len(data) > BroadcastMaxFileKontak {
 		return hasil, broadcastInvalid("ukuran file kontak maksimal 5 MB")
 	}
 	var baris []barisKontak

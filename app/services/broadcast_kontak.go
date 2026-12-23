@@ -5,6 +5,7 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"unicode"
@@ -14,6 +15,70 @@ import (
 )
 
 const kontakPerHalaman = 50
+
+var errBroadcastImporStop = broadcastInvalid("kalimat berhenti (STOP) wajib aktif bila memakai kontak impor")
+
+// tolakImporAI: contact lists are chosen by a person in the dashboard only.
+func tolakImporAI(f models.BroadcastFilter) error {
+	if f.Impor.Aktif {
+		return broadcastInvalid("daftar kontak impor hanya bisa dipakai dari dashboard, tidak lewat AI")
+	}
+	return nil
+}
+
+// cekDaftarImpor refuses a filter that names a contact list that is gone.
+func cekDaftarImpor(ctx context.Context, q *queries.Querier, f models.BroadcastFilter) error {
+	if !f.Impor.Aktif {
+		return nil
+	}
+	for _, id := range f.Impor.DaftarIDs {
+		if _, err := q.GetBroadcastKontakDaftar(ctx, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// cekKirimImpor guards the sending number when a broadcast goes to imported
+// contacts: every message carries the STOP line, and a person has confirmed
+// the contacts the dashboard does not know.
+func cekKirimImpor(f models.BroadcastFilter, langkah []queries.Broadcast, set queries.BroadcastPengaturan, belumDikenal int, konfirmasi bool) error {
+	if !f.Impor.Aktif {
+		return nil
+	}
+	for _, b := range langkah {
+		if b.SertakanStop != 1 {
+			return errBroadcastImporStop
+		}
+	}
+	if strings.TrimSpace(set.TeksStop) == "" {
+		return broadcastInvalid("kalimat berhenti di Pengaturan Broadcast masih kosong; isi dulu sebelum mengirim ke kontak impor")
+	}
+	if belumDikenal > 0 && !konfirmasi {
+		return broadcastInvalid(fmt.Sprintf("%d kontak impor belum dikenal; centang konfirmasi dulu", belumDikenal))
+	}
+	return nil
+}
+
+// ImporDraf counts the imported recipients of a draft (or its sequence) that
+// the dashboard does not know.
+func (s *BroadcastService) ImporDraf(ctx context.Context, id int64) (models.BroadcastImporDraf, error) {
+	var out models.BroadcastImporDraf
+	b, err := s.q.GetBroadcast(ctx, id)
+	if err != nil || b.Status != "draf" {
+		return out, err
+	}
+	list, err := s.langkahDraf(ctx, b)
+	if err != nil || len(list) == 0 {
+		return out, err
+	}
+	var f models.BroadcastFilter
+	if err := json.Unmarshal([]byte(list[0].Filter), &f); err != nil || !f.Impor.Aktif {
+		return out, err
+	}
+	h, err := s.kumpulkan(ctx, s.q, f, list[0].KecualikanHari, s.t())
+	return models.BroadcastImporDraf{Aktif: true, BelumDikenal: h.info.ImporBelumDikenal}, err
+}
 
 func toKontakDaftar(d queries.BroadcastKontakDaftarRow) models.BroadcastKontakDaftar {
 	return models.BroadcastKontakDaftar{ID: d.ID, Nama: d.Nama, Jumlah: d.Jumlah, Pembuat: d.Pembuat, UpdatedAt: d.UpdatedAt.In(wib).Format("2006-01-02 15:04")}
