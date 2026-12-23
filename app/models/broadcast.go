@@ -21,11 +21,13 @@ type BroadcastLeadFilter struct {
 }
 
 // BroadcastSantriFilter selects santri by status (aktif, cuti, nonaktif,
-// tidak_lanjut).
+// tidak_lanjut) and current class type.
 type BroadcastSantriFilter struct {
 	Aktif  bool     `json:"aktif"`
 	Status []string `json:"status"`
 	Gender string   `json:"gender"`
+	// Tipe: Reguler, Private, Semi Private, or belum_diisi; empty = all.
+	Tipe []string `json:"tipe,omitempty"`
 }
 
 // BroadcastPesertaFilter selects participants (active product orders) of

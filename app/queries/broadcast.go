@@ -105,6 +105,11 @@ func (q *Queries) BroadcastKandidatLead(ctx context.Context, f models.BroadcastL
 	return out, rows.Err()
 }
 
+// BroadcastTipeBelumDiisi selects santri whose class type is not filled in.
+const BroadcastTipeBelumDiisi = "belum_diisi"
+
+// BroadcastKandidatSantri returns santri matching f. {program} follows the
+// current class type: "Tahsin Private", or "Tahsin" when it is not filled in.
 func (q *Queries) BroadcastKandidatSantri(ctx context.Context, f models.BroadcastSantriFilter) ([]models.BroadcastKandidat, error) {
 	args := []any{}
 	where := `WHERE TRIM(s.no_wa) != ''` + inStr("s.status", f.Status, &args)
@@ -112,8 +117,16 @@ func (q *Queries) BroadcastKandidatSantri(ctx context.Context, f models.Broadcas
 		where += ` AND s.jenis_kelamin = ?`
 		args = append(args, f.Gender)
 	}
-	rows, err := q.db.QueryContext(ctx, `SELECT s.id, s.no_wa, TRIM(s.nama),
-		COALESCE((SELECT nama FROM lead_programs WHERE id = 1), '') FROM santri s `+where+` ORDER BY s.id`, args...)
+	tipe := make([]string, len(f.Tipe))
+	for i, t := range f.Tipe {
+		if t != BroadcastTipeBelumDiisi {
+			tipe[i] = strings.ToLower(t)
+		}
+	}
+	where += inStr("LOWER(TRIM(s.tipe))", tipe, &args)
+	rows, err := q.db.QueryContext(ctx, `SELECT s.id, s.no_wa, TRIM(s.nama), CASE LOWER(TRIM(s.tipe))
+		WHEN 'reguler' THEN COALESCE((SELECT nama FROM lead_programs WHERE id = 1), 'Tahsin Reguler')
+		WHEN '' THEN 'Tahsin' ELSE 'Tahsin ' || TRIM(s.tipe) END FROM santri s `+where+` ORDER BY s.id`, args...)
 	if err != nil {
 		return nil, err
 	}

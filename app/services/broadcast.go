@@ -410,6 +410,9 @@ func validasiFilter(f models.BroadcastFilter) error {
 	if f.Peserta.BatchID != nil && *f.Peserta.BatchID < 0 {
 		return broadcastInvalid("batch tidak valid")
 	}
+	if err := allowed(f.Santri.Tipe, map[string]bool{"Reguler": true, "Private": true, "Semi Private": true, queries.BroadcastTipeBelumDiisi: true}, "tipe kelas"); err != nil {
+		return err
+	}
 	return allowed(f.Santri.Status, map[string]bool{"aktif": true, "cuti": true, "nonaktif": true, "tidak_lanjut": true}, "status santri")
 }
 
