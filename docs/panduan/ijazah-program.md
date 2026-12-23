@@ -1,6 +1,6 @@
 # Panduan: Ijazah Peserta Program (mis. SBF)
 
-Tiap peserta yang lulus mendapat dua ijazah PDF: **Ijazah Samai** (1 halaman) dan **Ijazah Qiroah IWQ** (2 halaman, dengan foto). Ada dua tempat untuk mengurusnya:
+Tiap peserta yang lulus mendapat dua ijazah PDF: **Ijazah Samai** (1 halaman) dan **Ijazah Qiroah IWQ** (2 halaman; foto peserta, guru, dan syaikh di halaman 1). Ada dua tempat untuk mengurusnya:
 
 | Halaman | Peran | Isi |
 |---|---|---|
@@ -23,10 +23,12 @@ Tiap peserta yang lulus mendapat dua ijazah PDF: **Ijazah Samai** (1 halaman) da
    - **Minta perbaikan** membuka kunci, menutup unduhan peserta itu sampai disetujui lagi, dan menampilkan alasan di form peserta. Salin pesan lagi untuk memberi tahu peserta.
    - **×** membatalkan status lulus (tidak bisa untuk yang sudah disetujui; minta perbaikan dulu). Link lama tidak berlaku, foto dihapus, dan peserta itu tidak ditandai lulus otomatis lagi.
 5. **Isi data guru** (sekali per batch, bisa kapan saja). Samai dan IWQ boleh beda guru.
-   - Samai: nama Arab, nama Latin, tanggal, tanda tangan. IWQ: sama, ditambah foto 3x4.
+   - Samai: nama Arab, nama Latin, tanggal, tanda tangan. IWQ: sama, ditambah foto guru 3x4, serta nama dan foto 3x4 **syaikh** (guru dari mujiz, yaitu Syaikh Arif Abu Fath sesuai sanad di template).
+   - Batch yang data IWQ-nya sudah diisi sebelum kolom syaikh ada akan kembali *Belum lengkap* sampai nama dan foto syaikh diisi. Selama itu Ijazah Qiroah IWQ batch tersebut belum bisa diunduh.
+   - Di kedua ijazah, cap Ruang Al-Fatihah dan nama Arab guru tercetak bersama tanda tangan, dan nama hari pada tanggal (mis. يوم الثلاثاء) dihitung otomatis.
    - Tanda tangan boleh berupa foto tinta gelap di kertas putih polos; latar kertasnya dihapus otomatis. PNG transparan juga bisa.
    - Tanggal terisi sendiri dengan tanggal sesi terakhir batch itu (atau tanggal mulai batch bila belum ada sesi), dan bisa diubah.
-   - **Pakai guru dari (batch lain)** menyalin nama, foto, dan tanda tangan dari batch terakhir yang sudah diisi; tanggalnya mengikuti batch ini.
+   - **Pakai guru dari (batch lain)** menyalin nama, foto, syaikh, dan tanda tangan dari batch terakhir yang sudah diisi; tanggalnya mengikuti batch ini.
    - **Lihat contoh** membuka ijazah dengan data guru saat ini dan nama peserta contoh.
    - Sanad di template sudah tetap: di Samai guru mengambil langsung dari Syaikh Muhammad bin Adham, di IWQ lewat Syaikh Arif Abu Fath. Isi guru yang sesuai sanad itu.
 6. **Unduh ijazah.** Begitu data peserta disetujui dan data guru lengkap:
@@ -38,10 +40,10 @@ Tiap peserta yang lulus mendapat dua ijazah PDF: **Ijazah Samai** (1 halaman) da
 
 ## Catatan teknis
 
-- Migrasi `0189_create_program_ijazah_table.sql`, `0190_add_sumber_to_program_ijazah.sql`, `0191_create_program_ijazah_kecuali_table.sql`, dan `0195_create_program_ijazah_guru_table.sql` jalan otomatis saat aplikasi start.
+- Migrasi `0189_create_program_ijazah_table.sql`, `0190_add_sumber_to_program_ijazah.sql`, `0191_create_program_ijazah_kecuali_table.sql`, `0195_create_program_ijazah_guru_table.sql`, dan `0199_add_syaikh_to_program_ijazah_guru.sql` jalan otomatis saat aplikasi start.
 - Link di broadcast memakai `APP_URL` (mis. `https://dashboard.ruangsanad.com`). Bila `APP_URL` kosong atau broadcast WhatsApp belum diatur, draf tidak dibuat dan link tetap bisa dikirim lewat Salin pesan.
 - Aturan lulus otomatis berlaku untuk semua program pendek (jenis program).
-- Template dan font ijazah ada di `app/ijazahpdf/aset/` (ikut tertanam di binary) dan posisi isian di `app/ijazahpdf/ijazahpdf.go`. Mengganti desain: timpa `samai.pdf` atau `iwq.pdf` dengan ekspor PDF A4 dari Canva **tanpa** isian contoh, jalankan `IJAZAH_CONTOH=/folder/tujuan go test ./app/ijazahpdf` untuk melihat hasilnya, geser posisi bila perlu, lalu build ulang.
+- Template dan font ijazah ada di `app/ijazahpdf/aset/` (ikut tertanam di binary) dan posisi isian di `app/ijazahpdf/ijazahpdf.go`. Mengganti desain: timpa `samai.pdf` atau `iwq.pdf` dengan ekspor PDF A4 dari Canva **tanpa** isian contoh (di `iwq.pdf` juga tanpa teks "تحريرا في"; baris itu ditulis aplikasi), jalankan `IJAZAH_CONTOH=/folder/tujuan go test ./app/ijazahpdf` untuk melihat hasilnya, geser posisi bila perlu, lalu build ulang.
 - Template dipakai untuk semua program pendek, padahal teksnya khusus Surat Al-Fatihah. Untuk program lain, jangan isi data gurunya sampai ada template sendiri.
-- Foto peserta, foto guru, dan tanda tangan guru disimpan privat di folder `ijazah-foto/` di samping file database (mis. `data/ijazah-foto/`), tidak bisa dibuka tanpa login atau token peserta. Folder `data/` sudah termasuk `ReadWritePaths` service.
+- Foto peserta, foto guru dan syaikh, dan tanda tangan guru disimpan privat di folder `ijazah-foto/` di samping file database (mis. `data/ijazah-foto/`), tidak bisa dibuka tanpa login atau token peserta. Folder `data/` sudah termasuk `ReadWritePaths` service.
 - Link hanya berlaku selama pesanan peserta aktif. Pengiriman form dibatasi 20 kali, dan unduhan ijazah 60 kali, per 10 menit per IP.

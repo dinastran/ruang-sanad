@@ -86,14 +86,18 @@ type ProgramIjazahGuru struct {
 	TTDPath   string `json:"-"`
 	Tanggal   string `json:"tanggal"` // YYYY-MM-DD
 	UpdatedAt string `json:"-"`
+	// The mujiz's own teacher, printed beside them on IWQ only.
+	NamaSyaikh     string `json:"nama_syaikh"`
+	FotoSyaikhPath string `json:"-"`
 	// Filled by the service.
-	Label     string   `json:"label"`
-	PerluFoto bool     `json:"perlu_foto"`
-	AdaFoto   bool     `json:"ada_foto"`
-	AdaTTD    bool     `json:"ada_ttd"`
-	Versi     int64    `json:"versi"` // cache-busting for the image URLs
-	Lengkap   bool     `json:"lengkap"`
-	Kurang    []string `json:"kurang"` // what is still missing, for the admin
+	Label         string   `json:"label"`
+	PerluFoto     bool     `json:"perlu_foto"`
+	AdaFoto       bool     `json:"ada_foto"`
+	AdaTTD        bool     `json:"ada_ttd"`
+	AdaFotoSyaikh bool     `json:"ada_foto_syaikh"`
+	Versi         int64    `json:"versi"` // cache-busting for the image URLs
+	Lengkap       bool     `json:"lengkap"`
+	Kurang        []string `json:"kurang"` // what is still missing, for the admin
 }
 
 // ProgramIjazahGuruBatch is the teacher section of one batch.

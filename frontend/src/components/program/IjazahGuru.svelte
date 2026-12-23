@@ -32,7 +32,7 @@
 		const d = new Date(t + "T00:00:00");
 		return !t || Number.isNaN(d.getTime()) ? "Belum diisi" : d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
 	};
-	const berkas = (g: GuruIjazah, nama: "foto" | "ttd") => `${base}/guru/${g.jenis}/${nama}?batch=${batchID}&v=${g.versi}`;
+	const berkas = (g: GuruIjazah, nama: "foto" | "foto-syaikh" | "ttd") => `${base}/guru/${g.jenis}/${nama}?batch=${batchID}&v=${g.versi}`;
 
 	const panel = "rounded-xl border border-neutral-200/80 bg-white dark:border-white/[0.07] dark:bg-neutral-925/60";
 	const btn = "inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 disabled:opacity-50";
@@ -83,6 +83,15 @@
 							<div class="flex h-[74px] w-24 shrink-0 items-center justify-center rounded border border-neutral-200 bg-white p-1.5 dark:border-white/10"><img src={berkas(g, "ttd")} alt="Tanda tangan guru" class="max-h-full max-w-full object-contain" /></div>
 						{/if}
 					</div>
+					{#if g.perlu_foto && (g.ada_foto_syaikh || g.nama_syaikh)}
+						<div class="mt-3 flex items-center gap-3">
+							{#if g.ada_foto_syaikh}<img src={berkas(g, "foto-syaikh")} alt="Foto syaikh" class="aspect-[3/4] w-14 shrink-0 rounded border border-neutral-200 object-cover dark:border-white/10" />{/if}
+							<div class="min-w-0">
+								<p class="text-xs text-neutral-500">Syaikh (guru dari mujiz)</p>
+								<p class="text-sm {g.nama_syaikh ? 'text-neutral-900 dark:text-white' : 'text-neutral-500'}">{g.nama_syaikh || "Nama belum diisi"}</p>
+							</div>
+						</div>
+					{/if}
 					{#if !g.lengkap}<p class="mt-2 text-xs text-amber-700 dark:text-amber-400">Belum ada: {g.kurang.join(", ")}.</p>{/if}
 					<div class="mt-3 flex flex-wrap gap-2">
 						<button type="button" class={g.lengkap ? btnGhost : btnPrimary} onclick={() => (dibuka = g.jenis)}><Pencil size={13} /> {g.nama || g.nama_arab ? "Ubah" : "Isi data guru"}</button>

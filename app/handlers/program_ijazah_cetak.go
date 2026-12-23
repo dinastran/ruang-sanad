@@ -75,15 +75,16 @@ func (h *IjazahCetakHandler) batch(c *fiber.Ctx) int64 {
 	return max(b, 0)
 }
 
-// SimpanGuru takes multipart: nama, nama_arab, tanggal, and optionally "foto"
-// (cropped JPEG 3:4) and "ttd" (PNG/JPG). JSON answer: called with fetch.
+// SimpanGuru takes multipart: nama, nama_arab, tanggal, nama_syaikh, and
+// optionally "foto" and "foto_syaikh" (cropped JPEG 3:4) and "ttd" (PNG/JPG).
+// JSON answer: called with fetch.
 func (h *IjazahCetakHandler) SimpanGuru(c *fiber.Ctx) error {
 	pid, err := sourceIDParam(c, "pid")
 	if err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Data tidak valid"})
 	}
-	in := services.IjazahGuruInput{Nama: c.FormValue("nama"), NamaArab: c.FormValue("nama_arab"), Tanggal: c.FormValue("tanggal")}
-	for nama, ke := range map[string]*io.Reader{"foto": &in.Foto, "ttd": &in.TTD} {
+	in := services.IjazahGuruInput{Nama: c.FormValue("nama"), NamaArab: c.FormValue("nama_arab"), Tanggal: c.FormValue("tanggal"), NamaSyaikh: c.FormValue("nama_syaikh")}
+	for nama, ke := range map[string]*io.Reader{"foto": &in.Foto, "foto_syaikh": &in.FotoSyaikh, "ttd": &in.TTD} {
 		fh, err := c.FormFile(nama)
 		if err != nil {
 			continue // not sent: keep the current file

@@ -8,6 +8,9 @@
 		perlu_foto: boolean;
 		ada_foto: boolean;
 		ada_ttd: boolean;
+		/** Guru dari mujiz, hanya di IWQ. */
+		nama_syaikh: string;
+		ada_foto_syaikh: boolean;
 		versi: number;
 		lengkap: boolean;
 		kurang: string[];
@@ -29,27 +32,35 @@
 	let { guru, base, batchID, ontutup }: Props = $props();
 
 	// svelte-ignore state_referenced_locally
-	let form = $state({ nama: guru.nama, nama_arab: guru.nama_arab, tanggal: guru.tanggal });
+	let form = $state({ nama: guru.nama, nama_arab: guru.nama_arab, tanggal: guru.tanggal, nama_syaikh: guru.nama_syaikh });
 	let foto = $state<Blob | null>(null);
+	let fotoSyaikh = $state<Blob | null>(null);
 	let ttd = $state<Blob | null>(null);
-	let fileCrop = $state<File | null>(null);
+	let crop = $state<{ file: File; untuk: "guru" | "syaikh" } | null>(null);
 	let inputFoto: HTMLInputElement | undefined = $state();
+	let inputFotoSyaikh: HTMLInputElement | undefined = $state();
 	let inputTTD: HTMLInputElement | undefined = $state();
 	let menyimpan = $state(false);
 	let galat = $state("");
 
 	const fotoBaruURL = $derived(foto ? URL.createObjectURL(foto) : "");
+	const fotoSyaikhBaruURL = $derived(fotoSyaikh ? URL.createObjectURL(fotoSyaikh) : "");
 	const ttdBaruURL = $derived(ttd ? URL.createObjectURL(ttd) : "");
 	$effect(() => {
 		const url = fotoBaruURL;
 		return () => url && URL.revokeObjectURL(url);
 	});
 	$effect(() => {
+		const url = fotoSyaikhBaruURL;
+		return () => url && URL.revokeObjectURL(url);
+	});
+	$effect(() => {
 		const url = ttdBaruURL;
 		return () => url && URL.revokeObjectURL(url);
 	});
-	const berkas = (nama: "foto" | "ttd") => `${base}/guru/${guru.jenis}/${nama}?batch=${batchID}&v=${guru.versi}`;
+	const berkas = (nama: "foto" | "foto-syaikh" | "ttd") => `${base}/guru/${guru.jenis}/${nama}?batch=${batchID}&v=${guru.versi}`;
 	const fotoTampil = $derived(fotoBaruURL || (guru.ada_foto ? berkas("foto") : ""));
+	const fotoSyaikhTampil = $derived(fotoSyaikhBaruURL || (guru.ada_foto_syaikh ? berkas("foto-syaikh") : ""));
 	const ttdTampil = $derived(ttdBaruURL || (guru.ada_ttd ? berkas("ttd") : ""));
 	const id = $derived(`guru-${guru.jenis}`);
 
@@ -63,6 +74,10 @@
 		}
 		if (f) galat = "";
 		return f;
+	}
+	function pilihFoto(e: Event, untuk: "guru" | "syaikh") {
+		const file = ambil(e);
+		if (file) crop = { file, untuk };
 	}
 	async function pilihTTD(e: Event) {
 		const f = ambil(e);
@@ -83,7 +98,9 @@
 		fd.set("nama", form.nama);
 		fd.set("nama_arab", form.nama_arab);
 		fd.set("tanggal", form.tanggal);
+		fd.set("nama_syaikh", form.nama_syaikh);
 		if (foto) fd.set("foto", foto, "foto.jpg");
+		if (fotoSyaikh) fd.set("foto_syaikh", fotoSyaikh, "foto-syaikh.jpg");
 		if (ttd) fd.set("ttd", ttd, ttd.type === "image/png" ? "ttd.png" : "ttd.jpg");
 		try {
 			const res = await fetch(`${base}/guru/${guru.jenis}?batch=${batchID}`, {
@@ -118,7 +135,7 @@
 	</label>
 	<label class={lbl}>Nama guru, huruf Latin
 		<input class={field} bind:value={form.nama} maxlength="80" placeholder="mis. Ustadz Abdullah bin Ahmad" />
-		{#if guru.perlu_foto}<span class={hint}>Tertulis di bawah foto guru.</span>{:else}<span class={hint}>Untuk catatan admin; di ijazah ini hanya nama Arab yang tercetak.</span>{/if}
+		{#if guru.perlu_foto}<span class={hint}>Tertulis di bawah foto guru, halaman 1.</span>{:else}<span class={hint}>Untuk catatan admin; di ijazah ini hanya nama Arab yang tercetak.</span>{/if}
 	</label>
 	<label class={lbl}>Tanggal di ijazah
 		<input type="date" class={field} bind:value={form.tanggal} />
@@ -136,7 +153,7 @@
 					{/if}
 					<button type="button" class={btnGhost} onclick={() => inputFoto?.click()}><ImagePlus size={14} /> {fotoTampil ? "Ganti" : "Pilih foto"}</button>
 				</div>
-				<input bind:this={inputFoto} type="file" accept="image/*" class="sr-only" tabindex="-1" aria-label={`Pilih foto guru ${guru.label}`} onchange={(e) => (fileCrop = ambil(e))} />
+				<input bind:this={inputFoto} type="file" accept="image/*" class="sr-only" tabindex="-1" aria-label={`Pilih foto guru ${guru.label}`} onchange={(e) => pilihFoto(e, "guru")} />
 			</div>
 		{/if}
 		<div class="min-w-0 flex-1 basis-52">
@@ -153,6 +170,30 @@
 		</div>
 	</div>
 
+	{#if guru.perlu_foto}
+		<fieldset class="border-t border-neutral-100 pt-3 dark:border-white/[0.05]">
+			<legend class="sr-only">Syaikh, guru dari mujiz</legend>
+			<div class="flex flex-wrap gap-4">
+				<div>
+					<p class={lbl}>Foto syaikh 3x4</p>
+					<div class="mt-1.5 flex items-end gap-2.5">
+						{#if fotoSyaikhTampil}
+							<img src={fotoSyaikhTampil} alt="Foto syaikh" class="aspect-[3/4] w-16 rounded border border-neutral-200 object-cover dark:border-white/10" />
+						{:else}
+							<div class="aspect-[3/4] w-16 rounded border border-dashed border-neutral-300 dark:border-white/15" aria-hidden="true"></div>
+						{/if}
+						<button type="button" class={btnGhost} onclick={() => inputFotoSyaikh?.click()}><ImagePlus size={14} /> {fotoSyaikhTampil ? "Ganti" : "Pilih foto"}</button>
+					</div>
+					<input bind:this={inputFotoSyaikh} type="file" accept="image/*" class="sr-only" tabindex="-1" aria-label={`Pilih foto syaikh ${guru.label}`} onchange={(e) => pilihFoto(e, "syaikh")} />
+				</div>
+				<label class="{lbl} min-w-0 flex-1 basis-52">Nama syaikh, huruf Latin
+					<input class={field} bind:value={form.nama_syaikh} maxlength="80" placeholder="mis. Syaikh Arif Abu Fath" />
+					<span class={hint}>Guru dari mujiz (gurunya guru). Foto dan namanya dicetak di samping foto guru.</span>
+				</label>
+			</div>
+		</fieldset>
+	{/if}
+
 	{#if galat}<p class="rounded-md bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300" role="alert">{galat}</p>{/if}
 	<div class="flex justify-end gap-2">
 		<button type="button" class={btnGhost} onclick={ontutup} disabled={menyimpan}>Batal</button>
@@ -160,8 +201,8 @@
 	</div>
 </form>
 
-{#if fileCrop}
-	<GuruFotoCrop file={fileCrop} rasio={3 / 4} lebarMaks={900} lebarMin={300} judul="Atur foto guru 3x4"
+{#if crop}
+	<GuruFotoCrop file={crop.file} rasio={3 / 4} lebarMaks={900} lebarMin={300} judul={`Atur foto ${crop.untuk} 3x4`}
 		keterangan="Geser dan atur zoom sampai kepala dan bahu pas di tengah bingkai." labelSimpan="Pakai foto ini"
-		onconfirm={(b) => ((foto = b), (fileCrop = null))} oncancel={() => (fileCrop = null)} />
+		onconfirm={(b) => { if (crop?.untuk === "syaikh") fotoSyaikh = b; else foto = b; crop = null; }} oncancel={() => (crop = null)} />
 {/if}

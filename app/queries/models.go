@@ -1234,16 +1234,18 @@ type ProgramIjazah struct {
 }
 
 type ProgramIjazahGuru struct {
-	ProgramID     int64
-	ProdukBatchID int64
-	Jenis         string
-	Nama          string
-	NamaArab      string
-	FotoPath      string
-	TtdPath       string
-	Tanggal       string
-	DiubahOleh    sql.NullInt64
-	UpdatedAt     time.Time
+	ProgramID      int64
+	ProdukBatchID  int64
+	Jenis          string
+	Nama           string
+	NamaArab       string
+	FotoPath       string
+	TtdPath        string
+	Tanggal        string
+	DiubahOleh     sql.NullInt64
+	UpdatedAt      time.Time
+	NamaSyaikh     string
+	FotoSyaikhPath string
 }
 
 type ProgramIjazahKecuali struct {

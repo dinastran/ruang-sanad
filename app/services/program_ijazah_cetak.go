@@ -23,14 +23,14 @@ import (
 
 // Printing the two certificates (Ijazah Samai and Ijazah Qiroah IWQ) of
 // participants whose data is approved. An admin sets the teacher (mujiz) per
-// certificate per batch: name, signature, date and, for IWQ, a photo. PDFs
-// are made on request and never stored.
+// certificate per batch: name, signature, date and, for IWQ, a photo plus the
+// name and photo of the mujiz's own teacher (syaikh). PDFs are made on request and never stored.
 
 const ijazahTTDMaks = 5 << 20
 
 type ijazahJenis struct {
 	kode, label, berkas string
-	foto                bool // prints the teacher's photo
+	foto                bool // prints photos: participant, teacher and syaikh
 }
 
 var ijazahDaftarJenis = []ijazahJenis{
@@ -49,22 +49,25 @@ func cariIjazahJenis(kode string) (ijazahJenis, error) {
 
 // --- Teachers ----------------------------------------------------------------------
 
-// IjazahGuruInput is the teacher form. Foto and TTD are nil to keep the
-// files already uploaded.
+// IjazahGuruInput is the teacher form. Foto, FotoSyaikh and TTD are nil to
+// keep the files already uploaded.
 type IjazahGuruInput struct {
-	Nama, NamaArab, Tanggal string
-	Foto, TTD               io.Reader
+	Nama, NamaArab, Tanggal, NamaSyaikh string
+	Foto, FotoSyaikh, TTD               io.Reader
 }
 
 var ijazahGuruLatin = regexp.MustCompile(`^[\p{Latin}][\p{Latin}\p{M} .,'’()-]*$`)
 
 func cekGuruIjazah(in *IjazahGuruInput) error {
 	in.Nama, in.NamaArab, in.Tanggal = rapikanNama(in.Nama), rapikanNama(in.NamaArab), strings.TrimSpace(in.Tanggal)
-	if utf8.RuneCountInString(in.Nama) > ijazahNamaMaks {
-		return ijazahErr("Nama guru maksimal %d huruf", ijazahNamaMaks)
-	}
-	if in.Nama != "" && !ijazahGuruLatin.MatchString(in.Nama) {
-		return ijazahErr("Nama guru (huruf Latin) hanya boleh berisi huruf, spasi, titik, koma, tanda petik, dan tanda hubung")
+	in.NamaSyaikh = rapikanNama(in.NamaSyaikh)
+	for _, x := range []struct{ apa, nama string }{{"Nama guru", in.Nama}, {"Nama syaikh", in.NamaSyaikh}} {
+		if utf8.RuneCountInString(x.nama) > ijazahNamaMaks {
+			return ijazahErr("%s maksimal %d huruf", x.apa, ijazahNamaMaks)
+		}
+		if x.nama != "" && !ijazahGuruLatin.MatchString(x.nama) {
+			return ijazahErr("%s (huruf Latin) hanya boleh berisi huruf, spasi, titik, koma, tanda petik, dan tanda hubung", x.apa)
+		}
 	}
 	if in.NamaArab != "" {
 		if err := cekNamaArab(in.NamaArab); err != nil {
@@ -75,6 +78,9 @@ func cekGuruIjazah(in *IjazahGuruInput) error {
 		if _, err := time.Parse("2006-01-02", in.Tanggal); err != nil {
 			return ijazahErr("Tanggal ijazah tidak valid")
 		}
+	}
+	if err := cekHurufIjazah(in.NamaSyaikh, ""); err != nil {
+		return err
 	}
 	return cekHurufIjazah(in.Nama, in.NamaArab)
 }
@@ -100,7 +106,7 @@ func pesanCetak(err error) error {
 func lengkapiGuru(g *models.ProgramIjazahGuru) {
 	j, _ := cariIjazahJenis(g.Jenis)
 	g.Label, g.PerluFoto = j.label, j.foto
-	g.AdaFoto, g.AdaTTD = g.FotoPath != "", g.TTDPath != ""
+	g.AdaFoto, g.AdaFotoSyaikh, g.AdaTTD = g.FotoPath != "", g.FotoSyaikhPath != "", g.TTDPath != ""
 	if t, ok := queries.ParseStoredTime(g.UpdatedAt); ok {
 		g.Versi = t.UnixNano()
 	}
@@ -110,6 +116,7 @@ func lengkapiGuru(g *models.ProgramIjazahGuru) {
 		apa    string
 	}{
 		{g.Nama == "", "nama guru"}, {g.NamaArab == "", "nama Arab"}, {j.foto && !g.AdaFoto, "foto"}, {!g.AdaTTD, "tanda tangan"}, {g.Tanggal == "", "tanggal"},
+		{j.foto && g.NamaSyaikh == "", "nama syaikh"}, {j.foto && !g.AdaFotoSyaikh, "foto syaikh"},
 	} {
 		if x.kurang {
 			g.Kurang = append(g.Kurang, x.apa)
@@ -181,7 +188,7 @@ func sumberSalin(kini map[string]models.ProgramIjazahGuru, semua []models.Progra
 	out := map[string]models.ProgramIjazahGuru{}
 	for _, x := range semua { // newest first
 		k := kini[x.Jenis]
-		if x.BatchID == batchID || x.NamaArab == "" || k.Nama != "" || k.NamaArab != "" || k.AdaFoto || k.AdaTTD {
+		if x.BatchID == batchID || x.NamaArab == "" || k.Nama != "" || k.NamaArab != "" || k.NamaSyaikh != "" || k.AdaFoto || k.AdaFotoSyaikh || k.AdaTTD {
 			continue
 		}
 		if _, ada := out[x.Jenis]; !ada {
@@ -247,6 +254,9 @@ func (s *ProgramIjazahService) SimpanGuru(ctx context.Context, programID, batchI
 	lama := kini[jenis]
 	g := lama
 	g.Nama, g.NamaArab, g.Tanggal = in.Nama, in.NamaArab, in.Tanggal
+	if j.foto {
+		g.NamaSyaikh = in.NamaSyaikh
+	}
 	var baru []string
 	batal := func(err error) error {
 		for _, f := range baru {
@@ -254,15 +264,22 @@ func (s *ProgramIjazahService) SimpanGuru(ctx context.Context, programID, batchI
 		}
 		return err
 	}
-	if in.Foto != nil && j.foto {
-		data, err := bacaFotoIjazah(in.Foto)
+	for _, f := range []struct {
+		isi io.Reader
+		ke  *string
+		apa string
+	}{{in.Foto, &g.FotoPath, "-foto"}, {in.FotoSyaikh, &g.FotoSyaikhPath, "-foto-syaikh"}} {
+		if f.isi == nil || !j.foto {
+			continue
+		}
+		data, err := bacaFotoIjazah(f.isi)
 		if err != nil {
-			return err
+			return batal(err)
 		}
-		if g.FotoPath, err = s.tulisBerkasGuru(programID, batchID, jenis+"-foto", ".jpg", data); err != nil {
-			return err
+		if *f.ke, err = s.tulisBerkasGuru(programID, batchID, jenis+f.apa, ".jpg", data); err != nil {
+			return batal(err)
 		}
-		baru = append(baru, g.FotoPath)
+		baru = append(baru, *f.ke)
 	}
 	if in.TTD != nil {
 		data, err := io.ReadAll(io.LimitReader(in.TTD, ijazahTTDMaks+1))
@@ -285,6 +302,9 @@ func (s *ProgramIjazahService) SimpanGuru(ctx context.Context, programID, batchI
 	}
 	if g.FotoPath != lama.FotoPath {
 		s.hapusFoto(lama.FotoPath)
+	}
+	if g.FotoSyaikhPath != lama.FotoSyaikhPath {
+		s.hapusFoto(lama.FotoSyaikhPath)
 	}
 	if g.TTDPath != lama.TTDPath {
 		s.hapusFoto(lama.TTDPath)
@@ -325,7 +345,7 @@ func (s *ProgramIjazahService) SalinGuru(ctx context.Context, programID, batchID
 	n := 0
 	for jenis, x := range sumberSalin(kini, semua, batchID) {
 		g := x
-		g.BatchID, g.FotoPath, g.TTDPath = batchID, "", ""
+		g.BatchID, g.FotoPath, g.FotoSyaikhPath, g.TTDPath = batchID, "", "", ""
 		if t := kini[jenis].Tanggal; t != "" {
 			g.Tanggal = t
 		} else {
@@ -336,7 +356,7 @@ func (s *ProgramIjazahService) SalinGuru(ctx context.Context, programID, batchID
 			dari      string
 			ke        *string
 			apa, akhr string
-		}{{x.FotoPath, &g.FotoPath, "-foto", ".jpg"}, {x.TTDPath, &g.TTDPath, "-ttd", ".png"}} {
+		}{{x.FotoPath, &g.FotoPath, "-foto", ".jpg"}, {x.FotoSyaikhPath, &g.FotoSyaikhPath, "-foto-syaikh", ".jpg"}, {x.TTDPath, &g.TTDPath, "-ttd", ".png"}} {
 			data, err := s.bacaBerkas(f.dari)
 			if err != nil || data == nil {
 				continue // a lost file is simply uploaded again
@@ -373,7 +393,7 @@ func berkasHilang(err error, pesan string) error {
 	return err
 }
 
-// BerkasGuru returns the path of a teacher's "foto" or "ttd".
+// BerkasGuru returns the path of a teacher's "foto", "foto-syaikh" or "ttd".
 func (s *ProgramIjazahService) BerkasGuru(ctx context.Context, programID, batchID int64, jenis, berkas string) (string, error) {
 	kini, _, err := s.guruIjazah(ctx, programID, batchID)
 	if err != nil {
@@ -383,6 +403,8 @@ func (s *ProgramIjazahService) BerkasGuru(ctx context.Context, programID, batchI
 	switch berkas {
 	case "foto":
 		nama = kini[jenis].FotoPath
+	case "foto-syaikh":
+		nama = kini[jenis].FotoSyaikhPath
 	case "ttd":
 		nama = kini[jenis].TTDPath
 	}
@@ -402,7 +424,7 @@ type IjazahPDF struct {
 }
 
 func (s *ProgramIjazahService) guruCetak(g models.ProgramIjazahGuru) (ijazahpdf.Guru, time.Time, error) {
-	out := ijazahpdf.Guru{Nama: g.Nama, NamaArab: g.NamaArab}
+	out := ijazahpdf.Guru{Nama: g.Nama, NamaArab: g.NamaArab, NamaSyaikh: g.NamaSyaikh}
 	var err error
 	if out.TTD, err = s.bacaBerkas(g.TTDPath); err != nil {
 		return out, time.Time{}, berkasHilang(err, "File tanda tangan guru tidak ditemukan. Unggah ulang di data guru.")
@@ -410,6 +432,9 @@ func (s *ProgramIjazahService) guruCetak(g models.ProgramIjazahGuru) (ijazahpdf.
 	if g.PerluFoto {
 		if out.Foto, err = s.bacaBerkas(g.FotoPath); err != nil {
 			return out, time.Time{}, berkasHilang(err, "File foto guru tidak ditemukan. Unggah ulang di data guru.")
+		}
+		if out.FotoSyaikh, err = s.bacaBerkas(g.FotoSyaikhPath); err != nil {
+			return out, time.Time{}, berkasHilang(err, "File foto syaikh tidak ditemukan. Unggah ulang di data guru.")
 		}
 	}
 	tgl, _ := time.Parse("2006-01-02", g.Tanggal)
