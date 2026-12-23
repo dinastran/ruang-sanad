@@ -233,7 +233,7 @@ func TestIjazahLulusOtomatisDanBroadcastLink(t *testing.T) {
 	require.NotNil(t, x)
 
 	// The draft sends each participant their own link.
-	n, err := bc.Jadwalkan(ctx, draf, f.csID)
+	n, err := bc.Jadwalkan(ctx, draf, f.csID, false)
 	require.NoError(t, err)
 	require.Equal(t, 1, n)
 	rows, _, err := f.querier.ListBroadcastPenerima(ctx, draf, "", 10, 0)

@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/maulanashalihin/laju-go/app/models"
+	"github.com/maulanashalihin/laju-go/app/queries"
 )
 
 var aiRolesBroadcast = []string{"cs", "super_admin"}
@@ -45,6 +46,8 @@ func aiObjProp(desc string, props map[string]any) map[string]any {
 	return map[string]any{"type": "object", "description": desc, "properties": props, "additionalProperties": false}
 }
 
+var aiTipeKelasSantri = []string{"Reguler", "Private", "Semi Private", queries.BroadcastTipeBelumDiisi}
+
 var aiBroadcastFilterSchema = aiObjProp("Siapa penerimanya. Minimal satu kelompok dengan aktif=true. Daftar kosong = semua. "+
 	"Nomor dobel dipakai sekali (peserta > santri > lead); nomor di daftar berhenti, lead do_not_contact / izin follow-up 'no' selalu dikeluarkan.", map[string]any{
 	"lead": aiObjProp("Lead CRM.", map[string]any{
@@ -62,6 +65,7 @@ var aiBroadcastFilterSchema = aiObjProp("Siapa penerimanya. Minimal satu kelompo
 	"santri": aiObjProp("Santri.", map[string]any{
 		"aktif":  aiProp("boolean", "true = sertakan santri."),
 		"status": aiArrProp("Status santri.", map[string]any{"type": "string", "enum": []string{"aktif", "cuti", "nonaktif", "tidak_lanjut"}}),
+		"tipe":   aiArrProp("Tipe kelas santri saat ini. Kosong = semua.", map[string]any{"type": "string", "enum": aiTipeKelasSantri}),
 		"gender": aiEnumProp("L, P, atau kosong = semua.", "", "L", "P"),
 	}),
 	"peserta": aiObjProp("Peserta program pendek (order produk aktif).", map[string]any{
@@ -454,7 +458,8 @@ func (s *AIAgentService) toolReferensiBroadcast(ctx context.Context, p *models.A
 		"filter":      ref,
 		"tahap_lead":  []string{"baru", "discovery", "rekomendasi", "form_dikirim", "data_terisi", "info_bayar_dikirim", "bukti_masuk", "terverifikasi"},
 		"status_lead": []string{"open", "won", "lost"}, "status_santri": []string{"aktif", "cuti", "nonaktif", "tidak_lanjut"},
-		"placeholder": map[string]string{"{nama}": "nama panggilan penerima (kosong → \"Kak\")", "{program}": "program lead / peserta, kosong untuk santri"},
+		"tipe_kelas_santri": aiTipeKelasSantri,
+		"placeholder":       map[string]string{"{nama}": "nama panggilan penerima (kosong → \"Kak\")", "{program}": "program lead / peserta; santri: \"Tahsin\" + tipe kelas, mis. \"Tahsin Private\""},
 		"batas": map[string]any{"variasi": broadcastMaxVarian, "karakter_per_pesan": broadcastMaxTeks, "langkah_rangkaian": broadcastMaxLangkah,
 			"jeda_hari_maks": broadcastMaxJedaHari, "broadcast_per_rencana": broadcastMaxKampanye, "rangkaian_per_rencana": broadcastMaxRangkaian},
 		"program_produk": program,
@@ -472,6 +477,9 @@ func (s *AIAgentService) toolCekAudiensBroadcast(ctx context.Context, p *models.
 	}
 	if err := aiDecode(raw, "filter", &f); err != nil {
 		return nil, err
+	}
+	if err := tolakImporAI(f); err != nil {
+		return nil, aiErrBroadcast(err)
 	}
 	hari, err := a.int("kecualikan_hari", 0, 0, 365)
 	if err != nil {

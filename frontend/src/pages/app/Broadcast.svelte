@@ -3,7 +3,7 @@
 	import AppLayout from "@layouts/AppLayout.svelte";
 	import type { User } from "@lib/types";
 	import { MEDIA_LABEL, labelStatus, kelasStatus, type BroadcastRingkas, type Perangkat, type Pengaturan } from "@lib/broadcast";
-	import { Megaphone, Plus, Settings, Smartphone, MessageCircleReply } from "lucide-svelte";
+	import { Contact, Megaphone, Plus, Settings, Smartphone, MessageCircleReply } from "lucide-svelte";
 
 	interface Props { user?: User; broadcasts: BroadcastRingkas[] | null; perangkat: Perangkat[] | null; pengaturan: Pengaturan }
 	let props: Props = $props();
@@ -22,12 +22,13 @@
 			<div>
 				<h1 class="flex items-center gap-2 text-xl font-bold text-neutral-900 dark:text-white"><Megaphone class="h-5 w-5" /> Broadcast WhatsApp</h1>
 				<p class="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
-					Kirim pesan ke lead, santri, atau peserta program. Pesan keluar satu per satu dengan jeda acak
+					Kirim pesan ke lead, santri, peserta program, atau kontak impor. Pesan keluar satu per satu dengan jeda acak
 					{props.pengaturan.jeda_min_detik}–{props.pengaturan.jeda_max_detik} detik, maksimal {props.pengaturan.batas_harian} pesan per nomor per hari,
 					pukul {props.pengaturan.jam_mulai}–{props.pengaturan.jam_selesai} WIB.
 				</p>
 			</div>
-			<div class="flex gap-2">
+			<div class="flex flex-wrap gap-2">
+				<a href="/app/broadcast/kontak" use:inertia class="{btn} border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-200"><Contact class="h-4 w-4" /> Daftar kontak</a>
 				<a href="/app/broadcast/pengaturan" use:inertia class="{btn} border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-200"><Settings class="h-4 w-4" /> {isAdmin ? "Pengaturan" : "Nomor berhenti"}</a>
 				{#if perangkat.length}
 					<a href="/app/broadcast/baru" use:inertia class="{btn} bg-brand-700 text-white hover:bg-brand-800 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400"><Plus class="h-4 w-4" /> Broadcast baru</a>

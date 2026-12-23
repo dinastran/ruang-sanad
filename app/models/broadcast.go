@@ -21,11 +21,13 @@ type BroadcastLeadFilter struct {
 }
 
 // BroadcastSantriFilter selects santri by status (aktif, cuti, nonaktif,
-// tidak_lanjut).
+// tidak_lanjut) and current class type.
 type BroadcastSantriFilter struct {
 	Aktif  bool     `json:"aktif"`
 	Status []string `json:"status"`
 	Gender string   `json:"gender"`
+	// Tipe: Reguler, Private, Semi Private, or belum_diisi; empty = all.
+	Tipe []string `json:"tipe,omitempty"`
 }
 
 // BroadcastPesertaFilter selects participants (active product orders) of
@@ -40,15 +42,23 @@ type BroadcastPesertaFilter struct {
 	BatchID *int64 `json:"batch_id,omitempty"`
 }
 
+// BroadcastImporFilter selects imported contact lists. Unlike the other
+// groups an empty list is refused, so it never means "everyone".
+type BroadcastImporFilter struct {
+	Aktif     bool    `json:"aktif"`
+	DaftarIDs []int64 `json:"daftar_ids"`
+}
+
 type BroadcastFilter struct {
 	Lead    BroadcastLeadFilter    `json:"lead"`
 	Santri  BroadcastSantriFilter  `json:"santri"`
 	Peserta BroadcastPesertaFilter `json:"peserta"`
+	Impor   BroadcastImporFilter   `json:"impor,omitzero"`
 }
 
 // BroadcastKandidat is one possible recipient before de-duplication.
 type BroadcastKandidat struct {
-	Jenis    string `json:"jenis"` // lead | santri | peserta
+	Jenis    string `json:"jenis"` // lead | santri | peserta | impor
 	Phone    string `json:"phone"`
 	Nama     string `json:"nama"`
 	Program  string `json:"program"`
@@ -83,6 +93,9 @@ type BroadcastPratinjau struct {
 	TanpaNomor  int                 `json:"tanpa_nomor"`
 	// EstimasiHari: days needed at the daily limit of one number.
 	EstimasiHari int `json:"estimasi_hari"`
+	// ImporBelumDikenal: imported recipients that are not a lead, santri, or
+	// program participant.
+	ImporBelumDikenal int `json:"impor_belum_dikenal"`
 }
 
 type BroadcastRingkas struct {
@@ -250,4 +263,11 @@ type BroadcastReferensi struct {
 	Program       []BroadcastOpsi `json:"program"`
 	ProgramPendek []BroadcastOpsi `json:"program_pendek"`
 	Label         []BroadcastOpsi `json:"label"`
+}
+
+// BroadcastImporDraf tells the draft page whether scheduling needs the
+// "contacts agreed to be messaged" confirmation.
+type BroadcastImporDraf struct {
+	Aktif        bool `json:"aktif"`
+	BelumDikenal int  `json:"belum_dikenal"`
 }

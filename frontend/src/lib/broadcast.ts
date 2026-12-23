@@ -13,11 +13,25 @@ export interface BroadcastRingkas {
 export interface LeadFilter { aktif: boolean; sumber_ids: number[]; program_ids: number[]; tahap: string[]; status: string[]; label_ids: number[]; gender: string; chat_hari: number;
 	/** Lead first came in (WIB), "YYYY-MM-DD", inclusive; empty = no bound. */
 	masuk_dari?: string; masuk_sampai?: string }
-export interface SantriFilter { aktif: boolean; status: string[]; gender: string }
+/** tipe: current class type (keys of TIPE_KELAS); empty = all. */
+export interface SantriFilter { aktif: boolean; status: string[]; gender: string; tipe?: string[] }
 // ijazah: only participants marked lulus who have not been sent their private
 // certificate-data link (messages use {link_ijazah}); batch_id: one batch.
 export interface PesertaFilter { aktif: boolean; program_ids: number[]; ijazah?: boolean; batch_id?: number }
-export interface BroadcastFilter { lead: LeadFilter; santri: SantriFilter; peserta: PesertaFilter }
+/** Imported contact lists; an empty daftar_ids is refused by the server. */
+export interface ImporFilter { aktif: boolean; daftar_ids: number[] }
+export interface BroadcastFilter { lead: LeadFilter; santri: SantriFilter; peserta: PesertaFilter; impor?: ImporFilter }
+
+export interface KontakDaftar { id: number; nama: string; jumlah: number; pembuat: string; updated_at: string }
+export interface Kontak { id: number; phone: string; nama: string; program: string }
+export interface KontakPratinjau {
+	valid: number; dobel: number; salah_total: number; belum_dikenal: number;
+	salah: { baris: number; nomor: string; nama: string; alasan: string }[] | null;
+	contoh: Kontak[] | null;
+}
+export interface KontakHasil { daftar: KontakDaftar; baru: number; sudah_ada: number }
+/** Whether scheduling this draft needs the imported-contacts confirmation. */
+export interface ImporDraf { aktif: boolean; belum_dikenal: number }
 
 export interface BroadcastDetail extends BroadcastRingkas {
 	varian: string[] | null; filter: BroadcastFilter; sertakan_stop: boolean; kecualikan_hari: number;
@@ -59,7 +73,7 @@ export interface Optout { phone: string; sumber: string; alasan: string; created
 
 export interface Pratinjau {
 	total: number; per_jenis: Record<string, number> | null; dobel: number; optout: number; baru_dikirim: number;
-	tanpa_nomor: number; estimasi_hari: number;
+	tanpa_nomor: number; estimasi_hari: number; impor_belum_dikenal: number;
 	contoh: { jenis: string; phone: string; nama: string; program: string }[] | null;
 }
 
@@ -71,8 +85,9 @@ export const PENERIMA_STATUS: Record<string, string> = {
 	antre: "Antre", mengirim: "Sedang dikirim", terkirim: "Terkirim", gagal: "Gagal", tidak_pasti: "Belum pasti", dilewati: "Dilewati", dibatalkan: "Dibatalkan",
 };
 
-export const JENIS_LABEL: Record<string, string> = { lead: "Lead", santri: "Santri", peserta: "Peserta program" };
+export const JENIS_LABEL: Record<string, string> = { lead: "Lead", santri: "Santri", peserta: "Peserta program", impor: "Kontak impor" };
 export const MEDIA_LABEL: Record<string, string> = { gambar: "Gambar", video: "Video", file: "File" };
+export const TIPE_KELAS: Record<string, string> = { Reguler: "Reguler", Private: "Private", "Semi Private": "Semi Private", belum_diisi: "Belum diisi" };
 export const SANTRI_STATUS: Record<string, string> = { aktif: "Aktif", cuti: "Cuti", nonaktif: "Nonaktif", tidak_lanjut: "Tidak lanjut" };
 
 export function statusClass(s: string): string {
@@ -85,12 +100,18 @@ export function statusClass(s: string): string {
 	}
 }
 
-export function filterKosong(): BroadcastFilter {
+export function filterKosong(): Required<BroadcastFilter> {
 	return {
 		lead: { aktif: true, sumber_ids: [], program_ids: [], tahap: [], status: ["open"], label_ids: [], gender: "", chat_hari: 0, masuk_dari: "", masuk_sampai: "" },
-		santri: { aktif: false, status: ["aktif"], gender: "" },
+		santri: { aktif: false, status: ["aktif"], gender: "", tipe: [] },
 		peserta: { aktif: false, program_ids: [] },
+		impor: { aktif: false, daftar_ids: [] },
 	};
+}
+
+/** Result of a contact import, for the toast. */
+export function pesanImpor(h: KontakHasil): string {
+	return `${h.baru} kontak masuk ke "${h.daftar.nama}"${h.sudah_ada ? `, ${h.sudah_ada} sudah ada di daftar` : ""}`;
 }
 
 /** Today's date in WIB shifted by `geser` days, as "YYYY-MM-DD". */
@@ -100,12 +121,13 @@ export function tanggalWIB(geser = 0): string {
 }
 
 /** Fills nulls a Go JSON encoder leaves for empty slices. */
-export function rapikanFilter(f: BroadcastFilter | null | undefined): BroadcastFilter {
+export function rapikanFilter(f: BroadcastFilter | null | undefined): Required<BroadcastFilter> {
 	const d = filterKosong();
 	if (!f) return d;
 	return {
 		lead: { ...d.lead, ...f.lead, sumber_ids: f.lead?.sumber_ids ?? [], program_ids: f.lead?.program_ids ?? [], tahap: f.lead?.tahap ?? [], status: f.lead?.status ?? [], label_ids: f.lead?.label_ids ?? [] },
-		santri: { ...d.santri, ...f.santri, status: f.santri?.status ?? [] },
+		santri: { ...d.santri, ...f.santri, status: f.santri?.status ?? [], tipe: f.santri?.tipe ?? [] },
 		peserta: { ...d.peserta, ...f.peserta, program_ids: f.peserta?.program_ids ?? [] },
+		impor: { aktif: f.impor?.aktif ?? false, daftar_ids: f.impor?.daftar_ids ?? [] },
 	};
 }

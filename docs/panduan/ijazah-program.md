@@ -40,7 +40,7 @@ Tiap peserta yang lulus mendapat dua ijazah PDF: **Ijazah Samai** (1 halaman) da
 
 ## Catatan teknis
 
-- Migrasi `0189_create_program_ijazah_table.sql`, `0190_add_sumber_to_program_ijazah.sql`, `0191_create_program_ijazah_kecuali_table.sql`, `0195_create_program_ijazah_guru_table.sql`, dan `0196_add_syaikh_to_program_ijazah_guru.sql` jalan otomatis saat aplikasi start.
+- Migrasi `0189_create_program_ijazah_table.sql`, `0190_add_sumber_to_program_ijazah.sql`, `0191_create_program_ijazah_kecuali_table.sql`, `0195_create_program_ijazah_guru_table.sql`, dan `0199_add_syaikh_to_program_ijazah_guru.sql` jalan otomatis saat aplikasi start.
 - Link di broadcast memakai `APP_URL` (mis. `https://dashboard.ruangsanad.com`). Bila `APP_URL` kosong atau broadcast WhatsApp belum diatur, draf tidak dibuat dan link tetap bisa dikirim lewat Salin pesan.
 - Aturan lulus otomatis berlaku untuk semua program pendek (jenis program).
 - Template dan font ijazah ada di `app/ijazahpdf/aset/` (ikut tertanam di binary) dan posisi isian di `app/ijazahpdf/ijazahpdf.go`. Mengganti desain: timpa `samai.pdf` atau `iwq.pdf` dengan ekspor PDF A4 dari Canva **tanpa** isian contoh (di `iwq.pdf` juga tanpa teks "تحريرا في"; baris itu ditulis aplikasi), jalankan `IJAZAH_CONTOH=/folder/tujuan go test ./app/ijazahpdf` untuk melihat hasilnya, geser posisi bila perlu, lalu build ulang.

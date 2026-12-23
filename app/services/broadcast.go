@@ -246,7 +246,7 @@ type broadcastKumpulan struct {
 }
 
 // kumpulkan applies the filter, de-duplicates by phone (participant, then
-// santri, then lead), and drops numbers that opted out, leads that asked not
+// santri, then lead, then imported contact), and drops numbers that opted out, leads that asked not
 // to be contacted, and numbers that got a broadcast in the last N days.
 func (s *BroadcastService) kumpulkan(ctx context.Context, q *queries.Querier, f models.BroadcastFilter, kecualikanHari int64, now time.Time) (broadcastKumpulan, error) {
 	var hasil broadcastKumpulan
@@ -281,6 +281,17 @@ func (s *BroadcastService) kumpulkan(ctx context.Context, q *queries.Querier, f 
 		}
 		semua = append(semua, k...)
 	}
+	if f.Impor.Aktif {
+		if err := cekDaftarImpor(ctx, q, f); err != nil {
+			return hasil, err
+		}
+		k, err := q.BroadcastKandidatImpor(ctx, f.Impor.DaftarIDs)
+		if err != nil {
+			return hasil, err
+		}
+		semua = append(semua, k...)
+		hasil.info.PerJenis["impor"] = 0
+	}
 	optout, err := q.BroadcastOptoutPhones(ctx)
 	if err != nil {
 		return hasil, err
@@ -302,7 +313,9 @@ func (s *BroadcastService) kumpulkan(ctx context.Context, q *queries.Querier, f 
 	}
 	seen := map[string]bool{}
 	for _, k := range semua {
-		k.Phone = broadcastNomor(k.Phone)
+		if k.Jenis != "impor" { // imported numbers are normalized when saved
+			k.Phone = broadcastNomor(k.Phone)
+		}
 		switch {
 		case k.Phone == "":
 			hasil.info.TanpaNomor++
@@ -321,6 +334,17 @@ func (s *BroadcastService) kumpulkan(ctx context.Context, q *queries.Querier, f 
 		}
 	}
 	hasil.info.Total = len(hasil.daftar)
+	if hasil.info.PerJenis["impor"] > 0 {
+		dikenal, err := nomorDikenal(ctx, q)
+		if err != nil {
+			return hasil, err
+		}
+		for _, k := range hasil.daftar {
+			if k.Jenis == "impor" && !dikenal[k.Phone] {
+				hasil.info.ImporBelumDikenal++
+			}
+		}
+	}
 	return hasil, nil
 }
 
@@ -363,8 +387,11 @@ func rentangMasukLead(f models.BroadcastLeadFilter) (dari, sebelum time.Time) {
 }
 
 func validasiFilter(f models.BroadcastFilter) error {
-	if !f.Lead.Aktif && !f.Santri.Aktif && !f.Peserta.Aktif {
+	if !f.Lead.Aktif && !f.Santri.Aktif && !f.Peserta.Aktif && !f.Impor.Aktif {
 		return broadcastInvalid("pilih minimal satu kelompok penerima")
+	}
+	if f.Impor.Aktif && len(f.Impor.DaftarIDs) == 0 {
+		return broadcastInvalid("pilih minimal satu daftar kontak impor")
 	}
 	for _, g := range []string{f.Lead.Gender, f.Santri.Gender} {
 		if g != "" && g != "L" && g != "P" {
@@ -400,8 +427,8 @@ func validasiFilter(f models.BroadcastFilter) error {
 		return err
 	}
 	if f.Peserta.Ijazah {
-		if !f.Peserta.Aktif || f.Lead.Aktif || f.Santri.Aktif {
-			return broadcastInvalid("penerima link ijazah hanya peserta program yang lulus; matikan kelompok lead dan santri")
+		if !f.Peserta.Aktif || f.Lead.Aktif || f.Santri.Aktif || f.Impor.Aktif {
+			return broadcastInvalid("penerima link ijazah hanya peserta program yang lulus; matikan kelompok lain")
 		}
 		if len(f.Peserta.Program) == 0 {
 			return broadcastInvalid("pilih program untuk broadcast link ijazah")
@@ -409,6 +436,9 @@ func validasiFilter(f models.BroadcastFilter) error {
 	}
 	if f.Peserta.BatchID != nil && *f.Peserta.BatchID < 0 {
 		return broadcastInvalid("batch tidak valid")
+	}
+	if err := allowed(f.Santri.Tipe, map[string]bool{"Reguler": true, "Private": true, "Semi Private": true, queries.BroadcastTipeBelumDiisi: true}, "tipe kelas"); err != nil {
+		return err
 	}
 	return allowed(f.Santri.Status, map[string]bool{"aktif": true, "cuti": true, "nonaktif": true, "tidak_lanjut": true}, "status santri")
 }
@@ -467,6 +497,9 @@ func (s *BroadcastService) siapkanInput(in models.BroadcastInput, adaMedia bool)
 	if err := cekLinkIjazah(varian, in.Filter); err != nil {
 		return b, err
 	}
+	if in.Filter.Impor.Aktif && !in.SertakanStop {
+		return b, errBroadcastImporStop
+	}
 	if in.KecualikanHari < 0 || in.KecualikanHari > 365 {
 		return b, broadcastInvalid("kecualikan hari harus 0–365")
 	}
@@ -496,6 +529,9 @@ func (s *BroadcastService) Buat(ctx context.Context, in models.BroadcastInput, u
 	if err != nil {
 		return 0, err
 	}
+	if err := cekDaftarImpor(ctx, s.q, in.Filter); err != nil {
+		return 0, err
+	}
 	now := s.t()
 	b.DibuatOleh, b.CreatedAt, b.UpdatedAt = sql0(userID), now, now
 	return s.q.CreateBroadcast(ctx, b)
@@ -508,6 +544,9 @@ func (s *BroadcastService) Ubah(ctx context.Context, id int64, in models.Broadca
 	}
 	b, err := s.siapkanInput(in, lama.MediaJenis != "")
 	if err != nil {
+		return err
+	}
+	if err := cekDaftarImpor(ctx, s.q, in.Filter); err != nil {
 		return err
 	}
 	b.ID, b.UpdatedAt = id, s.t()
@@ -746,14 +785,16 @@ func (s *BroadcastService) pilihVarian(n, sebelum int) int {
 // --- Jadwal ------------------------------------------------------------------------------
 
 // Jadwalkan freezes the recipients and queues the broadcast. Without a start
-// time it starts at once (within the sending hours).
-func (s *BroadcastService) Jadwalkan(ctx context.Context, id, userID int64) (int, error) {
+// time it starts at once (within the sending hours). konfirmasiImpor: the
+// person confirmed that imported contacts the dashboard does not know may be
+// messaged.
+func (s *BroadcastService) Jadwalkan(ctx context.Context, id, userID int64, konfirmasiImpor bool) (int, error) {
 	b, err := s.q.GetBroadcast(ctx, id)
 	if err != nil {
 		return 0, err
 	}
 	if b.RangkaianID.Valid {
-		return s.jadwalkanRangkaian(ctx, b.RangkaianID.Int64, userID)
+		return s.jadwalkanRangkaian(ctx, b.RangkaianID.Int64, userID, konfirmasiImpor)
 	}
 	now := s.t()
 	jumlah := 0
@@ -785,6 +826,9 @@ func (s *BroadcastService) Jadwalkan(ctx context.Context, id, userID int64) (int
 		}
 		if len(h.daftar) == 0 {
 			return ErrBroadcastKosong
+		}
+		if err := cekKirimImpor(f, []queries.Broadcast{b}, set, h.info.ImporBelumDikenal, konfirmasiImpor); err != nil {
+			return err
 		}
 		daftar := s.acakUrutan(h.daftar)
 		if err := s.bekukan(ctx, q, b, daftar, set, nil, nil, now); err != nil {
@@ -1299,6 +1343,18 @@ func (s *BroadcastService) harusDilewati(ctx context.Context, p queries.Broadcas
 		}
 		if blok {
 			return "lead minta tidak dihubungi", nil
+		}
+	} else {
+		// Santri, participants, and imported contacts carry no lead id, but the
+		// same person may have asked CS not to be contacted since scheduling.
+		blokir, err := s.q.BroadcastNomorDiblokirLead(ctx)
+		if err != nil {
+			return "", err
+		}
+		for _, raw := range blokir {
+			if broadcastNomor(raw) == p.Phone {
+				return "nomor ini minta tidak dihubungi", nil
+			}
 		}
 	}
 	return s.berhentiRangkaian(ctx, p)
