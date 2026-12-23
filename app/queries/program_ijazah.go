@@ -199,7 +199,7 @@ func (q *Queries) GetProgramIjazahPeserta(ctx context.Context, programID, orderI
 
 // --- Teachers printed on the certificates ---------------------------------------
 
-const programIjazahGuruSelect = `SELECT program_id, produk_batch_id, jenis, nama, nama_arab, foto_path, ttd_path, tanggal, CAST(updated_at AS TEXT)
+const programIjazahGuruSelect = `SELECT program_id, produk_batch_id, jenis, nama, nama_arab, foto_path, ttd_path, tanggal, nama_syaikh, foto_syaikh_path, CAST(updated_at AS TEXT)
 	 FROM program_ijazah_guru`
 
 // ListProgramIjazahGuru returns every batch's teachers of one program, most
@@ -213,7 +213,7 @@ func (q *Queries) ListProgramIjazahGuru(ctx context.Context, programID int64) ([
 	out := []models.ProgramIjazahGuru{}
 	for rows.Next() {
 		var g models.ProgramIjazahGuru
-		if err := rows.Scan(&g.ProgramID, &g.BatchID, &g.Jenis, &g.Nama, &g.NamaArab, &g.FotoPath, &g.TTDPath, &g.Tanggal, &g.UpdatedAt); err != nil {
+		if err := rows.Scan(&g.ProgramID, &g.BatchID, &g.Jenis, &g.Nama, &g.NamaArab, &g.FotoPath, &g.TTDPath, &g.Tanggal, &g.NamaSyaikh, &g.FotoSyaikhPath, &g.UpdatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, g)
@@ -222,10 +222,11 @@ func (q *Queries) ListProgramIjazahGuru(ctx context.Context, programID int64) ([
 }
 
 func (q *Queries) UpsertProgramIjazahGuru(ctx context.Context, g models.ProgramIjazahGuru, oleh int64, now time.Time) error {
-	_, err := q.db.ExecContext(ctx, `INSERT INTO program_ijazah_guru (program_id, produk_batch_id, jenis, nama, nama_arab, foto_path, ttd_path, tanggal, diubah_oleh, updated_at)
-	 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	_, err := q.db.ExecContext(ctx, `INSERT INTO program_ijazah_guru (program_id, produk_batch_id, jenis, nama, nama_arab, foto_path, ttd_path, tanggal, nama_syaikh, foto_syaikh_path, diubah_oleh, updated_at)
+	 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	 ON CONFLICT(program_id, produk_batch_id, jenis) DO UPDATE SET nama = excluded.nama, nama_arab = excluded.nama_arab, foto_path = excluded.foto_path,
-	   ttd_path = excluded.ttd_path, tanggal = excluded.tanggal, diubah_oleh = excluded.diubah_oleh, updated_at = excluded.updated_at`,
-		g.ProgramID, g.BatchID, g.Jenis, g.Nama, g.NamaArab, g.FotoPath, g.TTDPath, g.Tanggal, nullID(oleh), now.UTC())
+	   ttd_path = excluded.ttd_path, tanggal = excluded.tanggal, nama_syaikh = excluded.nama_syaikh,
+	   foto_syaikh_path = excluded.foto_syaikh_path, diubah_oleh = excluded.diubah_oleh, updated_at = excluded.updated_at`,
+		g.ProgramID, g.BatchID, g.Jenis, g.Nama, g.NamaArab, g.FotoPath, g.TTDPath, g.Tanggal, g.NamaSyaikh, g.FotoSyaikhPath, nullID(oleh), now.UTC())
 	return err
 }

@@ -49,8 +49,8 @@ func pesertaDisetujui(t *testing.T, f *sbafFixture, svc *ProgramIjazahService) (
 }
 
 func guruLengkap(t *testing.T) IjazahGuruInput {
-	return IjazahGuruInput{Nama: "Ustadz Abdullah, Lc.", NamaArab: "عبد الله بن أحمد", Tanggal: "2026-12-08",
-		Foto: bytes.NewReader(fotoJPEG(t, 300, 400)), TTD: bytes.NewReader(ttdPNG(t))}
+	return IjazahGuruInput{Nama: "Ustadz Abdullah, Lc.", NamaArab: "عبد الله بن أحمد", Tanggal: "2026-12-08", NamaSyaikh: "Ustadz Umar bin Hasan",
+		Foto: bytes.NewReader(fotoJPEG(t, 300, 400)), FotoSyaikh: bytes.NewReader(fotoJPEG(t, 300, 400)), TTD: bytes.NewReader(ttdPNG(t))}
 }
 
 func TestIjazahCetakAlur(t *testing.T) {
@@ -102,12 +102,12 @@ func TestIjazahCetakAlur(t *testing.T) {
 
 	// Saving the text again keeps the images; a new image replaces its file.
 	berkas := func() int { fs, _ := os.ReadDir(dir); return len(fs) }
-	require.Equal(t, 4, berkas(), "participant photo, 2 signatures, teacher photo")
+	require.Equal(t, 5, berkas(), "participant photo, 2 signatures, teacher and syaikh photos")
 	in = guruLengkap(t)
-	in.Foto, in.TTD, in.Nama = nil, nil, "Ustadz Lain"
+	in.Foto, in.FotoSyaikh, in.TTD, in.Nama = nil, nil, nil, "Ustadz Lain"
 	require.NoError(t, svc.SimpanGuru(ctx, f.programID, 0, "iwq", in, f.csID))
 	require.NoError(t, svc.SimpanGuru(ctx, f.programID, 0, "iwq", guruLengkap(t), f.csID))
-	require.Equal(t, 4, berkas())
+	require.Equal(t, 5, berkas())
 	g, _ = svc.GuruBatch(ctx, f.programID, 0)
 	require.True(t, g.Ijazah[1].Lengkap)
 
@@ -160,13 +160,21 @@ func TestIjazahGuruValidasi(t *testing.T) {
 	require.ErrorContains(t, simpan(func(in *IjazahGuruInput) { in.Nama = "عبد الله" }), "huruf Latin")
 	require.ErrorContains(t, simpan(func(in *IjazahGuruInput) { in.Tanggal = "08-12-2026" }), "Tanggal")
 	require.ErrorContains(t, simpan(func(in *IjazahGuruInput) { in.Foto = bytes.NewReader(fotoJPEG(t, 400, 400)) }), "3x4")
+	require.ErrorContains(t, simpan(func(in *IjazahGuruInput) { in.NamaSyaikh = "عارف" }), "Nama syaikh")
+	require.ErrorContains(t, simpan(func(in *IjazahGuruInput) { in.FotoSyaikh = bytes.NewReader(fotoJPEG(t, 400, 400)) }), "3x4")
 	require.ErrorContains(t, simpan(func(in *IjazahGuruInput) { in.TTD = strings.NewReader("bukan gambar") }), "PNG atau JPG")
 	fs, _ := os.ReadDir(dir)
 	require.Empty(t, fs, "a refused form leaves no files behind")
 	require.ErrorContains(t, svc.SimpanGuru(ctx, f.programID, 999, "iwq", guruLengkap(t), f.csID), "Batch tidak ditemukan")
 	require.ErrorContains(t, svc.SimpanGuru(ctx, 1, 0, "iwq", guruLengkap(t), f.csID), "program pendek")
 
-	// The sample opens before anything is filled in.
+	// IWQ stays closed until the mujiz's own teacher is there too.
+	require.NoError(t, simpan(func(in *IjazahGuruInput) { in.NamaSyaikh, in.FotoSyaikh = "", nil }))
+	g, err := svc.GuruBatch(ctx, f.programID, 0)
+	require.NoError(t, err)
+	require.Equal(t, []string{"nama syaikh", "foto syaikh"}, g.Ijazah[1].Kurang)
+
+	// The sample opens before the data is complete.
 	pdf, err := svc.Contoh(ctx, f.programID, 0, "iwq")
 	require.NoError(t, err)
 	require.Equal(t, "contoh-ijazah-qiroah-iwq.pdf", pdf.NamaFile)
@@ -218,6 +226,13 @@ func TestIjazahGuruSalinAntarBatchDanTanggal(t *testing.T) {
 	require.True(t, g.Ijazah[0].Lengkap && g.Ijazah[1].Lengkap)
 	require.Equal(t, "2026-12-04", g.Ijazah[1].Tanggal, "own date, not batch 1's")
 	require.Empty(t, g.SalinDari, "nothing left to copy")
+	require.Equal(t, "Ustadz Umar bin Hasan", g.Ijazah[1].NamaSyaikh)
+	require.Empty(t, g.Ijazah[0].NamaSyaikh, "Samai has no syaikh")
+	f1, err := svc.BerkasGuru(ctx, f.programID, b1, "iwq", "foto-syaikh")
+	require.NoError(t, err)
+	f2, err := svc.BerkasGuru(ctx, f.programID, b2, "iwq", "foto-syaikh")
+	require.NoError(t, err)
+	require.NotEqual(t, f1, f2, "each batch owns its files")
 
 	// Replacing a signature in batch 2 leaves batch 1 intact.
 	require.NoError(t, svc.SimpanGuru(ctx, f.programID, b2, "samai", guruLengkap(t), f.csID))
