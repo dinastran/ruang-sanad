@@ -144,7 +144,6 @@ func (b baris) gambar(p *fpdf.Fpdf, x, y, pt float64) {
 type tempat struct {
 	x, y, lebar float64
 	pt, ptMin   float64 // preferred size, and the smallest before wrapping
-	ptDua       float64 // largest size on two lines; 0 = 72% of pt
 	arab, tebal bool
 	rataKanan   bool // x is the right end instead of the centre
 	warna       [3]int
@@ -194,11 +193,7 @@ func (h *halaman) tulis(s string, t tempat) {
 			}
 		}
 		if len(teks) > 1 {
-			dua := t.ptDua
-			if dua == 0 {
-				dua = t.pt * 0.72 // two lines share the space of one
-			}
-			pt = min(pt, dua)
+			pt = min(pt, t.pt*0.72) // two lines share the space of one
 			break
 		}
 		dua := belahDua(s)

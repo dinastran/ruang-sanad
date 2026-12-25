@@ -88,7 +88,7 @@
 							{#if g.ada_foto_syaikh}<img src={berkas(g, "foto-syaikh")} alt="Foto syaikh" class="aspect-[3/4] w-14 shrink-0 rounded border border-neutral-200 object-cover dark:border-white/10" />{/if}
 							<div class="min-w-0">
 								<p class="text-xs text-neutral-500">Syaikh (guru dari mujiz)</p>
-								<p class="text-sm {g.nama_syaikh ? 'text-neutral-900 dark:text-white' : 'text-neutral-500'}">{g.nama_syaikh || "Nama belum diisi"}</p>
+								{#if g.nama_syaikh}<p class="text-sm text-neutral-900 dark:text-white">{g.nama_syaikh}</p>{/if}
 							</div>
 						</div>
 					{/if}

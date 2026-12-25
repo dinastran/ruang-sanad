@@ -46,18 +46,16 @@ const (
 )
 
 type Guru struct {
-	Nama     string // Latin, caption under the photo
 	NamaArab string
 	Foto     []byte // JPEG 3:4 (IWQ)
 	TTD      []byte // PNG with a transparent background
 	// The mujiz's own teacher, next to them on the IWQ certificate.
-	NamaSyaikh string // Latin
 	FotoSyaikh []byte // JPEG 3:4
 }
 
 type Data struct {
 	NamaLengkap string // Latin, without bin/binti
-	NamaIjazah  string // Latin, "Nama bin/binti Ayah"
+	NamaIjazah  string // Latin, "Nama bin/binti Ayah"; the IWQ file title only
 	NamaArab    string
 	Foto        []byte // JPEG 3:4 (IWQ)
 	Guru        Guru
@@ -140,9 +138,9 @@ func (h *halaman) cetakIWQ(d Data) {
 	h.buka(1)
 	// Read from the right, like the sanad: teacher's teacher, mujiz, student.
 	const yFoto = 7
-	h.foto(d.Guru.FotoSyaikh, d.Guru.NamaSyaikh, 164, yFoto, 30)
-	h.foto(d.Guru.Foto, d.Guru.Nama, 133, yFoto, 30)
-	h.foto(d.Foto, d.NamaIjazah, 36, yFoto, 52)
+	h.foto(d.Guru.FotoSyaikh, 164, yFoto)
+	h.foto(d.Guru.Foto, 133, yFoto)
+	h.foto(d.Foto, 36, yFoto)
 	h.tulis(d.Guru.NamaArab, tempat{x: 105, y: 97.9, lebar: 160, pt: 14, ptMin: 10, arab: true, tebal: true, warna: hitam})
 	h.tulis(d.NamaArab, tempat{x: 105, y: 111.4, lebar: 160, pt: 12.5, ptMin: 9, arab: true, tebal: true, warna: hitam})
 	h.tahrir(d.Tanggal, 251.7)
@@ -170,9 +168,9 @@ const (
 	tinggiFoto = lebarFoto * 4 / 3
 )
 
-// foto places a 3:4 photo with a thin gold frame and the name under it.
-// Without a photo the spot stays empty.
-func (h *halaman) foto(data []byte, nama string, x, y, lebarNama float64) {
+// foto places a 3:4 photo with a thin gold frame. Without a photo the spot
+// stays empty.
+func (h *halaman) foto(data []byte, x, y float64) {
 	if len(data) == 0 {
 		return
 	}
@@ -180,7 +178,6 @@ func (h *halaman) foto(data []byte, nama string, x, y, lebarNama float64) {
 	h.pdf.SetDrawColor(184, 137, 43)
 	h.pdf.SetLineWidth(0.7)
 	h.pdf.Rect(x, y, lebarFoto, tinggiFoto, "D")
-	h.tulis(nama, tempat{x: x + lebarFoto/2, y: y + tinggiFoto + 3.4, lebar: lebarNama, pt: 7.5, ptMin: 6.8, ptDua: 6.8, warna: hitam})
 }
 
 // gambar fits an image inside the box, centred, keeping its proportions.

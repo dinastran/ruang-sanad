@@ -135,7 +135,7 @@
 	</label>
 	<label class={lbl}>Nama guru, huruf Latin
 		<input class={field} bind:value={form.nama} maxlength="80" placeholder="mis. Ustadz Abdullah bin Ahmad" />
-		{#if guru.perlu_foto}<span class={hint}>Tertulis di bawah foto guru, halaman 1.</span>{:else}<span class={hint}>Untuk catatan admin; di ijazah ini hanya nama Arab yang tercetak.</span>{/if}
+		<span class={hint}>Untuk catatan admin; di ijazah hanya nama Arab yang tercetak.</span>
 	</label>
 	<label class={lbl}>Tanggal di ijazah
 		<input type="date" class={field} bind:value={form.tanggal} />
@@ -186,9 +186,9 @@
 					</div>
 					<input bind:this={inputFotoSyaikh} type="file" accept="image/*" class="sr-only" tabindex="-1" aria-label={`Pilih foto syaikh ${guru.label}`} onchange={(e) => pilihFoto(e, "syaikh")} />
 				</div>
-				<label class="{lbl} min-w-0 flex-1 basis-52">Nama syaikh, huruf Latin
+				<label class="{lbl} min-w-0 flex-1 basis-52">Nama syaikh (boleh kosong)
 					<input class={field} bind:value={form.nama_syaikh} maxlength="80" placeholder="mis. Syaikh Arif Abu Fath" />
-					<span class={hint}>Guru dari mujiz (gurunya guru). Foto dan namanya dicetak di samping foto guru.</span>
+					<span class={hint}>Guru dari mujiz (gurunya guru). Fotonya dicetak di samping foto guru; nama hanya untuk catatan admin.</span>
 				</label>
 			</div>
 		</fieldset>

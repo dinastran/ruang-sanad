@@ -23,8 +23,8 @@ import (
 
 // Printing the two certificates (Ijazah Samai and Ijazah Qiroah IWQ) of
 // participants whose data is approved. An admin sets the teacher (mujiz) per
-// certificate per batch: name, signature, date and, for IWQ, a photo plus the
-// name and photo of the mujiz's own teacher (syaikh). PDFs are made on request and never stored.
+// certificate per batch: name, signature, date and, for IWQ, a photo plus a
+// photo of the mujiz's own teacher (syaikh). PDFs are made on request and never stored.
 
 const ijazahTTDMaks = 5 << 20
 
@@ -116,7 +116,7 @@ func lengkapiGuru(g *models.ProgramIjazahGuru) {
 		apa    string
 	}{
 		{g.Nama == "", "nama guru"}, {g.NamaArab == "", "nama Arab"}, {j.foto && !g.AdaFoto, "foto"}, {!g.AdaTTD, "tanda tangan"}, {g.Tanggal == "", "tanggal"},
-		{j.foto && g.NamaSyaikh == "", "nama syaikh"}, {j.foto && !g.AdaFotoSyaikh, "foto syaikh"},
+		{j.foto && !g.AdaFotoSyaikh, "foto syaikh"},
 	} {
 		if x.kurang {
 			g.Kurang = append(g.Kurang, x.apa)
@@ -424,7 +424,7 @@ type IjazahPDF struct {
 }
 
 func (s *ProgramIjazahService) guruCetak(g models.ProgramIjazahGuru) (ijazahpdf.Guru, time.Time, error) {
-	out := ijazahpdf.Guru{Nama: g.Nama, NamaArab: g.NamaArab, NamaSyaikh: g.NamaSyaikh}
+	out := ijazahpdf.Guru{NamaArab: g.NamaArab}
 	var err error
 	if out.TTD, err = s.bacaBerkas(g.TTDPath); err != nil {
 		return out, time.Time{}, berkasHilang(err, "File tanda tangan guru tidak ditemukan. Unggah ulang di data guru.")
