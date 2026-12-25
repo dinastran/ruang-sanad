@@ -23,8 +23,8 @@ Tiap peserta yang lulus mendapat dua ijazah PDF: **Ijazah Samai** (1 halaman) da
    - **Minta perbaikan** membuka kunci, menutup unduhan peserta itu sampai disetujui lagi, dan menampilkan alasan di form peserta. Salin pesan lagi untuk memberi tahu peserta.
    - **×** membatalkan status lulus (tidak bisa untuk yang sudah disetujui; minta perbaikan dulu). Link lama tidak berlaku, foto dihapus, dan peserta itu tidak ditandai lulus otomatis lagi.
 5. **Isi data guru** (sekali per batch, bisa kapan saja). Samai dan IWQ boleh beda guru.
-   - Samai: nama Arab, nama Latin, tanggal, tanda tangan. IWQ: sama, ditambah foto guru 3x4, serta nama dan foto 3x4 **syaikh** (guru dari mujiz, yaitu Syaikh Arif Abu Fath sesuai sanad di template).
-   - Batch yang data IWQ-nya sudah diisi sebelum kolom syaikh ada akan kembali *Belum lengkap* sampai nama dan foto syaikh diisi. Selama itu Ijazah Qiroah IWQ batch tersebut belum bisa diunduh.
+   - Samai: nama Arab, nama Latin, tanggal, tanda tangan. IWQ: sama, ditambah foto 3x4 guru dan **syaikh** (guru dari mujiz, yaitu Syaikh Arif Abu Fath sesuai sanad di template). Foto dicetak tanpa nama di bawahnya; nama Latin guru dan nama syaikh hanya catatan admin.
+   - Batch yang data IWQ-nya sudah diisi sebelum kolom syaikh ada akan kembali *Belum lengkap* sampai foto syaikh diisi. Selama itu Ijazah Qiroah IWQ batch tersebut belum bisa diunduh.
    - Di kedua ijazah, cap Ruang Al-Fatihah dan nama Arab guru tercetak bersama tanda tangan, dan nama hari pada tanggal (mis. يوم الثلاثاء) dihitung otomatis.
    - Tanda tangan boleh berupa foto tinta gelap di kertas putih polos; latar kertasnya dihapus otomatis. PNG transparan juga bisa.
    - Tanggal terisi sendiri dengan tanggal sesi terakhir batch itu (atau tanggal mulai batch bila belum ada sesi), dan bisa diubah.

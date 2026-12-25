@@ -168,11 +168,11 @@ func TestIjazahGuruValidasi(t *testing.T) {
 	require.ErrorContains(t, svc.SimpanGuru(ctx, f.programID, 999, "iwq", guruLengkap(t), f.csID), "Batch tidak ditemukan")
 	require.ErrorContains(t, svc.SimpanGuru(ctx, 1, 0, "iwq", guruLengkap(t), f.csID), "program pendek")
 
-	// IWQ stays closed until the mujiz's own teacher is there too.
+	// IWQ stays closed until the syaikh's photo is there; the name is optional.
 	require.NoError(t, simpan(func(in *IjazahGuruInput) { in.NamaSyaikh, in.FotoSyaikh = "", nil }))
 	g, err := svc.GuruBatch(ctx, f.programID, 0)
 	require.NoError(t, err)
-	require.Equal(t, []string{"nama syaikh", "foto syaikh"}, g.Ijazah[1].Kurang)
+	require.Equal(t, []string{"foto syaikh"}, g.Ijazah[1].Kurang)
 
 	// The sample opens before the data is complete.
 	pdf, err := svc.Contoh(ctx, f.programID, 0, "iwq")

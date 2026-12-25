@@ -49,8 +49,8 @@ func contoh(t *testing.T) Data {
 	return Data{
 		NamaLengkap: "Muhammad Fatih", NamaIjazah: "Muhammad Fatih bin Abdullah", NamaArab: "مُحَمَّد فَاتِح بن عبد الله",
 		Foto: contohFoto(t, color.RGBA{150, 175, 200, 255}),
-		Guru: Guru{Nama: "Ustadz Abdullah bin Ahmad", NamaArab: "عبد الله بن أحمد الأنصاري", Foto: contohFoto(t, color.RGBA{170, 200, 170, 255}), TTD: contohTTD(t),
-			NamaSyaikh: "Ustadz Umar bin Hasan", FotoSyaikh: contohFoto(t, color.RGBA{205, 185, 160, 255})},
+		Guru: Guru{NamaArab: "عبد الله بن أحمد الأنصاري", Foto: contohFoto(t, color.RGBA{170, 200, 170, 255}), TTD: contohTTD(t),
+			FotoSyaikh: contohFoto(t, color.RGBA{205, 185, 160, 255})},
 		Tanggal: time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC),
 	}
 }

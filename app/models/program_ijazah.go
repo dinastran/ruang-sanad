@@ -86,7 +86,7 @@ type ProgramIjazahGuru struct {
 	TTDPath   string `json:"-"`
 	Tanggal   string `json:"tanggal"` // YYYY-MM-DD
 	UpdatedAt string `json:"-"`
-	// The mujiz's own teacher, printed beside them on IWQ only.
+	// The mujiz's own teacher: photo beside them on IWQ, name for admins only.
 	NamaSyaikh     string `json:"nama_syaikh"`
 	FotoSyaikhPath string `json:"-"`
 	// Filled by the service.
