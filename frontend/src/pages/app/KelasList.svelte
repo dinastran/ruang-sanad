@@ -3,6 +3,7 @@
 	import { fly } from "svelte/transition";
 	import AppLayout from "@layouts/AppLayout.svelte";
 	import GenderBadge from "@components/GenderBadge.svelte";
+	import KelasTabs from "@components/kelas/KelasTabs.svelte";
 	import type { User } from "@lib/types";
 	import { BookOpen, Users, Calendar, Clock, UserCheck, ArrowRight, Filter, Search, School, Power, Trash2, RotateCcw, PhoneCall } from "lucide-svelte";
 
@@ -201,7 +202,7 @@
 </script>
 
 <AppLayout {user} group="dashboard">
-	<div class="pt-8 pb-10 border-b border-neutral-200/80 dark:border-white/[0.04]">
+	<div class="pt-8 border-b border-neutral-200/80 dark:border-white/[0.04]">
 		<div class="max-w-6xl mx-auto px-4 sm:px-6">
 			<div class="flex items-center gap-2 text-sm text-neutral-500 dark:text-neutral-400 mb-4">
 				<a href="/app" use:inertia class="hover:text-brand-600 dark:hover:text-brand-400 transition-colors">Dashboard</a>
@@ -220,6 +221,7 @@
 					</p>
 				</div>
 			</div>
+			<div class="mt-6"><KelasTabs aktif="daftar" /></div>
 		</div>
 	</div>
 

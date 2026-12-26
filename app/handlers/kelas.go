@@ -152,17 +152,12 @@ func (h *KelasHandler) Show(c *fiber.Ctx) error {
 	})
 }
 
-// kelasListReturnURL only permits returning to the internal class list.
+// kelasListReturnURL only permits returning to the two tabs of the Kelas menu:
+// the class list and Per Guru.
 func kelasListReturnURL(c *fiber.Ctx) string {
-	returnTo := c.Query("return_to", "")
-	parsed, err := url.Parse(returnTo)
-	if err != nil || parsed.IsAbs() || parsed.Path != "/app/kelas" || parsed.Fragment != "" {
-		return "/app/kelas"
-	}
-	if parsed.RawQuery == "" {
-		return "/app/kelas"
-	}
-	return "/app/kelas?" + parsed.RawQuery
+	return localReturnURL(c, "/app/kelas", func(path string) bool {
+		return path == "/app/kelas" || path == "/app/kelas/per-guru"
+	})
 }
 
 func kelasDetailReturnURL(c *fiber.Ctx, id string) string {

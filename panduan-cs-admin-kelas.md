@@ -371,6 +371,15 @@ Gunakan filter ini jika ingin mencari Mahasantri berdasarkan penempatan kelas sa
 
 Jangan tertukar karena hasilnya dapat berbeda.
 
+### Jumlah Kelas dan Mahasantri per Guru
+
+Untuk Admin Kelas dan Super Admin: buka menu **Kelas**, lalu tab **Per Guru**.
+
+- Tabel menampilkan semua guru, jumlah kelas, dan jumlah Mahasantrinya. Klik judul kolom untuk mengurutkan.
+- Klik salah satu angka untuk melihat nama kelas dan nama Mahasantri guru itu. Klik nama kelas untuk membuka Detail Kelas.
+- Yang dihitung hanya kelas aktif. Mahasantri cuti ikut dihitung dan diberi tanda **Cuti**.
+- Jika ada Mahasantri yang masih tercatat di kelas nonaktif, muncul peringatan di atas tabel. Pindahkan mereka ke kelas lain, atau aktifkan lagi kelasnya.
+
 ## 19. Ringkasan Pembagian Tugas
 
 | Aktivitas | CS | Admin Kelas | Super Admin |

@@ -176,3 +176,9 @@ HAVING COUNT(*) > 1;
 SELECT * FROM santri
 WHERE status = 'aktif' AND kelas_id IS NULL AND jenis_kelamin = ?
 ORDER BY nama;
+
+-- name: ListSantriBerkelasRingkas :many
+-- Nama santri aktif/cuti di semua kelas, untuk daftar per guru.
+SELECT id, nama, status, kelas_id FROM santri
+WHERE kelas_id IS NOT NULL AND status IN ('aktif', 'cuti')
+ORDER BY nama COLLATE NOCASE, id;

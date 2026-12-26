@@ -279,6 +279,7 @@ func main() {
 		SantriStatus:                handlers.NewSantriStatusHandler(santriStatusService, sessionStore, inertiaService),
 		SantriAnalytics:             santriAnalyticsHandler,
 		Kelas:                       kelasHandler,
+		KelasPerGuru:                handlers.NewKelasPerGuruHandler(kelasService, sessionStore, inertiaService),
 		Master:                      masterHandler,
 		Import:                      importHandler,
 		Laporan:                     laporanHandler,

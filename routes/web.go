@@ -23,6 +23,7 @@ type Handlers struct {
 	SantriStatus                *handlers.SantriStatusHandler
 	SantriAnalytics             *handlers.SantriAnalyticsHandler
 	Kelas                       *handlers.KelasHandler
+	KelasPerGuru                *handlers.KelasPerGuruHandler
 	Master                      *handlers.MasterHandler
 	Import                      *handlers.ImportHandler
 	Laporan                     *handlers.LaporanHandler
@@ -403,6 +404,8 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 		protected.Post("/kelas/todo/kirim/:id/ulang", akRole, h.Todo.KirimUlang)
 		protected.Post("/kelas/todo/rapor/:sid/kirim", akRole, h.Todo.KirimRapor)
 	}
+	// Registered before /kelas/:id so "per-guru" is not read as a kelas id.
+	protected.Get("/kelas/per-guru", akRole, h.KelasPerGuru.Index)
 	protected.Get("/kelas/:id", akRole, h.Kelas.Show)
 	protected.Put("/kelas/:id/guru", akRole, h.Kelas.AssignGuru)
 	protected.Put("/kelas/:id/pertemuan-terakhir", akRole, h.Kelas.SetPertemuanTerakhir)

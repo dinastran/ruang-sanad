@@ -1196,3 +1196,38 @@ export interface LaporanKeuangan {
 	tidak_lanjut: LaporanSantri[];
 	opsi_angkatan: string[];
 }
+
+/** Tab "Per Guru" di menu Kelas (Go: models.KelasPerGuru). */
+export interface KelasPerGuruSantri {
+	id: number;
+	nama: string;
+	status: "aktif" | "cuti";
+}
+
+export interface KelasPerGuruKelas {
+	id: number;
+	judul: string;
+	jadwal: string;
+	angkatan: string;
+	jenis_kelamin: string;
+	guru_nama: string;
+	santri: KelasPerGuruSantri[];
+}
+
+export interface KelasPerGuruBaris {
+	/** 0 = kelas aktif yang belum punya guru. */
+	guru_id: number;
+	nama: string;
+	gelar: string;
+	is_aktif: boolean;
+	jumlah_kelas: number;
+	jumlah_santri: number;
+	jumlah_cuti: number;
+	kelas: KelasPerGuruKelas[];
+}
+
+export interface KelasPerGuru {
+	guru: KelasPerGuruBaris[];
+	/** Kelas nonaktif yang masih berisi santri; tidak masuk hitungan guru. */
+	kelas_nonaktif: KelasPerGuruKelas[];
+}
