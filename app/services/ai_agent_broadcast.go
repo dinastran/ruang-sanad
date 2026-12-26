@@ -490,7 +490,7 @@ func (s *AIAgentService) toolCekAudiensBroadcast(ctx context.Context, p *models.
 		return nil, aiErrBroadcast(err)
 	}
 	contoh := []map[string]any{}
-	for i, k := range pr.Contoh {
+	for i, k := range pr.Penerima {
 		if i >= 10 {
 			break
 		}
@@ -545,6 +545,10 @@ func (s *AIAgentService) toolLaporanBroadcast(ctx context.Context, p *models.AIP
 		return nil, aiErrBroadcast(err)
 	}
 	out := aiRingkasBroadcast(p, d.BroadcastRingkas)
+	if n := len(d.Filter.Kecuali); n > 0 {
+		// Raw phone numbers: only the count leaves the dashboard.
+		out["nomor_dihapus_manual"], d.Filter.Kecuali = n, nil
+	}
 	out["varian"], out["filter"], out["sertakan_stop"], out["kecualikan_hari"] = d.Varian, d.Filter, d.SertakanStop, d.KecualikanHari
 	if d.MediaNama != "" {
 		out["lampiran"] = map[string]any{"nama": d.MediaNama, "jenis": d.MediaJenis, "ukuran": d.MediaUkuran}
@@ -570,7 +574,7 @@ func (s *AIAgentService) toolLaporanBroadcast(ctx context.Context, p *models.AIP
 		if st == "semua" {
 			st = ""
 		}
-		list, total, err := s.bc.Penerima(ctx, id, st, hal)
+		list, total, err := s.bc.Penerima(ctx, id, st, "", hal)
 		if err != nil {
 			return nil, aiErrBroadcast(err)
 		}

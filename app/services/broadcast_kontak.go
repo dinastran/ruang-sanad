@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
-	"unicode"
 
 	"github.com/maulanashalihin/laju-go/app/models"
 	"github.com/maulanashalihin/laju-go/app/queries"
@@ -199,12 +198,8 @@ func (s *BroadcastService) IsiDaftarKontak(ctx context.Context, id int64, cari s
 	if err != nil {
 		return models.BroadcastKontakDaftar{}, nil, 0, err
 	}
-	cari = strings.TrimSpace(cari)
-	nomor := ""
-	if !strings.ContainsFunc(cari, unicode.IsLetter) {
-		nomor = strings.TrimLeft(hanyaAngka(cari), "0") // "0812" matches the stored "62812"
-	}
-	rows, total, err := s.q.ListBroadcastKontak(ctx, id, cari, nomor, kontakPerHalaman, (max(halaman, 1)-1)*kontakPerHalaman)
+	nama, nomor := kataCari(cari)
+	rows, total, err := s.q.ListBroadcastKontak(ctx, id, nama, nomor, kontakPerHalaman, (max(halaman, 1)-1)*kontakPerHalaman)
 	return toKontakDaftar(d), rows, total, err
 }
 

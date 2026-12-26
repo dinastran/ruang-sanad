@@ -82,23 +82,28 @@ func (q *Queries) UpsertBroadcastKontak(ctx context.Context, k BroadcastKontak) 
 	return err
 }
 
+// cariNamaNomor matches the nama or phone column; both empty = no condition.
+func cariNamaNomor(nama, nomor string, args *[]any) string {
+	cari := []string{}
+	if nama != "" {
+		cari = append(cari, `nama LIKE ? ESCAPE '\'`)
+		*args = append(*args, "%"+escapeLike(nama)+"%")
+	}
+	if nomor != "" {
+		cari = append(cari, `phone LIKE ?`)
+		*args = append(*args, "%"+nomor+"%")
+	}
+	if len(cari) == 0 {
+		return ""
+	}
+	return ` AND (` + strings.Join(cari, " OR ") + `)`
+}
+
 // ListBroadcastKontak searches by name (nama) or number (nomor, digits only);
 // both empty = everything.
 func (q *Queries) ListBroadcastKontak(ctx context.Context, daftarID int64, nama, nomor string, limit, offset int64) ([]models.BroadcastKontak, int64, error) {
 	args := []any{daftarID}
-	where := `WHERE daftar_id = ?`
-	cari := []string{}
-	if nama != "" {
-		cari = append(cari, `nama LIKE ? ESCAPE '\'`)
-		args = append(args, "%"+escapeLike(nama)+"%")
-	}
-	if nomor != "" {
-		cari = append(cari, `phone LIKE ?`)
-		args = append(args, "%"+nomor+"%")
-	}
-	if len(cari) > 0 {
-		where += ` AND (` + strings.Join(cari, " OR ") + `)`
-	}
+	where := `WHERE daftar_id = ?` + cariNamaNomor(nama, nomor, &args)
 	var total int64
 	if err := q.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM broadcast_kontak `+where, args...).Scan(&total); err != nil {
 		return nil, 0, err

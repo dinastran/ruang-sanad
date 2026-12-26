@@ -475,18 +475,22 @@ func (q *Queries) GetBroadcastPenerima(ctx context.Context, id int64) (Broadcast
 	return scanPenerima(q.db.QueryRowContext(ctx, `SELECT `+penerimaCols+` FROM broadcast_penerima WHERE id = ?`, id))
 }
 
-// ListBroadcastPenerima lists recipients of one broadcast, optionally by
-// status ("dibalas" = replied), in send order.
-func (q *Queries) ListBroadcastPenerima(ctx context.Context, broadcastID int64, status string, limit, offset int64) ([]BroadcastPenerima, int64, error) {
+// BroadcastPenerimaFilter narrows a recipient list; empty fields match all.
+// Status "dibalas" = replied. Nomor holds digits only.
+type BroadcastPenerimaFilter struct{ Status, Nama, Nomor string }
+
+// ListBroadcastPenerima lists recipients of one broadcast in send order.
+func (q *Queries) ListBroadcastPenerima(ctx context.Context, broadcastID int64, f BroadcastPenerimaFilter, limit, offset int64) ([]BroadcastPenerima, int64, error) {
 	where, args := `WHERE broadcast_id = ?`, []any{broadcastID}
-	switch status {
+	switch f.Status {
 	case "":
 	case "dibalas":
 		where += ` AND dibalas_at IS NOT NULL`
 	default:
 		where += ` AND status = ?`
-		args = append(args, status)
+		args = append(args, f.Status)
 	}
+	where += cariNamaNomor(f.Nama, f.Nomor, &args)
 	var total int64
 	if err := q.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM broadcast_penerima `+where, args...).Scan(&total); err != nil {
 		return nil, 0, err
@@ -670,6 +674,21 @@ func (q *Queries) ListBroadcastMacet(ctx context.Context, before time.Time) ([]B
 func (q *Queries) ResendBroadcastGagal(ctx context.Context, broadcastID int64, now time.Time) (int64, error) {
 	res, err := q.db.ExecContext(ctx, `UPDATE broadcast_penerima SET status = 'antre', kunci = '', alasan = 'dikirim ulang: ' || alasan, updated_at = ?
 		WHERE broadcast_id = ? AND status = 'gagal'`, now.UTC(), broadcastID)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// CancelBroadcastAntreNomor cancels the queued rows of the given phones only.
+func (q *Queries) CancelBroadcastAntreNomor(ctx context.Context, broadcastID int64, phones []string, alasan string, now time.Time) (int64, error) {
+	if len(phones) == 0 { // inStr adds no condition for an empty list
+		return 0, nil
+	}
+	args := []any{alasan, now.UTC(), broadcastID}
+	cond := inStr("phone", phones, &args)
+	res, err := q.db.ExecContext(ctx, `UPDATE broadcast_penerima SET status = 'dibatalkan', alasan = ?, updated_at = ?
+		WHERE broadcast_id = ? AND status = 'antre'`+cond, args...)
 	if err != nil {
 		return 0, err
 	}

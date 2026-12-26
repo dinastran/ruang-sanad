@@ -20,7 +20,9 @@ export interface SantriFilter { aktif: boolean; status: string[]; gender: string
 export interface PesertaFilter { aktif: boolean; program_ids: number[]; ijazah?: boolean; batch_id?: number }
 /** Imported contact lists; an empty daftar_ids is refused by the server. */
 export interface ImporFilter { aktif: boolean; daftar_ids: number[] }
-export interface BroadcastFilter { lead: LeadFilter; santri: SantriFilter; peserta: PesertaFilter; impor?: ImporFilter }
+export interface BroadcastFilter { lead: LeadFilter; santri: SantriFilter; peserta: PesertaFilter; impor?: ImporFilter;
+	/** Numbers removed by hand from this broadcast ("62..."). */
+	kecuali?: string[] }
 
 export interface KontakDaftar { id: number; nama: string; jumlah: number; pembuat: string; updated_at: string }
 export interface Kontak { id: number; phone: string; nama: string; program: string }
@@ -71,10 +73,22 @@ export interface Opsi { id: number; nama: string }
 export interface Referensi { sumber: Opsi[] | null; program: Opsi[] | null; program_pendek: Opsi[] | null; label: Opsi[] | null }
 export interface Optout { phone: string; sumber: string; alasan: string; created_at: string }
 
+/** One person in the preview, before the broadcast is scheduled. */
+export interface Kandidat { jenis: string; phone: string; nama: string; program: string }
+
 export interface Pratinjau {
 	total: number; per_jenis: Record<string, number> | null; dobel: number; optout: number; baru_dikirim: number;
 	tanpa_nomor: number; estimasi_hari: number; impor_belum_dikenal: number;
-	contoh: { jenis: string; phone: string; nama: string; program: string }[] | null;
+	penerima: Kandidat[] | null; dihapus: Kandidat[] | null; tak_terbaca: string[] | null;
+}
+
+/** Search by name, or by number however it is typed ("0812-34" finds "6281234..."). */
+export function cocokKandidat(k: Kandidat, cari: string): boolean {
+	const kata = cari.trim().toLowerCase();
+	if (!kata || k.nama.toLowerCase().includes(kata)) return true;
+	if (/\p{L}/u.test(kata)) return false;
+	const angka = kata.replace(/\D/g, "").replace(/^0/, "");
+	return angka !== "" && k.phone.includes(angka);
 }
 
 export const BROADCAST_STATUS: Record<string, string> = {
@@ -106,6 +120,7 @@ export function filterKosong(): Required<BroadcastFilter> {
 		santri: { aktif: false, status: ["aktif"], gender: "", tipe: [] },
 		peserta: { aktif: false, program_ids: [] },
 		impor: { aktif: false, daftar_ids: [] },
+		kecuali: [],
 	};
 }
 
@@ -129,5 +144,6 @@ export function rapikanFilter(f: BroadcastFilter | null | undefined): Required<B
 		santri: { ...d.santri, ...f.santri, status: f.santri?.status ?? [], tipe: f.santri?.tipe ?? [] },
 		peserta: { ...d.peserta, ...f.peserta, program_ids: f.peserta?.program_ids ?? [] },
 		impor: { aktif: f.impor?.aktif ?? false, daftar_ids: f.impor?.daftar_ids ?? [] },
+		kecuali: f.kecuali ?? [],
 	};
 }

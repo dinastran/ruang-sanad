@@ -246,11 +246,18 @@ type broadcastKumpulan struct {
 }
 
 // kumpulkan applies the filter, de-duplicates by phone (participant, then
-// santri, then lead, then imported contact), and drops numbers that opted out, leads that asked not
-// to be contacted, and numbers that got a broadcast in the last N days.
+// santri, then lead, then imported contact), and drops numbers a person removed
+// from this broadcast, numbers that opted out, leads that asked not to be
+// contacted, and numbers that got a broadcast in the last N days.
 func (s *BroadcastService) kumpulkan(ctx context.Context, q *queries.Querier, f models.BroadcastFilter, kecualikanHari int64, now time.Time) (broadcastKumpulan, error) {
 	var hasil broadcastKumpulan
 	hasil.info.PerJenis = map[string]int{"lead": 0, "santri": 0, "peserta": 0}
+	kecuali, err := rapikanKecuali(f.Kecuali)
+	if err != nil {
+		return hasil, err
+	}
+	dihapus, posisi := dihapusAwal(kecuali)
+	hasil.info.Dihapus = dihapus
 	semua := []models.BroadcastKandidat{}
 	if f.Peserta.Aktif {
 		if f.Peserta.Ijazah && s.appURL == "" {
@@ -316,11 +323,15 @@ func (s *BroadcastService) kumpulkan(ctx context.Context, q *queries.Querier, f 
 		if k.Jenis != "impor" { // imported numbers are normalized when saved
 			k.Phone = broadcastNomor(k.Phone)
 		}
+		i, hapus := posisi[k.Phone]
 		switch {
 		case k.Phone == "":
 			hasil.info.TanpaNomor++
 		case seen[k.Phone]:
 			hasil.info.Dobel++
+		case hapus:
+			seen[k.Phone] = true
+			dihapus[i] = k
 		case optout[k.Phone]:
 			seen[k.Phone] = true
 			hasil.info.Optout++
@@ -363,12 +374,9 @@ func (s *BroadcastService) Pratinjau(ctx context.Context, f models.BroadcastFilt
 	if set.BatasHarian > 0 {
 		h.info.EstimasiHari = int(math.Ceil(float64(h.info.Total) / float64(set.BatasHarian)))
 	}
-	h.info.Contoh = h.daftar
-	if len(h.info.Contoh) > 50 {
-		h.info.Contoh = h.info.Contoh[:50]
-	}
-	if h.info.Contoh == nil {
-		h.info.Contoh = []models.BroadcastKandidat{}
+	h.info.Penerima = h.daftar
+	if h.info.Penerima == nil {
+		h.info.Penerima = []models.BroadcastKandidat{}
 	}
 	return h.info, nil
 }
@@ -497,6 +505,11 @@ func (s *BroadcastService) siapkanInput(in models.BroadcastInput, adaMedia bool)
 	if err := cekLinkIjazah(varian, in.Filter); err != nil {
 		return b, err
 	}
+	kecuali, err := rapikanKecuali(in.Filter.Kecuali)
+	if err != nil {
+		return b, err
+	}
+	in.Filter.Kecuali = kecuali
 	if in.Filter.Impor.Aktif && !in.SertakanStop {
 		return b, errBroadcastImporStop
 	}
@@ -1043,12 +1056,15 @@ func (s *BroadcastService) Detail(ctx context.Context, id int64) (models.Broadca
 	return d, nil
 }
 
-func (s *BroadcastService) Penerima(ctx context.Context, id int64, status string, halaman int64) ([]models.BroadcastPenerima, int64, error) {
+// Penerima lists one page of the frozen recipients, by status and searched by
+// name or number.
+func (s *BroadcastService) Penerima(ctx context.Context, id int64, status, cari string, halaman int64) ([]models.BroadcastPenerima, int64, error) {
 	if halaman < 1 {
 		halaman = 1
 	}
 	const per = 50
-	rows, total, err := s.q.ListBroadcastPenerima(ctx, id, status, per, (halaman-1)*per)
+	nama, nomor := kataCari(cari)
+	rows, total, err := s.q.ListBroadcastPenerima(ctx, id, queries.BroadcastPenerimaFilter{Status: status, Nama: nama, Nomor: nomor}, per, (halaman-1)*per)
 	if err != nil {
 		return nil, 0, err
 	}

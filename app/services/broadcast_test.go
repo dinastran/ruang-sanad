@@ -107,7 +107,7 @@ func (f *bcFixture) buat(t *testing.T, in models.BroadcastInput) int64 {
 
 func (f *bcFixture) penerima(t *testing.T, id int64) []queries.BroadcastPenerima {
 	t.Helper()
-	rows, _, err := f.q.ListBroadcastPenerima(context.Background(), id, "", 100, 0)
+	rows, _, err := f.q.ListBroadcastPenerima(context.Background(), id, queries.BroadcastPenerimaFilter{}, 100, 0)
 	require.NoError(t, err)
 	return rows
 }
@@ -405,7 +405,7 @@ func TestBroadcastFilterTanggalLeadMasukDitulisDriver(t *testing.T) {
 		p, err := f.svc.Pratinjau(ctx, models.BroadcastFilter{Lead: models.BroadcastLeadFilter{Aktif: true, MasukDari: c.dari, MasukSampai: c.sampai}}, 0)
 		require.NoError(t, err)
 		got := []string{}
-		for _, k := range p.Contoh {
+		for _, k := range p.Penerima {
 			got = append(got, k.Phone)
 		}
 		require.Equal(t, c.mau, got, "%s s.d. %s", c.dari, c.sampai)
