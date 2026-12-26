@@ -724,6 +724,48 @@ func (q *Queries) ListSantri(ctx context.Context, arg ListSantriParams) ([]Santr
 	return items, nil
 }
 
+const listSantriBerkelasRingkas = `-- name: ListSantriBerkelasRingkas :many
+SELECT id, nama, status, kelas_id FROM santri
+WHERE kelas_id IS NOT NULL AND status IN ('aktif', 'cuti')
+ORDER BY nama COLLATE NOCASE, id
+`
+
+type ListSantriBerkelasRingkasRow struct {
+	ID      int64
+	Nama    string
+	Status  string
+	KelasID sql.NullInt64
+}
+
+// Nama santri aktif/cuti di semua kelas, untuk daftar per guru.
+func (q *Queries) ListSantriBerkelasRingkas(ctx context.Context) ([]ListSantriBerkelasRingkasRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSantriBerkelasRingkas)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSantriBerkelasRingkasRow
+	for rows.Next() {
+		var i ListSantriBerkelasRingkasRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Nama,
+			&i.Status,
+			&i.KelasID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSantriTanpaKelasByGender = `-- name: ListSantriTanpaKelasByGender :many
 SELECT id, id_mahasantri, kelas_kode, nama, jenis_kelamin, nominal, tanggal_daftar, angkatan, usia, domisili, fu, tanggal_vn, hasil_vn, masuk_grup, mulai_belajar, jumlah, level, jadwal, guru, jadwal_catatan, infaq_terakhir, keterangan_tidak_lanjut, tipe, frekuensi, is_lengkap, kelas_id, status, created_by, created_at, updated_at, no_wa, voice_note_url, keterangan_vn, email, pertemuan_awal, angkatan_kelas, status_alasan, cuti_mulai, cuti_selesai, status_alasan_kategori, rapor_opt_out, pengingat_opt_out FROM santri
 WHERE status = 'aktif' AND kelas_id IS NULL AND jenis_kelamin = ?
