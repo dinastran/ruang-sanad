@@ -28,7 +28,7 @@ Tab di menu Kelas: "Daftar Kelas" dan "Per Guru" (`/app/kelas/per-guru`). Halama
 ## Tampilan
 
 - Kolom: nomor, nama pengajar, jumlah kelas, jumlah mahasantri. Bisa cari nama guru dan urut menurut tiap kolom. Awalnya urut nama.
-- Kedua angka membuka panel yang sama: daftar kelas, dan di bawah tiap kelas nama mahasantrinya. Angka 0 tidak bisa diklik.
+- Kedua angka membuka panel yang sama: daftar kelas, dan di bawah tiap kelas nama mahasantrinya. Guru tanpa kelas tampil 0 dan angkanya tidak bisa diklik.
 - Nama kelas rapi disusun dari data kelas: "Private 1x · PT", lalu "Sabtu 08.30 · Angkatan 40 · Akhwat". Bagian yang kosong dilewati. Kelas dengan level campur menampilkan semua levelnya ("PT & TQ").
 - Nama kelas membuka Detail Kelas; tombol kembali di sana kembali ke tabel dengan panel guru yang sama masih terbuka.
 - Nama mahasantri membuka datanya.
