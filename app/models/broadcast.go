@@ -54,6 +54,8 @@ type BroadcastFilter struct {
 	Santri  BroadcastSantriFilter  `json:"santri"`
 	Peserta BroadcastPesertaFilter `json:"peserta"`
 	Impor   BroadcastImporFilter   `json:"impor,omitzero"`
+	// Kecuali: numbers (62…) a person removed from this broadcast's recipients.
+	Kecuali []string `json:"kecuali,omitempty"`
 }
 
 // BroadcastKandidat is one possible recipient before de-duplication.
@@ -84,8 +86,11 @@ type BroadcastInput struct {
 }
 
 type BroadcastPratinjau struct {
-	Total       int                 `json:"total"`
-	Contoh      []BroadcastKandidat `json:"contoh"`
+	Total    int                 `json:"total"`
+	Penerima []BroadcastKandidat `json:"penerima"`
+	// Dihapus: the filter's Kecuali numbers; Jenis is empty when the number does
+	// not match the filter.
+	Dihapus     []BroadcastKandidat `json:"dihapus"`
 	PerJenis    map[string]int      `json:"per_jenis"`
 	Dobel       int                 `json:"dobel"`
 	Optout      int                 `json:"optout"`

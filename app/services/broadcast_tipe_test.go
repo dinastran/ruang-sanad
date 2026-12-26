@@ -18,7 +18,7 @@ func TestBroadcastFilterTipeKelas(t *testing.T) {
 		p, err := f.svc.Pratinjau(ctx, models.BroadcastFilter{Santri: models.BroadcastSantriFilter{Aktif: true, Status: []string{"aktif"}, Tipe: tipe}}, 0)
 		require.NoError(t, err)
 		out := map[string]string{}
-		for _, k := range p.Contoh {
+		for _, k := range p.Penerima {
 			out[k.Nama] = k.Program
 		}
 		return out

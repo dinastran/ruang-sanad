@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"strconv"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/maulanashalihin/laju-go/app/models"
@@ -134,7 +135,8 @@ func (h *BroadcastHandler) Show(c *fiber.Ctx) error {
 	}
 	status := c.Query("status", "")
 	halaman, _ := strconv.ParseInt(c.Query("halaman", "1"), 10, 64)
-	penerima, total, err := h.bc.Penerima(c.UserContext(), id, status, halaman)
+	cari := c.Query("cari", "")
+	penerima, total, err := h.bc.Penerima(c.UserContext(), id, status, cari, halaman)
 	if err != nil {
 		return err
 	}
@@ -147,6 +149,7 @@ func (h *BroadcastHandler) Show(c *fiber.Ctx) error {
 	props["penerima"] = penerima
 	props["penerimaTotal"] = total
 	props["filterStatus"] = status
+	props["cari"] = cari
 	props["halaman"] = halaman
 	return h.inertiaService.Render(c, "app/BroadcastDetail", props)
 }
@@ -186,20 +189,77 @@ func (h *BroadcastHandler) Hapus(c *fiber.Ctx) error {
 	return h.done(c, nil, "Draf dihapus", broadcastPath)
 }
 
-// Pratinjau returns the recipient count and a sample for the filter (JSON).
+// Pratinjau returns the recipients for the filter (JSON). tempel holds pasted
+// numbers to remove; they come back in "dihapus" and are saved with the draft.
 func (h *BroadcastHandler) Pratinjau(c *fiber.Ctx) error {
 	var in struct {
 		Filter         models.BroadcastFilter `json:"filter"`
 		KecualikanHari int64                  `json:"kecualikan_hari"`
+		Tempel         string                 `json:"tempel"`
 	}
 	if err := c.BodyParser(&in); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "data tidak terbaca"})
 	}
+	nomor, gagal := services.BacaNomorTeks(in.Tempel)
+	in.Filter.Kecuali = append(in.Filter.Kecuali, nomor...)
 	res, err := h.bc.Pratinjau(c.UserContext(), in.Filter, in.KecualikanHari)
 	if err != nil {
 		return c.Status(fiber.StatusUnprocessableEntity).JSON(fiber.Map{"error": pesanError(err)})
 	}
-	return c.JSON(res)
+	return c.JSON(struct {
+		models.BroadcastPratinjau
+		TakTerbaca []string `json:"tak_terbaca"`
+	}{res, gagal})
+}
+
+// HapusPenerima removes queued recipients from a scheduled broadcast: one row
+// (nomor) or pasted numbers (tempel).
+func (h *BroadcastHandler) HapusPenerima(c *fiber.Ctx) error {
+	id, path, err := broadcastID(c)
+	if err != nil {
+		return h.done(c, err, "", path)
+	}
+	var in struct {
+		Nomor  string `json:"nomor"`
+		Tempel string `json:"tempel"`
+	}
+	if err := c.BodyParser(&in); err != nil {
+		return h.done(c, fmt.Errorf("%w: data tidak terbaca", services.ErrBroadcastInvalid), "", path)
+	}
+	nomor, gagal := services.BacaNomorTeks(in.Tempel)
+	if in.Nomor != "" {
+		nomor = append(nomor, in.Nomor)
+	}
+	if len(nomor) == 0 {
+		return h.done(c, fmt.Errorf("%w: tidak ada nomor yang terbaca", services.ErrBroadcastInvalid), "", path)
+	}
+	n, err := h.bc.HapusPenerima(c.UserContext(), id, nomor, userID(c))
+	if err != nil {
+		return h.done(c, err, "", path)
+	}
+	jenis := "success"
+	if n == 0 {
+		jenis = "error"
+	}
+	h.store.Flash(c, jenis, pesanHapusPenerima(n, len(nomor), gagal))
+	// Back, not path: keeps the search and status filter of the list open.
+	return h.inertiaService.Back(c, path)
+}
+
+func pesanHapusPenerima(dihapus int64, diminta int, gagal []string) string {
+	pesan := fmt.Sprintf("%d penerima dihapus dari antrean", dihapus)
+	if dihapus == 0 {
+		pesan = "Tidak ada yang dihapus: nomor ini tidak sedang antre (sudah diproses atau bukan penerima)"
+	} else if sisa := int64(diminta) - dihapus; sisa > 0 {
+		pesan += fmt.Sprintf("; %d nomor lain tidak sedang antre (sudah diproses atau bukan penerima)", sisa)
+	}
+	if len(gagal) > 0 {
+		pesan += "; tidak terbaca: " + strings.Join(gagal[:min(len(gagal), 5)], ", ")
+		if len(gagal) > 5 {
+			pesan += fmt.Sprintf(" dan %d lainnya", len(gagal)-5)
+		}
+	}
+	return pesan
 }
 
 func (h *BroadcastHandler) UnggahMedia(c *fiber.Ctx) error {

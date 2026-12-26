@@ -270,6 +270,12 @@ func (s *BroadcastService) UbahDrafAI(ctx context.Context, id int64, in models.B
 	if err := tolakImporAI(in.Filter); err != nil {
 		return err
 	}
+	// Numbers a person removed stay removed when the AI replaces the filter.
+	var filterLama models.BroadcastFilter
+	if err := json.Unmarshal([]byte(lama.Filter), &filterLama); err != nil {
+		return err
+	}
+	in.Filter.Kecuali = append(filterLama.Kecuali, in.Filter.Kecuali...)
 	if lama.RangkaianID.Valid {
 		if in.DeviceID != lama.DeviceID {
 			return broadcastInvalid("device rangkaian tidak bisa diubah per langkah")

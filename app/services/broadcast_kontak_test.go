@@ -280,7 +280,7 @@ func TestBroadcastKontakImporPenerima(t *testing.T) {
 	require.Equal(t, 2, p.Optout)
 	require.Equal(t, 2, p.ImporBelumDikenal, "nomor Lead sudah dikenal")
 	per := map[string]models.BroadcastKandidat{}
-	for _, k := range p.Contoh {
+	for _, k := range p.Penerima {
 		per[k.Phone] = k
 	}
 	require.Equal(t, "Santri", per["628111100003"].Nama)

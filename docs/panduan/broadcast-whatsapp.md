@@ -124,7 +124,8 @@ Hasil yang benar: `{"catatan":"bukan event pesan","ok":true}`. Bila hasilnya "ta
 
 1. Masuk sebagai CS atau super admin, lalu buka **CRM → Broadcast WhatsApp**. Kartu device harus tampil dengan label dari Langkah 2.
 2. Klik **Broadcast baru**, isi judul, pilih device, pilih penerima, tulis pesan, lalu **Simpan dan lanjut**. Draf belum mengirim apa pun.
-3. Klik **Cek penerima** untuk melihat jumlah dan contoh penerima. Ini hanya menghitung, tidak mengirim.
+3. Klik **Cek penerima** untuk melihat jumlah dan daftar lengkap penerima. Ini hanya menghitung, tidak mengirim.
+   Bila ada orang yang sudah dapat infonya dari CS, keluarkan dari daftar: cari nama atau nomornya lalu klik **Hapus**, atau tempel banyak nomor sekaligus di **Tempel nomor dari CS**. Nomor yang dikeluarkan tampil di **Dihapus manual** dan bisa dikembalikan. Klik **Simpan draf** sesudahnya. Ini hanya berlaku untuk broadcast itu, tidak untuk broadcast lain.
    Untuk lead, filter **Tanggal lead masuk / chat pertama** membatasi penerima ke lead yang pertama kali chat pada tanggal tertentu (WIB). Contoh: iklan tanggal 20 Desember, isi Dari dan Sampai dengan 20 Desember. Tombol cepat **Hari ini**, **Kemarin**, dan **7 hari terakhir** mengisi kedua tanggal. Filter ini bisa dipakai bersama **Chat terakhir dalam N hari**.
    Untuk santri, filter **Tipe kelas** membatasi penerima ke Reguler, Private, Semi Private, atau yang tipenya belum diisi. Kosong berarti semua. Isi `{program}` santri mengikuti tipenya, misalnya "Tahsin Private".
 4. Bila memakai lampiran, unggah filenya. Batasnya: gambar JPG atau PNG maksimal 5 MB, video MP4, atau file PDF, DOC, XLS, PPT, TXT, CSV, atau ZIP maksimal 16 MB.
@@ -132,6 +133,10 @@ Hasil yang benar: `{"catatan":"bukan event pesan","ok":true}`. Bila hasilnya "ta
 6. Pastikan pesan tes masuk ke HP kamu dan lampirannya terbuka.
 7. Bila webhook dari Langkah 5 dipasang, balas pesan tes itu dengan STOP dari HP kamu. Nomor kamu akan muncul di **Pengaturan → Nomor yang tidak menerima broadcast** dengan sumber "Balas STOP". Super admin lalu bisa klik **Izinkan lagi**.
 8. Hapus draf uji bila tidak dipakai. Jangan klik **Jadwalkan broadcast** saat uji, karena tombol itu mengirim ke semua penerima yang cocok.
+
+**Setelah dijadwalkan**, penerima yang masih **Antre** tetap bisa dihapus dari halaman broadcast, satu per satu atau dengan menempel nomor. Yang sudah terkirim tidak berubah, dan yang dihapus dari antrean tidak bisa dikembalikan. Di rangkaian follow-up, langkah berikutnya untuk orang itu ikut berhenti.
+
+Tombol **Jadwalkan** dan **Setujui** tidak aktif selama ada perubahan yang belum disimpan, karena yang dikirim adalah draf yang tersimpan.
 
 ## Langkah 8: Sesuaikan batas kirim (opsional)
 
@@ -173,7 +178,8 @@ Yang perlu diketahui tim:
 2. **Rangkaian follow-up.** Satu rangkaian berisi 2 sampai 8 langkah ke penerima yang sama, misalnya hari ke-0, ke-2, dan ke-5. Penerima ditentukan dari filter langkah 1 saat disetujui. Langkah berikutnya dikirim sekian hari setelah langkah sebelumnya benar-benar terkirim ke orang itu, dan berhenti untuk orang yang membalas, pindah tahap atau status lead, sudah closing, atau membalas STOP (sesuai pilihan di rangkaian). Satu klik **Setujui** di langkah mana pun menjadwalkan seluruh rangkaian; **Hapus rangkaian** menghapus semua langkah yang masih draf.
 3. **Yang tidak bisa dilakukan AI:** menyetujui broadcast, melanjutkan broadcast yang dijeda, mengirim ulang yang gagal, mengubah jeda, batas harian, jam kirim, atau teks STOP, dan mengeluarkan nomor dari daftar berhenti. AI boleh menjeda atau membatalkan broadcast yang sedang berjalan bila diminta.
 4. **Kirim tes lewat AI** hanya ke nomor tes milik pemilik token, yaitu nomor terakhir yang ia pakai di tombol **Kirim tes** dashboard, maksimal 10 kali per jam. Pemilik token perlu mengirim tes sekali dari dashboard supaya nomornya tersimpan.
-5. Semua pemanggilan tool tercatat di audit AI dengan nama token.
+5. **Nomor yang dihapus manual** di draf buatan AI tetap terhapus walaupun AI mengubah draf itu lagi. AI hanya melihat jumlahnya, bukan nomornya.
+6. Semua pemanggilan tool tercatat di audit AI dengan nama token.
 
 ## Perawatan rutin
 

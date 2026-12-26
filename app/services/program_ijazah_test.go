@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/maulanashalihin/laju-go/app/models"
+	"github.com/maulanashalihin/laju-go/app/queries"
 	"github.com/stretchr/testify/require"
 )
 
@@ -236,7 +237,7 @@ func TestIjazahLulusOtomatisDanBroadcastLink(t *testing.T) {
 	n, err := bc.Jadwalkan(ctx, draf, f.csID, false)
 	require.NoError(t, err)
 	require.Equal(t, 1, n)
-	rows, _, err := f.querier.ListBroadcastPenerima(ctx, draf, "", 10, 0)
+	rows, _, err := f.querier.ListBroadcastPenerima(ctx, draf, queries.BroadcastPenerimaFilter{}, 10, 0)
 	require.NoError(t, err)
 	require.Len(t, rows, 1)
 	require.Contains(t, rows[0].Isi, "https://dash.test/ijazah/"+x.Token)

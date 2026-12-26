@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"net/url"
 	"strings"
 	"time"
 
@@ -531,7 +532,7 @@ func (s *Store) Flash(c *fiber.Ctx, key string, value string) {
 	// Set flash cookie with short expiry (5 minutes)
 	c.Cookie(&fiber.Cookie{
 		Name:     "flash_" + key,
-		Value:    value,
+		Value:    url.QueryEscape(value), // a raw ";" would cut the message off
 		Path:     "/",
 		HTTPOnly: true,
 		Secure:   false,
@@ -544,6 +545,10 @@ func (s *Store) Flash(c *fiber.Ctx, key string, value string) {
 func (s *Store) GetFlash(c *fiber.Ctx, key string) string {
 	cookieName := "flash_" + key
 	value := c.Cookies(cookieName)
+
+	if v, err := url.QueryUnescape(value); err == nil {
+		value = v
+	}
 
 	if value != "" {
 		// Clear the flash cookie after reading (one-time use). The path must

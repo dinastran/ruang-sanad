@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -106,7 +107,7 @@ func (f *bcFixture) buat(t *testing.T, in models.BroadcastInput) int64 {
 
 func (f *bcFixture) penerima(t *testing.T, id int64) []queries.BroadcastPenerima {
 	t.Helper()
-	rows, _, err := f.q.ListBroadcastPenerima(context.Background(), id, "", 100, 0)
+	rows, _, err := f.q.ListBroadcastPenerima(context.Background(), id, queries.BroadcastPenerimaFilter{}, 100, 0)
 	require.NoError(t, err)
 	return rows
 }
@@ -371,4 +372,42 @@ func TestBroadcastFilterTanggalLeadMasuk(t *testing.T) {
 	require.ErrorIs(t, err, ErrBroadcastInvalid)
 	_, err = f.svc.Pratinjau(ctx, models.BroadcastFilter{Lead: models.BroadcastLeadFilter{Aktif: true, MasukDari: "20-12-2026"}}, 0)
 	require.ErrorIs(t, err, ErrBroadcastInvalid)
+}
+
+// Leads from the CS chat and the registration form are saved with a Go
+// time.Time, which the driver stores as "2026-12-20 03:00:00 +0000 UTC".
+// SQLite's datetime() cannot read that, so the date filter matched no lead.
+func TestBroadcastFilterTanggalLeadMasukDitulisDriver(t *testing.T) {
+	f := setupBroadcast(t)
+	ctx := context.Background()
+	for i, at := range []time.Time{
+		time.Date(2026, 12, 19, 23, 59, 59, 0, wib),
+		time.Date(2026, 12, 20, 0, 0, 0, 0, wib),
+		time.Date(2026, 12, 20, 23, 59, 59, 0, wib),
+		time.Date(2026, 12, 21, 0, 0, 0, 0, wib),
+	} {
+		phone := fmt.Sprintf("62810000000%d", i+1)
+		_, err := f.q.CreateLead(ctx, queries.CreateLeadParams{WaChatID: phone + "@s.whatsapp.net", Phone: phone, CreatedAt: at.UTC(), UpdatedAt: at.UTC()})
+		require.NoError(t, err)
+	}
+	var raw string
+	require.NoError(t, f.db.QueryRow(`SELECT CAST(created_at AS TEXT) FROM leads ORDER BY id LIMIT 1`).Scan(&raw))
+	require.Contains(t, raw, "+0000 UTC", "precondition: driver format")
+
+	for _, c := range []struct {
+		dari, sampai string
+		mau          []string
+	}{
+		{"2026-12-20", "2026-12-20", []string{"628100000002", "628100000003"}},
+		{"2026-12-20", "", []string{"628100000002", "628100000003", "628100000004"}},
+		{"", "2026-12-19", []string{"628100000001"}},
+	} {
+		p, err := f.svc.Pratinjau(ctx, models.BroadcastFilter{Lead: models.BroadcastLeadFilter{Aktif: true, MasukDari: c.dari, MasukSampai: c.sampai}}, 0)
+		require.NoError(t, err)
+		got := []string{}
+		for _, k := range p.Penerima {
+			got = append(got, k.Phone)
+		}
+		require.Equal(t, c.mau, got, "%s s.d. %s", c.dari, c.sampai)
+	}
 }
