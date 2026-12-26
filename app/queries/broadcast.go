@@ -77,14 +77,15 @@ func (q *Queries) BroadcastKandidatLead(ctx context.Context, f models.BroadcastL
 		where += ` AND l.last_inbound_at >= ?`
 		args = append(args, chatSejak.UTC())
 	}
-	// datetime() normalises created_at (CURRENT_TIMESTAMP text or a Go time
-	// with offset) to UTC "YYYY-MM-DD HH:MM:SS" so the day bounds are exact.
+	// created_at is UTC text: "YYYY-MM-DD HH:MM:SS" from CURRENT_TIMESTAMP, or
+	// "YYYY-MM-DD HH:MM:SS +0000 UTC" when the driver wrote it. datetime()
+	// returns NULL for the second form, so only the first 19 characters are read.
 	if !masukDari.IsZero() {
-		where += ` AND datetime(l.created_at) >= ?`
+		where += ` AND datetime(substr(l.created_at, 1, 19)) >= ?`
 		args = append(args, masukDari.UTC().Format(time.DateTime))
 	}
 	if !masukSebelum.IsZero() {
-		where += ` AND datetime(l.created_at) < ?`
+		where += ` AND datetime(substr(l.created_at, 1, 19)) < ?`
 		args = append(args, masukSebelum.UTC().Format(time.DateTime))
 	}
 	rows, err := q.db.QueryContext(ctx, `SELECT l.id, CASE WHEN TRIM(l.phone) != '' THEN l.phone ELSE l.wa_chat_id END,
