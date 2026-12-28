@@ -460,21 +460,27 @@ func (h *SantriHandler) PerluDilengkapi(c *fiber.Ctx) error {
 	})
 }
 
+// PindahKelas answers an Inertia visit, so rejections go back with a flash
+// message; a JSON body would show up as a raw error overlay.
 func (h *SantriHandler) PindahKelas(c *fiber.Ctx) error {
 	santriID, err := strconv.ParseInt(c.Params("id"), 10, 64)
 	if err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "ID tidak valid"})
+		h.store.Flash(c, "error", "Santri tidak ditemukan")
+		return h.inertiaService.Back(c, "/app/santri")
 	}
+	fallback := "/app/santri/" + c.Params("id")
 
 	var req struct {
 		KelasTujuanID int64 `json:"kelas_tujuan_id"`
 	}
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Data tidak valid"})
+	if err := c.BodyParser(&req); err != nil || req.KelasTujuanID <= 0 {
+		h.store.Flash(c, "error", "Pilih kelas tujuan")
+		return h.inertiaService.Back(c, fallback)
 	}
 
 	if err := h.santriService.PindahkanKelas(santriID, req.KelasTujuanID); err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+		h.store.Flash(c, "error", err.Error())
+		return h.inertiaService.Back(c, fallback)
 	}
 
 	h.store.Flash(c, "success", "Santri berhasil dipindahkan")

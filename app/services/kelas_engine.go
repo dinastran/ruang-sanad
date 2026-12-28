@@ -321,12 +321,21 @@ func (s *KelasEngineService) assignKeKelas(ctx context.Context, kunciKelas, kela
 	return id, nil
 }
 
+// PindahkanSantri puts a santri into the class Admin Kelas picked. The limit is
+// that class's kapasitas, also above kelasBerjalanMaks: that one only governs
+// what is offered to new closings automatically.
 func (s *KelasEngineService) PindahkanSantri(ctx context.Context, santriID, kelasTujuanID int64) error {
 	santri, err := s.querier.GetSantriByID(ctx, santriID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return errors.New("santri tidak ditemukan")
+	}
 	if err != nil {
 		return err
 	}
 	kelasTujuan, err := s.querier.GetKelasByID(ctx, kelasTujuanID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return errors.New("kelas tujuan tidak ditemukan")
+	}
 	if err != nil {
 		return err
 	}
@@ -336,32 +345,14 @@ func (s *KelasEngineService) PindahkanSantri(ctx context.Context, santriID, kela
 	if santri.JenisKelamin != kelasTujuan.JenisKelamin {
 		return errors.New("jenis kelamin santri tidak sesuai dengan kelas tujuan")
 	}
-	if kelasTujuan.JumlahSantri >= kelasTujuan.Kapasitas && (!santri.KelasID.Valid || santri.KelasID.Int64 != kelasTujuanID) {
-		return fmt.Errorf("kelas tujuan sudah penuh (kapasitas %d)", kelasTujuan.Kapasitas)
+	sudahDiKelas := santri.KelasID.Valid && santri.KelasID.Int64 == kelasTujuanID
+	if kelasTujuan.JumlahSantri >= kelasTujuan.Kapasitas && !sudahDiKelas {
+		return fmt.Errorf("kelas tujuan sudah penuh (kapasitas %d); naikkan kapasitasnya di Detail Kelas bila guru menyanggupi", kelasTujuan.Kapasitas)
 	}
 
-	sudahDiKelas := santri.KelasID.Valid && santri.KelasID.Int64 == kelasTujuanID
 	levelSantri := kelasTujuan.Level
-	campur := bisaLevelCampur(kelasTujuan.Tipe, kelasTujuan.Level, santri.Level)
-	if santri.Level != kelasTujuan.Level && campur {
+	if bisaLevelCampur(kelasTujuan.Tipe, kelasTujuan.Level, santri.Level) {
 		levelSantri = santri.Level
-	}
-	// A class holding (or about to hold) more than one level is capped at
-	// kelasBerjalanMaks, whatever the joining santri's level.
-	if campur && !sudahDiKelas {
-		komposisi, err := komposisiLevelKelas(ctx, s.querier, kelasTujuanID)
-		if err != nil {
-			return err
-		}
-		levelSetelah := map[string]bool{levelSantri: true}
-		var terisi int64
-		for _, k := range komposisi {
-			levelSetelah[k.Level] = true
-			terisi += k.Jumlah
-		}
-		if len(levelSetelah) > 1 && terisi >= kelasBerjalanMaks {
-			return fmt.Errorf("kelas campur level sudah maksimal %d santri", kelasBerjalanMaks)
-		}
 	}
 
 	kelasKode := santri.KelasKode

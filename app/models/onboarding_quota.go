@@ -39,7 +39,7 @@ type OnboardingQuotaClass struct {
 	IsActive            bool   `json:"is_active"`
 	VacancyText         string `json:"vacancy_text"`
 	// Berjalan: the class already holds meetings; new santri join it while it
-	// has at most 10 santri, without a quota target.
+	// stays within its kapasitas, without a quota target.
 	Berjalan bool `json:"berjalan"`
 }
 

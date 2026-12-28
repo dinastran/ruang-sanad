@@ -137,14 +137,22 @@ func TestPindahkanSantri_PrivateTidakCampur(t *testing.T) {
 	require.Equal(t, "I", f.santriRow(t, sid).Level)
 }
 
-func TestPindahkanSantri_LevelCampurPenuhSepuluh(t *testing.T) {
+// Admin Kelas picks the class, so the class's own kapasitas is the limit. The
+// limit of 10 only governs what is offered to new closings automatically.
+func TestPindahkanSantri_LevelCampurIkutKapasitasKelas(t *testing.T) {
 	f := setupLevelCampur(t)
 	kelasID := f.kelas(t, "Reguler", "R1X", "II", 10, "II")
-	sid := f.santriBaru(t, "I")
 
-	err := f.pindah(t, sid, kelasID)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "maksimal 10")
+	for terisi := 10; terisi < 15; terisi++ {
+		require.NoError(t, f.pindah(t, f.santriBaru(t, "I"), kelasID), "santri ke-%d", terisi+1)
+	}
+	ditolak := f.santriBaru(t, "I")
+	require.ErrorContains(t, f.pindah(t, ditolak, kelasID), "sudah penuh (kapasitas 15)")
+	require.False(t, f.santriRow(t, ditolak).KelasID.Valid)
+
+	require.NoError(t, NewKelasService(f.querier).SetKapasitas(kelasID, 16))
+	require.NoError(t, f.pindah(t, ditolak, kelasID))
+	require.Equal(t, "I", f.santriRow(t, ditolak).Level)
 }
 
 func TestPindahkanSantri_LevelSamaTidakAktifkanMateriIndividual(t *testing.T) {
@@ -335,14 +343,15 @@ func TestGantiLevelKelas_KelasCampurKeLevelLuarDitolak(t *testing.T) {
 	require.Equal(t, "I", level)
 }
 
-func TestPindahkanSantri_KelasCampurSepuluhTolakLevelSama(t *testing.T) {
+func TestTambahSantri_KelasCampurSepuluhIkutKapasitas(t *testing.T) {
 	f := setupLevelCampur(t)
 	kelasID := f.kelas(t, "Reguler", "R1X", "II", 5, "II")
 	for i := 0; i < 5; i++ {
 		f.santri(t, "I", sql.NullInt64{Int64: kelasID, Valid: true}, "R1X")
 	}
 	sid := f.santriBaru(t, "II")
-	require.ErrorContains(t, f.pindah(t, sid, kelasID), "maksimal 10")
+	require.NoError(t, f.perubahan().TambahSantri(kelasID, sid))
+	require.Equal(t, kelasID, f.santriRow(t, sid).KelasID.Int64)
 }
 
 func TestRiayah_LevelSantriBukanLevelKelas(t *testing.T) {

@@ -16,6 +16,8 @@ import (
 // than kelasBerjalanMaks santri. Running classes that share gender, days and
 // start time form one offered slot (jadwal_penawaran, sumber kelas_berjalan);
 // the CS AI sees only the slot, Admin Kelas picks the class at onboarding.
+// kelasBerjalanMaks limits what is offered and suggested, not Admin Kelas: a
+// santri they place themselves is limited by the class's kapasitas.
 const (
 	kelasBerjalanMaks       = 10
 	kelasBerjalanTahanHari  = 30 // a paid, unplaced santri holds a seat this long
