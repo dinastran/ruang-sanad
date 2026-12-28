@@ -44,7 +44,7 @@
 
 	let hasFilters = $derived(
 		(filters.status !== "" && filters.status !== "open") ||
-			!!(filters.stage || filters.label || filters.mine || filters.review || filters.q || filters.from || filters.to || filters.date_field || filters.reached_stage || filters.lost_reason || filters.sumber || filters.program),
+			!!(filters.stage || filters.label || filters.mine || filters.review || filters.q || filters.from || filters.to || filters.date_field || filters.reached_stage || filters.lost_reason || filters.sumber || filters.program || filters.penanganan || filters.tahap_admin),
 	);
 	let view = $state<"list" | "kanban">(readView());
 	// Program chips: only shown once a short program exists besides Reguler.

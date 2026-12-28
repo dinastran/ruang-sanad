@@ -31,6 +31,10 @@ export interface Filters {
 	lost_reason?: string;
 	/** Lead source id, or "none" for leads without a source. */
 	sumber?: string;
+	/** Who handled the lead, from the Analisis CRM report (PENANGANAN_LABELS). */
+	penanganan?: string;
+	/** Lead stage when an admin first wrote. */
+	tahap_admin?: string;
 	/** CRM program id (Tahsin Reguler, short programs); 0 = all. */
 	program?: number;
 }

@@ -14,13 +14,14 @@
  import FollowupPanel from "@components/lead-dashboard/FollowupPanel.svelte";
  import ReasonBars from "@components/lead-dashboard/ReasonBars.svelte";
  import SourcePerformance from "@components/lead-dashboard/SourcePerformance.svelte";
- import { panel, shortDate, type Dashboard } from "@components/lead-dashboard/types";
+ import ClosingPenanganan from "@components/lead-dashboard/ClosingPenanganan.svelte";
+ import { panel, shortDate, type ClosingPenanganan as Penanganan, type Dashboard } from "@components/lead-dashboard/types";
 
  interface CAPI {
   enabled: boolean; test_mode: boolean; counts: Record<string, number>;
   sources_without_url: number; has_default_url: boolean;
  }
- interface Props { user?: User; dashboard: Dashboard; ads?: MetaAdsReport; capi?: CAPI; ads_error?: string; capi_error?: string }
+ interface Props { user?: User; dashboard: Dashboard; penanganan: Penanganan; ads?: MetaAdsReport; capi?: CAPI; ads_error?: string; capi_error?: string }
  let props: Props = $props();
  let d = $derived(props.dashboard);
  let canApproveFollowup = $derived(props.user?.role === "cs" || props.user?.role === "super_admin");
@@ -125,6 +126,8 @@
      <FollowupPanel {d} {canApproveFollowup} />
     </div>
    </div>
+
+   <ClosingPenanganan data={props.penanganan} onselect={openLeads} />
 
    <SourcePerformance sources={d.sources ?? []} onselect={(sumber) => openLeads({ sumber })} />
 

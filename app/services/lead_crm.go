@@ -160,6 +160,9 @@ func (s *LeadService) List(ctx context.Context, p models.LeadListParams) (*model
 	if t, ok := wibDayStart(p.To); ok {
 		f.CreatedTo = t.AddDate(0, 0, 1)
 	}
+	if err := s.applyPenanganan(ctx, &f, p); err != nil {
+		return nil, err
+	}
 	counts, err := s.querier.CountLeadsByColumn(ctx, f)
 	if err != nil {
 		return nil, err
