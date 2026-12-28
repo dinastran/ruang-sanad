@@ -32,6 +32,17 @@ export const LOST_REASON_LABELS: Record<string, string> = {
 	lainnya: "Lainnya",
 };
 
+/** Lead list filter `penanganan`: a figure in "Closing: CS AI vs Admin". */
+export const PENANGANAN_LABELS: Record<string, string> = {
+	ai: "Closing full CS AI",
+	admin_sapa: "Closing dibantu admin, menyapa ulang",
+	admin_balas: "Closing dibantu admin, ikut membalas",
+	form: "Closing lewat form",
+	tanpa_ai: "Closing tanpa chat CS AI",
+	dilayani_ai: "Dilayani CS AI",
+	dibantu_admin: "Dilayani CS AI lalu dimasuki admin",
+};
+
 export const SENDER_LABELS: Record<string, string> = {
 	lead: "Calon santri",
 	ai: "CS AI",

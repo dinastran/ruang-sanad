@@ -78,8 +78,10 @@ func (h *LeadLaporanHandler) Dashboard(c *fiber.Ctx) error {
  if err != nil {
   return c.Status(fiber.StatusBadRequest).SendString(err.Error())
  }
+ penanganan, err := h.leads.ClosingPenanganan(c.UserContext(), dashboard.From, dashboard.To)
+ if err != nil { return err }
  role := roleOf(c)
- props := fiber.Map{"user": sessionUser(sess), "dashboard": dashboard, "can_edit_priority": canEditPriority(role)}
+ props := fiber.Map{"user": sessionUser(sess), "dashboard": dashboard, "penanganan": penanganan, "can_edit_priority": canEditPriority(role)}
  if h.ads != nil && (role == "cs" || role == "super_admin") {
   if report, err := h.ads.Report(c.UserContext(), dashboard.From, dashboard.To); err == nil {
    props["ads"] = report

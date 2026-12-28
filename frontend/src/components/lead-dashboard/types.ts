@@ -6,6 +6,14 @@ export interface Report {
 	median_hours_to_won: number; followup_sent: number; followup_won: number;
 }
 export interface SourceStat { id: number; nama: string; leads: number; won: number; open: number }
+/** Closings by who handled the lead before the transfer proof (Go: LeadClosingPenanganan). */
+export interface ClosingPenanganan {
+	closing: number; ai: number; admin_sapa: number; admin_balas: number; form: number; tanpa_ai: number;
+	/** Leads of any status: the denominators of the two closing rates. */
+	dilayani_ai: number; dibantu_admin: number;
+	program: { id: number; nama: string; dilayani: number; closing: number }[];
+	tahap: { stage: string; dimasuki: number; closing: number }[];
+}
 export interface Day { day: string; leads: number; closing: number }
 export interface Priority {
 	id: number; name: string; stage: string; reason: string; activity_at: string;

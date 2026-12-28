@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { inertia } from "@inertiajs/svelte";
-	import { STAGE_LABELS, STATUS_LABELS, LOST_REASON_LABELS, type LeadLabel } from "@lib/leads";
+	import { STAGE_LABELS, STATUS_LABELS, LOST_REASON_LABELS, PENANGANAN_LABELS, type LeadLabel } from "@lib/leads";
 	import { Search, SlidersHorizontal, X } from "lucide-svelte";
 	import type { FilterChange, Filters, SourceOption } from "./types";
 
@@ -33,6 +33,8 @@
 		if (filters.review) out.push({ label: "Perlu dicek", clear: { review: false } });
 		if (filters.sumber) out.push({ label: `Sumber: ${filters.sumber === "none" ? "Tanpa sumber" : (sources.find((s) => String(s.id) === filters.sumber)?.nama ?? filters.sumber)}`, clear: { sumber: "" } });
 		if (filters.lost_reason) out.push({ label: `Alasan lost: ${LOST_REASON_LABELS[filters.lost_reason] ?? filters.lost_reason.replaceAll("_", " ")}`, clear: { lost_reason: "" } });
+		if (filters.penanganan) out.push({ label: PENANGANAN_LABELS[filters.penanganan] ?? filters.penanganan, clear: { penanganan: "" } });
+		if (filters.tahap_admin) out.push({ label: `Tahap saat admin masuk: ${STAGE_LABELS[filters.tahap_admin] ?? filters.tahap_admin}`, clear: { tahap_admin: "" } });
 		if (filters.q) out.push({ label: `“${filters.q}”`, clear: { q: "" } });
 		if (filters.from || filters.to) {
 			const what = filters.date_field === "converted" ? "Closing" : "Masuk";

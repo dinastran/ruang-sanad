@@ -42,9 +42,9 @@
 - Kelompok: `ai`, `admin_sapa`, `admin_balas`, `form`, `tanpa_ai`
 - `LeadClosingPenanganan{Closing, AI, AdminSapa, AdminBalas, Form, TanpaAI, DilayaniAI, DibantuAdmin int64; Program []{ID, Nama, Dilayani, Closing}; Tahap []{Stage, Dimasuki, Closing}}` dengan json snake_case
 
-- [ ] Tes gagal dulu, satu kasus per baris: tiap kelompok; admin setelah bukti; admin sedetik dengan bukti; bukti kosong memakai gambar terakhir; follow-up otomatis tetap `ai`; admin menjawab handoff = `admin_balas`; lead dibuka lagi; transkrip terhapus; closing tanpa pesan; spam.
-- [ ] Tes ringkasan: jumlah lima kelompok = `Closing`; `DilayaniAI` mencakup lead yang dimasuki admin; closing manual tidak masuk angka admin; per program; per tahap; periode kosong memberi slice kosong.
-- [ ] Implementasi sampai `go test ./app/services -run LeadPenanganan` lulus. Commit.
+- [x] Tes gagal dulu, satu kasus per baris: tiap kelompok; admin setelah bukti; admin sedetik dengan bukti; bukti kosong memakai gambar terakhir; follow-up otomatis tetap `ai`; admin menjawab handoff = `admin_balas`; lead dibuka lagi; transkrip terhapus; closing tanpa pesan; spam.
+- [x] Tes ringkasan: jumlah lima kelompok = `Closing`; `DilayaniAI` mencakup lead yang dimasuki admin; closing manual tidak masuk angka admin; per program; per tahap; periode kosong memberi slice kosong.
+- [x] Implementasi sampai `go test ./app/services -run LeadPenanganan` lulus. Commit.
 
 ### Task 2: Filter Daftar lead
 
@@ -56,8 +56,8 @@
 - Consumes: `leadPenanganan`
 - Produces: query `penanganan` = lima kelompok, `dilayani_ai`, atau `dibantu_admin`; query `tahap_admin` = tahap lead. `LeadListFilter.OnlyIDs []int64` (nil = tidak dipakai, kosong = tidak ada hasil).
 
-- [ ] Tes gagal dulu: untuk setiap angka ringkasan, `List(...).Total` sama; nilai tak dikenal diabaikan; halaman kedua tetap tersaring.
-- [ ] Implementasi, tes lulus. Commit.
+- [x] Tes gagal dulu: untuk setiap angka ringkasan, `List(...).Total` sama; nilai tak dikenal diabaikan; halaman kedua tetap tersaring.
+- [x] Implementasi, tes lulus. Commit.
 
 ### Task 3: Tampilan
 
@@ -66,9 +66,9 @@
 - Create: `frontend/src/components/lead-dashboard/ClosingPenanganan.svelte`
 - Test: tes handler untuk prop bila fixture yang ada mendukung
 
-- [ ] Bangun bagian "Closing: CS AI vs Admin" tepat di atas Sumber lead, dan chip filter di Daftar lead.
-- [ ] `npm run build` lulus; cek di browser desktop, HP, gelap, periode kosong, dan klik angka membuka daftar dengan jumlah yang sama. Commit.
+- [x] Bangun bagian "Closing: CS AI vs Admin" tepat di atas Sumber lead, dan chip filter di Daftar lead.
+- [x] `npm run build` lulus; cek di browser desktop, HP, gelap, periode kosong, dan klik angka membuka daftar dengan jumlah yang sama. Commit.
 
 ### Task 4: Pemeriksaan akhir
 
-- [ ] `go vet`, seluruh tes Go, build frontend, ukur waktu hitung dengan data sebesar produksi, tinjau diff, push.
+- [x] `go vet`, seluruh tes Go, build frontend, ukur waktu hitung dengan data sebesar produksi, tinjau diff, push.
