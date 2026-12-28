@@ -336,10 +336,10 @@
 		{#if j.sumber === "kelas_berjalan"}
 			{#if j.kelas?.length}
 				<details class="mt-2 text-xs">
-					<summary class="cursor-pointer text-neutral-600 dark:text-neutral-400">{j.kelas.length} kelas · maks 10 santri per kelas</summary>
+					<summary class="cursor-pointer text-neutral-600 dark:text-neutral-400">{j.kelas.length} kelas · ditawarkan sampai 10 santri per kelas</summary>
 					<ul class="mt-1.5 space-y-1">
 						{#each j.kelas as k (k.kelas_id)}
-							<li class="flex justify-between gap-2"><a class="truncate text-brand-700 hover:underline dark:text-brand-300" href="/app/kelas/{k.kelas_id}">{k.nama}</a><span class="shrink-0 tabular-nums text-neutral-500">Level {k.level} · {k.terisi}/10{k.sisa === 0 ? " · penuh" : ""}</span></li>
+							<li class="flex justify-between gap-2"><a class="truncate text-brand-700 hover:underline dark:text-brand-300" href="/app/kelas/{k.kelas_id}">{k.nama}</a><span class="shrink-0 tabular-nums text-neutral-500">Level {k.level} · {k.sisa === 0 ? `${k.terisi} santri · tidak ditawarkan` : `${k.terisi}/10`}</span></li>
 						{/each}
 					</ul>
 				</details>
@@ -421,7 +421,7 @@
 	<div class="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-5">
 		<div>
 			<h1 class="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white tracking-tight">Jadwal Penawaran</h1>
-			<p class="mt-1 max-w-3xl text-sm text-neutral-600 dark:text-neutral-400">Jadwal yang ditawarkan CS AI ke calon santri, terpisah untuk ikhwan dan akhwat. Kursi terhitung terisi saat pembayaran diverifikasi, saat santri diinput manual dengan memilih jadwal ini di Form Tambah Santri, atau lewat <strong>Koreksi kursi</strong> untuk closing di luar sistem. Jadwal penuh atau ditutup tidak ditawarkan. Jadwal <strong>Kelas berjalan</strong> dibuat otomatis dari kelas Reguler level I/II yang sudah berjalan (maks 10 santri per kelas, level campur) dan ditawarkan lebih dulu agar santri baru bisa mulai kelas dalam H+7.</p>
+			<p class="mt-1 max-w-3xl text-sm text-neutral-600 dark:text-neutral-400">Jadwal yang ditawarkan CS AI ke calon santri, terpisah untuk ikhwan dan akhwat. Kursi terhitung terisi saat pembayaran diverifikasi, saat santri diinput manual dengan memilih jadwal ini di Form Tambah Santri, atau lewat <strong>Koreksi kursi</strong> untuk closing di luar sistem. Jadwal penuh atau ditutup tidak ditawarkan. Jadwal <strong>Kelas berjalan</strong> dibuat otomatis dari kelas Reguler level I/II yang sudah berjalan (ditawarkan sampai 10 santri per kelas, level campur) dan ditawarkan lebih dulu agar santri baru bisa mulai kelas dalam H+7.</p>
 		</div>
 		{#if props.flash?.success}<div class="rounded-xl border border-success/20 bg-success/10 px-4 py-3 text-sm font-medium text-success">{props.flash.success}</div>{/if}
 		{#if props.flash?.error}<div class="rounded-xl border border-error/20 bg-error/10 px-4 py-3 text-sm font-medium text-error">{props.flash.error}</div>{/if}

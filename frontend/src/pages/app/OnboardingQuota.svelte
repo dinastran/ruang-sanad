@@ -112,7 +112,7 @@
        <div class="rounded-lg bg-neutral-50 p-2 dark:bg-white/5"><p class="text-lg font-semibold tabular-nums">{c.kapasitas}</p><p class="text-neutral-500">Maks.</p></div>
       </div>
       <p class="flex items-center gap-1 text-xs text-neutral-500"><CalendarClock size={13}/> Kandidat pertama {date(c.first_candidate_at)} · {c.kandidat_aktif} kasus aktif</p>
-      {#if c.berjalan}<p class="text-xs font-medium {c.jumlah_santri>10?'text-amber-700 dark:text-amber-300':'text-emerald-700 dark:text-emerald-300'}">Kelas sudah berjalan: santri baru langsung bergabung tanpa target kuota, selama kelas berisi maks 10 santri ({c.jumlah_santri}/10).</p>
+      {#if c.berjalan}<p class="text-xs font-medium {c.jumlah_santri>=10?'text-amber-700 dark:text-amber-300':'text-emerald-700 dark:text-emerald-300'}">Kelas sudah berjalan: santri baru langsung bergabung tanpa target kuota ({c.jumlah_santri}/{c.kapasitas}).{#if c.jumlah_santri>=10}{" "}Sudah 10 santri atau lebih, jadi tidak ditawarkan otomatis ke closingan baru.{/if}</p>
       {:else if !c.target_kuota}<p class="text-xs font-medium text-amber-700 dark:text-amber-300">Target kuota belum ditentukan oleh Super Admin. Saran awal: {c.suggested_target}.</p>
       {:else if c.kekurangan>0}<p class="text-xs font-medium text-amber-700 dark:text-amber-300">Kurang {c.kekurangan} dari target operasional.</p>
       {:else}<p class="text-xs font-medium text-emerald-700 dark:text-emerald-300">Target kuota terpenuhi.</p>{/if}
@@ -123,7 +123,7 @@
            {#if !c.is_active}<p>Kelas belum aktif</p>{/if}
            {#if !c.guru_confirmed}<p>Guru belum ditetapkan</p>{/if}
            {#if !c.jadwal_confirmed}<p>Jadwal belum tersedia</p>{/if}
-           {#if c.berjalan}{#if c.jumlah_santri>10}<p>Kelas berjalan sudah {c.jumlah_santri} santri (maks 10)</p>{/if}
+           {#if c.berjalan}{#if c.jumlah_santri>c.kapasitas}<p>Kelas berisi {c.jumlah_santri} santri, melebihi kapasitas {c.kapasitas}</p>{/if}
            {:else if !c.target_kuota}<p>Target kuota belum diatur</p>
            {:else if c.kekurangan>0 && !c.exception_approved}<p>Kuota kurang {c.kekurangan} dan belum ada exception</p>{/if}
            {#if !c.berjalan && c.target_kuota>c.kapasitas}<p>Target melebihi kapasitas</p>{/if}

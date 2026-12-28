@@ -36,7 +36,7 @@ func runningClassCandidate(t *testing.T, isi int) (*OnboardingService, int64, in
 }
 
 // A running class needs no quota target or exception: the new santri joins
-// as long as the class stays at most 10 santri.
+// as long as the class stays within its kapasitas.
 func TestOnboardingKelasBerjalanSiapTanpaTargetKuota(t *testing.T) {
 	s, caseID, actorID, _, _ := runningClassCandidate(t, 9)
 	ctx := context.Background()
@@ -53,11 +53,30 @@ func TestOnboardingKelasBerjalanSiapTanpaTargetKuota(t *testing.T) {
 	require.True(t, c.CanStart)
 }
 
-func TestOnboardingKelasBerjalanPenuhDitolak(t *testing.T) {
+// Admin Kelas may place a santri in a class that already has 10 when the guru
+// agrees; the card must then still be able to reach Masuk Kelas.
+func TestOnboardingKelasBerjalanLebihSepuluhBisaSelesai(t *testing.T) {
 	s, caseID, actorID, _, _ := runningClassCandidate(t, 10)
-	err := s.Move(context.Background(), caseID, actorID, "siap_mulai", "", "")
+	ctx := context.Background()
+	board, err := s.ClassControls(ctx)
+	require.NoError(t, err)
+	require.EqualValues(t, 11, board.Classes[0].JumlahSantri)
+	require.True(t, board.Classes[0].CanStart)
+
+	require.NoError(t, s.Move(ctx, caseID, actorID, "siap_mulai", "", ""))
+	today := time.Now().In(onboardingWIB).Format(time.DateOnly)
+	require.NoError(t, s.Move(ctx, caseID, actorID, "masuk_kelas", "", today))
+}
+
+func TestOnboardingKelasBerjalanLewatKapasitasDitolak(t *testing.T) {
+	s, caseID, actorID, _, _ := runningClassCandidate(t, 15)
+	ctx := context.Background()
+	err := s.Move(ctx, caseID, actorID, "siap_mulai", "", "")
 	require.ErrorIs(t, err, ErrOnboardingInvalid)
-	require.Contains(t, err.Error(), "maks 10")
+	require.Contains(t, err.Error(), "kapasitas 15")
+	board, err := s.ClassControls(ctx)
+	require.NoError(t, err)
+	require.False(t, board.Classes[0].CanStart)
 }
 
 // The CS AI picked a running-class slot: the card suggests classes in it.

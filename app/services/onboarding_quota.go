@@ -90,9 +90,9 @@ func quotaRowToModel(r queries.OnboardingClassControlRow, now time.Time) models.
 	ready := r.IsAktif == 1 && r.GuruID.Valid && strings.TrimSpace(r.Jadwal) != "" &&
 		target > 0 && target <= r.Kapasitas && (r.JumlahSantri >= target || approved)
 	if r.Berjalan {
-		// A running class takes new santri while it stays within the limit.
+		// A running class takes new santri while it stays within its kapasitas.
 		gap = 0
-		ready = r.IsAktif == 1 && r.GuruID.Valid && strings.TrimSpace(r.Jadwal) != "" && r.JumlahSantri <= kelasBerjalanMaks
+		ready = r.IsAktif == 1 && r.GuruID.Valid && strings.TrimSpace(r.Jadwal) != "" && r.JumlahSantri <= r.Kapasitas
 	}
 	out := models.OnboardingQuotaClass{
 		KelasID: r.KelasID, Nama: r.KelasNama, Tipe: r.Tipe, Private: private,

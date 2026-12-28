@@ -257,9 +257,10 @@ func validateOnboardingClassReady(ctx context.Context, q *queries.Querier, kelas
 		return err
 	}
 	if control.Berjalan {
-		// Joining a running class needs no quota target, only a free seat.
-		if control.JumlahSantri > kelasBerjalanMaks {
-			return onboardingInputError(fmt.Sprintf("kelas berjalan sudah %d santri (maks %d); pilih kelas lain", control.JumlahSantri, kelasBerjalanMaks))
+		// Joining a running class needs no quota target, only a seat within the
+		// class's kapasitas: Admin Kelas may go above kelasBerjalanMaks.
+		if control.JumlahSantri > kelas.Kapasitas {
+			return onboardingInputError(fmt.Sprintf("kelas berjalan sudah %d santri (kapasitas %d); naikkan kapasitas atau pilih kelas lain", control.JumlahSantri, kelas.Kapasitas))
 		}
 		return nil
 	}

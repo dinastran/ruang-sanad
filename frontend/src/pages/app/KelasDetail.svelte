@@ -682,6 +682,18 @@
 
 	let pindahSantri = $derived(santri.find((x) => x.id === pindahModal.santriId));
 	let pindahTujuan = $derived(kelas_lain.find((k) => k.id === pindahKelasId));
+	let adaKelasPenuh = $derived(kelas_lain.some(kelasPenuh));
+
+	// New closings are offered a Reguler level I/II class only up to this many
+	// santri. Admin Kelas may go above it, up to the class's kapasitas.
+	const BATAS_PENAWARAN = 10;
+	type IsiKelas = { tipe: string; level: string; jumlah_santri: number; kapasitas: number };
+	function kelasPenuh(k: IsiKelas): boolean {
+		return k.jumlah_santri >= k.kapasitas;
+	}
+	function lewatBatasPenawaran(k: IsiKelas): boolean {
+		return bisaLevelCampur(k.tipe, k.level, k.level) && k.jumlah_santri >= BATAS_PENAWARAN;
+	}
 
 	function openPindahModal(s: SantriResponse) {
 		pindahModal = { open: true, santriId: s.id, santriNama: s.nama };
@@ -732,6 +744,20 @@
 	}
 
 </script>
+
+{#snippet isiSetelahMasuk(k: IsiKelas)}
+	{#if kelasPenuh(k)}
+		<p class="rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" role="status">
+			Kelas penuh ({k.jumlah_santri}/{k.kapasitas}). Naikkan dulu kapasitasnya di Detail Kelas bila guru menyanggupi.
+		</p>
+	{:else if lewatBatasPenawaran(k)}
+		<p class="rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" role="status">
+			Kelas akan berisi <strong class="tabular-nums">{k.jumlah_santri + 1}</strong> dari {k.kapasitas} santri, di atas batas {BATAS_PENAWARAN} untuk closingan baru. Pastikan guru sudah menyanggupi.
+		</p>
+	{:else}
+		<p class="text-xs text-neutral-600 dark:text-neutral-400" role="status">Kelas akan berisi <span class="tabular-nums">{k.jumlah_santri + 1}</span> dari {k.kapasitas} santri.</p>
+	{/if}
+{/snippet}
 
 <AppLayout {user} group="dashboard">
 	<div class="pt-8 pb-10 border-b border-neutral-200/80 dark:border-white/[0.04]">
@@ -1488,16 +1514,17 @@
 				{#if kandidatTerpilih && kandidatTerpilih.level && kandidatTerpilih.level !== kelas.level}
 					<p class="mt-2 text-xs text-neutral-600 dark:text-neutral-400">
 						{#if bisaLevelCampur(kelas.tipe, kelas.level, kandidatTerpilih.level)}
-							Level santri tetap {namaLevel(kandidatTerpilih.level)} (kelas campur level I & II, maks 10 santri).
+							Level santri tetap {namaLevel(kandidatTerpilih.level)} (kelas campur level I & II).
 						{:else}
 							Level santri akan ikut kelas: {levelKelasNama}.
 						{/if}
 					</p>
 				{/if}
+				<div class="mt-3">{@render isiSetelahMasuk(kelas)}</div>
 			{/if}
 			<div class="mt-5 flex items-center gap-3">
 				<button onclick={() => (tambahSantriOpen = false)} class="flex-1 px-4 py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700/80 text-sm font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors">Batal</button>
-				<button onclick={submitTambahSantri} disabled={!tambahSantriId || isTambahSantriLoading} class="flex-1 px-4 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-semibold transition-all dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 disabled:opacity-50 disabled:cursor-not-allowed text-sm">
+				<button onclick={submitTambahSantri} disabled={!tambahSantriId || isTambahSantriLoading || kelasPenuh(kelas)} class="flex-1 px-4 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-semibold transition-all dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 disabled:opacity-50 disabled:cursor-not-allowed text-sm">
 					{isTambahSantriLoading ? "Memproses..." : "Masukkan ke kelas"}
 				</button>
 			</div>
@@ -1518,17 +1545,23 @@
 			>
 				<option value={null} disabled>Pilih kelas tujuan</option>
 				{#each kelas_lain as kl}
-					<option value={kl.id}>Angkatan {kl.angkatan} · {kl.nama_kelas} - {namaLevel(kl.level)} ({kl.jadwal})</option>
+					<option value={kl.id} disabled={kelasPenuh(kl)}>{kelasPenuh(kl) ? "Penuh " : ""}{kl.jumlah_santri}/{kl.kapasitas} · Angkatan {kl.angkatan} · {kl.nama_kelas} - {namaLevel(kl.level)} ({kl.jadwal})</option>
 				{/each}
 			</select>
+			{#if adaKelasPenuh}
+				<p class="-mt-2 mb-4 text-xs text-neutral-600 dark:text-neutral-400">Kelas bertanda Penuh bisa dipilih setelah kapasitasnya dinaikkan di Detail Kelas tersebut.</p>
+			{/if}
 			{#if pindahSantri && pindahTujuan && pindahSantri.level !== pindahTujuan.level}
 				<p class="-mt-2 mb-4 text-xs text-neutral-600 dark:text-neutral-400">
 					{#if bisaLevelCampur(pindahTujuan.tipe, pindahTujuan.level, pindahSantri.level)}
-						Level santri tetap {namaLevel(pindahSantri.level)}: kelas Reguler level I & II boleh campur (maks 10 santri).
+						Level santri tetap {namaLevel(pindahSantri.level)}: kelas Reguler level I & II boleh campur.
 					{:else}
 						Level santri ikut kelas tujuan: {namaLevel(pindahTujuan.level)}.
 					{/if}
 				</p>
+			{/if}
+			{#if pindahTujuan}
+				<div class="mb-4">{@render isiSetelahMasuk(pindahTujuan)}</div>
 			{/if}
 
 			<div class="flex items-center gap-3">
@@ -1540,7 +1573,7 @@
 				</button>
 				<button
 					onclick={handlePindahkanSantri}
-					disabled={!pindahKelasId || isPindahLoading}
+					disabled={!pindahTujuan || kelasPenuh(pindahTujuan) || isPindahLoading}
 					class="flex-1 px-4 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-semibold transition-all dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 disabled:opacity-50 disabled:cursor-not-allowed text-sm flex items-center justify-center gap-2"
 				>
 					{#if isPindahLoading}

@@ -52,7 +52,7 @@ var aiOnboardingTahapLabel = map[string]string{
 
 const aiOnboardingAturan = "Target: santri yang closing (terdaftar) harus sudah mulai kelas paling lambat H+7 (kasus yang dibuka sebelum aturan ini tetap H+14 sesuai batas tersimpan). " +
 	"Tanggal daftar (WIB) = H0; batas = akhir H7. Belum masuk kelas di 3 hari terakhir sebelum batas (H5–H7) = rawan; lewat batas = terlambat. " +
-	"Jalur tercepat: masukkan ke kelas Reguler level I/II yang sudah berjalan dengan jadwal & gender sama (maks 10 santri per kelas). " +
+	"Jalur tercepat: masukkan ke kelas Reguler level I/II yang sudah berjalan dengan jadwal & gender sama (penawaran & saran kelas otomatis maks 10 santri per kelas; Admin Kelas boleh menempatkan lebih, sampai kapasitas kelas, bila guru menyanggupi). " +
 	"SLA tepat waktu = tahap masuk_kelas dengan tanggal mulai aktual sebelum batas."
 
 func (s *AIAgentService) onboardingTools() []AITool {

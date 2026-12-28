@@ -22,6 +22,11 @@ masih mengunci satu level per kelas.
 - Label level kelas dihitung otomatis dari isi kelas; nama resmi kelas tidak diubah.
 - Tiga pintu masuk: tombol di kartu onboarding, pindah kelas di data santri,
   tambah santri dari halaman kelas.
+- (2026-12-28) Batas 10 santri hanya untuk jalur otomatis: penawaran jadwal CS AI
+  dan saran kelas di kartu onboarding. Kelas yang dipilih sendiri oleh Admin Kelas
+  (Pindahkan, Tambah Santri) dan tahap onboarding sesudahnya ikut `kelas.kapasitas`,
+  dengan peringatan di layar saat melewati 10. Penempatan otomatis dari data santri
+  (level + jadwal) tetap mengisi sampai `kelas.kapasitas`.
 
 ## Approaches
 - **A (dipilih): level santri dilepas dari level kelas lewat aturan.** `kelas.level`
