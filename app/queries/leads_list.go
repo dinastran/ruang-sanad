@@ -5,6 +5,7 @@ package queries
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"strings"
 	"time"
 )
@@ -29,6 +30,9 @@ type LeadListFilter struct {
 	SearchID int64
 	// OnlyID > 0 restricts the list to one lead id (search "L-171").
 	OnlyID int64
+	// OnlyIDs restricts the list to these leads: nil = not applied, empty = no
+	// lead matches.
+	OnlyIDs []int64
 	// ExcludeID > 0 drops one lead from ListLeads only (it is pinned
 	// separately); CountLeadsByColumn ignores it so totals stay correct.
 	ExcludeID int64
@@ -127,6 +131,12 @@ func leadListWhere(f LeadListFilter) ([]string, []any) {
 	if f.OnlyID > 0 {
 		where = append(where, "l.id = ?")
 		args = append(args, f.OnlyID)
+	}
+	if f.OnlyIDs != nil {
+		// One JSON argument: a long period can exceed SQLite's parameter limit.
+		ids, _ := json.Marshal(f.OnlyIDs)
+		where = append(where, "l.id IN (SELECT value FROM json_each(?))")
+		args = append(args, string(ids))
 	}
 	dateColumn := "l.created_at"
  if f.DateField == "converted" { dateColumn = "l.converted_at" }

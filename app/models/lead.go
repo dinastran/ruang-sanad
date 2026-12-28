@@ -71,6 +71,10 @@ type LeadListParams struct {
 	Mine        bool   `query:"mine" json:"mine"`
 	NeedsReview bool   `query:"review" json:"review"`
 	Search      string `query:"q" json:"q"`
+	// Penanganan: who handled the lead (services.Penanganan*). TahapAdmin: the
+	// stage when an admin first wrote. Both come from the Analisis CRM report.
+	Penanganan string `query:"penanganan" json:"penanganan"`
+	TahapAdmin string `query:"tahap_admin" json:"tahap_admin"`
 	DateField   string `query:"date_field" json:"date_field"`
 	From        string `query:"from" json:"from"`
 	To          string `query:"to" json:"to"`

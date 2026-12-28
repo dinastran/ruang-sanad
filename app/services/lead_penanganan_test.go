@@ -351,3 +351,83 @@ func TestLeadPenangananRingkasanPeriode(t *testing.T) {
 	_, err = s.f.service.ClosingPenanganan(t.Context(), "2026-10-25", "2026-10-24")
 	require.Error(t, err)
 }
+
+// Every figure in the report opens the lead list with exactly those leads.
+func TestLeadPenangananDaftarSamaDenganRingkasan(t *testing.T) {
+	s := seedPenangananRingkasan(t)
+	r := s.summary()
+	total := func(p models.LeadListParams) int64 {
+		t.Helper()
+		if p.Status == "" {
+			p.Status = "all"
+		}
+		p.From, p.To = "2026-10-24", "2026-10-24"
+		list, err := s.f.service.List(t.Context(), p)
+		require.NoError(t, err)
+		require.Len(t, list.Items, int(list.Total))
+		return list.Total
+	}
+	require.Equal(t, r.AI, total(models.LeadListParams{Penanganan: PenangananAI}))
+	require.Equal(t, r.AdminSapa, total(models.LeadListParams{Penanganan: PenangananAdminSapa}))
+	require.Equal(t, r.AdminBalas, total(models.LeadListParams{Penanganan: PenangananAdminBalas}))
+	require.Equal(t, r.Form, total(models.LeadListParams{Penanganan: PenangananForm}))
+	require.Equal(t, r.TanpaAI, total(models.LeadListParams{Penanganan: PenangananTanpaAI}))
+	require.Equal(t, r.DilayaniAI, total(models.LeadListParams{Penanganan: PenangananDilayaniAI}))
+	require.Equal(t, r.DibantuAdmin, total(models.LeadListParams{Penanganan: PenangananDibantuAdmin}))
+	require.Equal(t, r.AdminSapa+r.AdminBalas, total(models.LeadListParams{Penanganan: PenangananDibantuAdmin, Status: "won"}))
+	for _, p := range r.Program {
+		require.Equal(t, p.Dilayani, total(models.LeadListParams{Penanganan: PenangananDilayaniAI, ProgramID: p.ID}), p.Nama)
+		require.Equal(t, p.Closing, total(models.LeadListParams{Penanganan: PenangananAI, ProgramID: p.ID}), p.Nama)
+	}
+	for _, h := range r.Tahap {
+		require.Equal(t, h.Dimasuki, total(models.LeadListParams{Penanganan: PenangananDibantuAdmin, TahapAdmin: h.Stage}), h.Stage)
+		require.Equal(t, h.Closing, total(models.LeadListParams{Penanganan: PenangananDibantuAdmin, TahapAdmin: h.Stage, Status: "won"}), h.Stage)
+	}
+}
+
+func TestLeadPenangananDaftarNilaiTidakDikenal(t *testing.T) {
+	s := seedPenangananRingkasan(t)
+	semua, err := s.f.service.List(t.Context(), models.LeadListParams{Status: "all"})
+	require.NoError(t, err)
+	got, err := s.f.service.List(t.Context(), models.LeadListParams{Status: "all", Penanganan: "xyz", TahapAdmin: "xyz"})
+	require.NoError(t, err)
+	require.Equal(t, semua.Total, got.Total)
+
+}
+
+func TestLeadPenangananDaftarTanpaHasil(t *testing.T) {
+	s := newPenangananSeed(t)
+	s.lead(penangananLead{status: LeadStatusOpen})
+	got, err := s.f.service.List(t.Context(), models.LeadListParams{Status: "all", Penanganan: PenangananAI})
+	require.NoError(t, err)
+	require.Zero(t, got.Total, "a filter without matches must not fall back to every lead")
+	require.Empty(t, got.Items)
+}
+
+// With date_field=converted the dates are closing dates, so a lead created
+// before the range still belongs in the list.
+func TestLeadPenangananDaftarTanggalClosing(t *testing.T) {
+	s := newPenangananSeed(t)
+	id := s.lead(penangananLead{status: LeadStatusWon, proof: "04:00", verified: "05:00", won: "05:01"})
+	s.msg(id, "02:01", "ai")
+	_, err := s.f.db.Exec(`UPDATE leads SET created_at = ? WHERE id = ?`, penangananAt("01:00").AddDate(0, 0, -20), id)
+	require.NoError(t, err)
+	got, err := s.f.service.List(t.Context(), models.LeadListParams{Status: "won", DateField: "converted", Penanganan: PenangananAI, From: "2026-10-24", To: "2026-10-24"})
+	require.NoError(t, err)
+	require.Equal(t, int64(1), got.Total)
+}
+
+func TestLeadPenangananDaftarHalamanKedua(t *testing.T) {
+	s := newPenangananSeed(t)
+	for range leadListPageSize + 3 {
+		s.msg(s.lead(penangananLead{status: LeadStatusOpen}), "02:01", "ai")
+	}
+	s.lead(penangananLead{status: LeadStatusOpen})
+	first, err := s.f.service.List(t.Context(), models.LeadListParams{Penanganan: PenangananDilayaniAI})
+	require.NoError(t, err)
+	require.Equal(t, int64(leadListPageSize+3), first.Total)
+	next, err := s.f.service.List(t.Context(), models.LeadListParams{Penanganan: PenangananDilayaniAI, Cursor: first.NextCursor})
+	require.NoError(t, err)
+	require.Len(t, next.Items, 3)
+	require.Empty(t, next.NextCursor)
+}

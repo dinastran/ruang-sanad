@@ -54,6 +54,44 @@ func (p leadPenanganan) matches(penanganan, tahapAdmin string) bool {
 	return p.Won && p.Kelompok == penanganan
 }
 
+func isValidPenanganan(v string) bool {
+	switch v {
+	case PenangananAI, PenangananAdminSapa, PenangananAdminBalas, PenangananForm, PenangananTanpaAI, PenangananDilayaniAI, PenangananDibantuAdmin:
+		return true
+	}
+	return false
+}
+
+// applyPenanganan narrows the lead list to the leads behind a report figure.
+// Unknown values are ignored like the other list filters.
+func (s *LeadService) applyPenanganan(ctx context.Context, f *queries.LeadListFilter, p models.LeadListParams) error {
+	penanganan, tahapAdmin := p.Penanganan, p.TahapAdmin
+	if !isValidPenanganan(penanganan) {
+		penanganan = ""
+	}
+	if !isValidLeadStage(tahapAdmin) {
+		tahapAdmin = ""
+	}
+	if penanganan == "" && tahapAdmin == "" {
+		return nil
+	}
+	from, to := f.CreatedFrom, f.CreatedTo
+	if f.DateField == "converted" {
+		from, to = time.Time{}, time.Time{} // the dates are closing dates
+	}
+	leads, err := s.leadPenanganan(ctx, from, to)
+	if err != nil {
+		return err
+	}
+	f.OnlyIDs = []int64{}
+	for _, l := range leads {
+		if l.matches(penanganan, tahapAdmin) {
+			f.OnlyIDs = append(f.OnlyIDs, l.LeadID)
+		}
+	}
+	return nil
+}
+
 // leadPenanganan groups every lead created in [from, to) that counts in the
 // funnel. A zero time leaves that side open. The Analisis CRM figures and the
 // lead list filter both use it, so their counts agree.
