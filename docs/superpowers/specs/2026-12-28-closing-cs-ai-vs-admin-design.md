@@ -1,6 +1,6 @@
 # Closing: CS AI vs Admin di Analisis CRM
 
-Status: menunggu persetujuan.
+Status: disetujui 2026-12-28.
 
 ## Tujuan
 
