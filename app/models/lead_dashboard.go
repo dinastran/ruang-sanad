@@ -80,6 +80,39 @@ type LeadDashboard struct {
  Insights []string `json:"insights"`
 }
 
+// LeadClosingPenanganan compares closings the CS AI finished alone with those
+// an admin helped, for leads created in a period.
+type LeadClosingPenanganan struct {
+ // Closing = AI + AdminSapa + AdminBalas + Form + TanpaAI.
+ Closing int64 `json:"closing"`
+ AI int64 `json:"ai"`
+ AdminSapa int64 `json:"admin_sapa"`
+ AdminBalas int64 `json:"admin_balas"`
+ Form int64 `json:"form"`
+ TanpaAI int64 `json:"tanpa_ai"`
+ // DilayaniAI and DibantuAdmin count leads of any status: they are the
+ // denominators of the two closing rates.
+ DilayaniAI int64 `json:"dilayani_ai"`
+ DibantuAdmin int64 `json:"dibantu_admin"`
+ Program []LeadClosingProgram `json:"program"`
+ Tahap []LeadClosingTahap `json:"tahap"`
+}
+
+// LeadClosingProgram is the CS AI result in one CRM program.
+type LeadClosingProgram struct {
+ ID int64 `json:"id"`
+ Nama string `json:"nama"`
+ Dilayani int64 `json:"dilayani"`
+ Closing int64 `json:"closing"`
+}
+
+// LeadClosingTahap is the admin result by the lead stage when an admin first wrote.
+type LeadClosingTahap struct {
+ Stage string `json:"stage"`
+ Dimasuki int64 `json:"dimasuki"`
+ Closing int64 `json:"closing"`
+}
+
 type LeadPriorityPage struct {
  Items []LeadDashboardPriority `json:"items"`
  Total int64 `json:"total"`
