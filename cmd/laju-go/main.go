@@ -234,7 +234,8 @@ func main() {
 	overviewService := services.NewOverviewService(querier, keuanganDashboardService, riayahSantriService)
 	dashboardHandler := handlers.NewDashboardHandler(overviewService, userService, sessionStore, inertiaService)
 
-	// AI agent access (MCP): read-only tools over the same services.
+	// AI agent access (MCP): tools over the same services as the pages. A new
+	// feature adds its tools here too (AGENTS.md, "Tool MCP").
 	aiTokenService := services.NewAITokenService(querier)
 	aiAgentService := services.NewAIAgentService(querier, overviewService, keuanganDashboardService, riayahSantriService, tsiService, santriService, leadService, metaAdsService, metaCAPIService)
 	aiAgentService.SetLayananTulis(koordinatorService, productCRMService)
@@ -247,6 +248,12 @@ func main() {
 	programIjazahService := services.NewProgramIjazahService(querier, filepath.Join(filepath.Dir(cfg.DBPath), "ijazah-foto"))
 	programIjazahService.SetBroadcast(broadcastService)
 	leadProgramService.SetIjazah(programIjazahService)
+	kunjunganService := services.NewKunjunganService(querier)
+	aiAgentService.SetLayananFitur(services.AILayananFitur{
+		Program: leadProgramService, Ijazah: programIjazahService, Link: registrationService, Affiliate: affiliateService,
+		Monitoring: koordinatorMonitoringService, Kunjungan: kunjunganService, Kelas: kelasService, Analitik: santriAnalyticsService,
+		Pesanan: productOrderService, Pengingat: pengingatService, Ujroh: ujrohService, Laporan: laporanService,
+	})
 	guruHandler := handlers.NewGuruHandler(guruService, pertemuanService, riayahService, sessionStore, inertiaService, notificationService).WithRiayahSantri(riayahSantriService).WithBeranda(services.NewGuruBerandaService(querier, tsiService))
 	pertemuanHandler := handlers.NewPertemuanHandler(guruService, pertemuanService, jadwalPertemuanService, sessionStore, inertiaService)
 	pertemuanHandler.SetIzin(izinService)
@@ -260,7 +267,7 @@ func main() {
 	koordinatorGuruDirectoryHandler := handlers.NewKoordinatorGuruDirectoryHandler(guruService, koordinatorService, riayahService, sessionStore, inertiaService).WithAvailability(services.NewGuruAvailabilityService(querier)).WithTeachingLevels(services.NewGuruTeachingLevelsService(querier)).WithProfil(guruProfilService)
 	koordinatorMonitoringHandler := handlers.NewKoordinatorMonitoringHandler(koordinatorMonitoringService, koordinatorService, pertemuanService, sessionStore, inertiaService)
 	koordinatorFeaturesHandler := handlers.NewKoordinatorFeaturesHandler(koordinatorService, guruService, riayahService, sessionStore, inertiaService)
-	kunjunganHandler := handlers.NewKunjunganHandler(services.NewKunjunganService(querier), koordinatorService, guruService, sessionStore, inertiaService)
+	kunjunganHandler := handlers.NewKunjunganHandler(kunjunganService, koordinatorService, guruService, sessionStore, inertiaService)
 	koordinatorAttendanceExportHandler := handlers.NewKoordinatorAttendanceExportHandler(koordinatorService)
 	notificationHandler := handlers.NewNotificationHandler(notificationService, sessionStore, inertiaService)
 	tsiHandler := handlers.NewTSIHandler(tsiService, guruService, koordinatorService, sessionStore, inertiaService)

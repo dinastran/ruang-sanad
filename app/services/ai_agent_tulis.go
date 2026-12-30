@@ -289,10 +289,10 @@ func (s *AIAgentService) koordinatorTools() []AITool {
 		{
 			Name:  "daftar_agenda_koordinator",
 			Title: "Agenda Koordinator Guru",
-			Description: "Jadwal pembinaan dan rapat guru (id, tanggal, topik/judul, status), todo koordinator, dan template WA koordinator. " +
+			Description: "Jadwal pembinaan dan rapat guru (id, tanggal, topik/judul, status), Kalam Bersanad, todo koordinator, dan template WA koordinator. " +
 				"Pakai id-nya untuk tool ubah_*.",
 			InputSchema: aiSchema(map[string]any{
-				"jenis": aiEnumProp("Bagian yang diambil (default semua).", "semua", "pembinaan", "rapat", "todo", "template_wa"),
+				"jenis": aiEnumProp("Bagian yang diambil (default semua).", "semua", "pembinaan", "rapat", "kalam", "todo", "template_wa"),
 			}),
 			Roles: aiRolesKoordinator,
 			run:   s.toolDaftarAgendaKoordinator,
@@ -587,7 +587,7 @@ func (s *AIAgentService) toolUbahProduk(ctx context.Context, p *models.AIPrincip
 // --- Koordinator Guru -------------------------------------------------------------
 
 func (s *AIAgentService) toolDaftarAgendaKoordinator(ctx context.Context, p *models.AIPrincipal, a aiArgs) (any, error) {
-	jenis, err := a.enum("jenis", "semua", "semua", "pembinaan", "rapat", "todo", "template_wa")
+	jenis, err := a.enum("jenis", "semua", "semua", "pembinaan", "rapat", "kalam", "todo", "template_wa")
 	if err != nil {
 		return nil, err
 	}
@@ -613,6 +613,17 @@ func (s *AIAgentService) toolDaftarAgendaKoordinator(ctx context.Context, p *mod
 			rows = append(rows, map[string]any{"rapat_id": x.ID, "tanggal": x.Tanggal, "judul": x.Judul, "catatan": x.Catatan, "status": x.Status})
 		}
 		out["rapat"], out["link_rapat"] = rows, aiLink(p, "/app/koordinator-guru/rapat")
+	}
+	if jenis == "semua" || jenis == "kalam" {
+		list, err := s.koordinator.ListKalam()
+		if err != nil {
+			return nil, err
+		}
+		rows := make([]map[string]any, 0, len(list))
+		for _, x := range list {
+			rows = append(rows, map[string]any{"kalam_id": x.ID, "tanggal": x.Tanggal, "topik": x.Topik, "kitab": x.Kitab, "keterangan": x.Keterangan, "jumlah_dibagikan": x.TotalShare})
+		}
+		out["kalam"], out["link_kalam"] = rows, aiLink(p, "/app/koordinator-guru/kalam")
 	}
 	if jenis == "semua" || jenis == "todo" {
 		list, err := s.koordinator.ListTodo()

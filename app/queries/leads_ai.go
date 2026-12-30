@@ -6,6 +6,7 @@ package queries
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"strings"
 	"time"
 )
@@ -24,8 +25,10 @@ type LeadAIFilter struct {
 	HasAssigned    bool
 	AssignedUserID int64
 	ProgramID      int64 // 0 = no program filter (effective program, LeadProgramExpr)
-	BeforeID       int64 // keyset cursor: rows with id < BeforeID
-	Limit          int64
+	// OnlyIDs restricts the list to these leads: nil = not applied, empty = none.
+	OnlyIDs  []int64
+	BeforeID int64 // keyset cursor: rows with id < BeforeID
+	Limit    int64
 }
 
 type LeadAIRow struct {
@@ -87,6 +90,12 @@ func (q *Queries) ListLeadsForAI(ctx context.Context, f LeadAIFilter) ([]LeadAIR
 	if f.ProgramID > 0 {
 		where = append(where, LeadProgramExpr+" = ?")
 		args = append(args, f.ProgramID)
+	}
+	if f.OnlyIDs != nil {
+		// One JSON argument: a long period can exceed SQLite's parameter limit.
+		ids, _ := json.Marshal(f.OnlyIDs)
+		where = append(where, "l.id IN (SELECT value FROM json_each(?))")
+		args = append(args, string(ids))
 	}
 	if f.BeforeID > 0 {
 		where = append(where, "l.id < ?")

@@ -729,8 +729,18 @@ func (s *ProgramIjazahService) DaftarProgram(ctx context.Context) ([]models.Prog
 }
 
 // Halaman is the Ijazah Program page of one batch (batchID < 0 = default):
-// participants who passed and the teachers, without phone numbers.
+// participants who passed and the teachers, without phone numbers. It also
+// applies the automatic lulus rule.
 func (s *ProgramIjazahService) Halaman(ctx context.Context, programID, batchID int64) (*models.ProgramIjazahHalaman, error) {
+	return s.halaman(ctx, programID, batchID, true)
+}
+
+// HalamanBaca is Halaman without marking anyone lulus (AI read tools).
+func (s *ProgramIjazahService) HalamanBaca(ctx context.Context, programID, batchID int64) (*models.ProgramIjazahHalaman, error) {
+	return s.halaman(ctx, programID, batchID, false)
+}
+
+func (s *ProgramIjazahService) halaman(ctx context.Context, programID, batchID int64, cekLulus bool) (*models.ProgramIjazahHalaman, error) {
 	p, err := s.program(ctx, programID)
 	if err != nil {
 		return nil, err
@@ -740,8 +750,10 @@ func (s *ProgramIjazahService) Halaman(ctx context.Context, programID, batchID i
 		return nil, err
 	}
 	// Same rule as the CRM program page, so both list the same graduates.
-	if _, err := s.CekLulusOtomatis(ctx, programID, tampil, 0); err != nil {
-		slog.Error("lulus otomatis", "program", programID, "batch", tampil, "error", err)
+	if cekLulus {
+		if _, err := s.CekLulusOtomatis(ctx, programID, tampil, 0); err != nil {
+			slog.Error("lulus otomatis", "program", programID, "batch", tampil, "error", err)
+		}
 	}
 	batches, tampil, peserta, rows, err := s.batchIjazah(ctx, p, tampil)
 	if err != nil {

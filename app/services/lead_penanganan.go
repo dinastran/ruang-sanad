@@ -92,6 +92,26 @@ func (s *LeadService) applyPenanganan(ctx context.Context, f *queries.LeadListFi
 	return nil
 }
 
+// LeadIDsPenanganan lists the leads behind one figure of ClosingPenanganan
+// (same period rules), for the AI lead list.
+func (s *LeadService) LeadIDsPenanganan(ctx context.Context, from, to, penanganan, tahapAdmin string) ([]int64, error) {
+	start, end, _, _, err := s.dashboardRange(from, to)
+	if err != nil {
+		return nil, err
+	}
+	leads, err := s.leadPenanganan(ctx, start, end)
+	if err != nil {
+		return nil, err
+	}
+	ids := []int64{}
+	for _, l := range leads {
+		if l.matches(penanganan, tahapAdmin) {
+			ids = append(ids, l.LeadID)
+		}
+	}
+	return ids, nil
+}
+
 // leadPenanganan groups every lead created in [from, to) that counts in the
 // funnel. A zero time leaves that side open. The Analisis CRM figures and the
 // lead list filter both use it, so their counts agree.

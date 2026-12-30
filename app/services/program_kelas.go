@@ -166,6 +166,32 @@ func (s *LeadProgramService) syncKelas(ctx context.Context, p *models.LeadProgra
 	return kelas, rows, peserta, err
 }
 
+// kelasTersimpan is syncKelas without placing anyone: the stored classes with
+// this batch's counts, and the stored assignments.
+func (s *LeadProgramService) kelasTersimpan(ctx context.Context, p *models.LeadProgram, batchID int64) ([]models.ProgramKelas, map[int64]models.ProgramPesertaKelas, []models.ProgramPeserta, error) {
+	peserta, err := pesertaBatch(ctx, s.querier, p, batchID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	kelas, err := s.querier.ListProgramKelas(ctx, p.ID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	rows, err := s.querier.ListProgramPesertaKelas(ctx, p.ID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	jumlah := map[int64]int64{}
+	for _, x := range peserta {
+		jumlah[rows[x.OrderID].KelasID]++
+	}
+	for i := range kelas {
+		kelas[i].Jumlah = jumlah[kelas[i].ID]
+		kelas[i].Nama = ProgramKelasNama(kelas[i].JenisKelamin, kelas[i].Urutan)
+	}
+	return kelas, rows, peserta, nil
+}
+
 // SetPesertaKelas sets a participant's gender (auto class) or moves them to
 // a class. Returns the program id for the redirect.
 func (s *LeadProgramService) SetPesertaKelas(programID, orderID int64, r models.ProgramPesertaKelasRequest) error {

@@ -219,8 +219,8 @@ func TestAIBroadcastTools(t *testing.T) {
 	}
 
 	p := &models.AIPrincipal{UserID: ai.UserID, TokenID: ai.TokenID, UserName: "Cs", Role: "cs", CanWrite: true, BaseURL: "https://dash.test"}
-	require.Contains(t, agent.Instructions(p), "14. Broadcast WhatsApp")
-	require.NotContains(t, agent.Instructions(&models.AIPrincipal{Role: "guru"}), "14. Broadcast WhatsApp")
+	require.Contains(t, agent.Instructions(p), "Broadcast WhatsApp: mulai dari referensi_broadcast")
+	require.NotContains(t, agent.Instructions(&models.AIPrincipal{Role: "guru"}), "Broadcast WhatsApp: mulai dari referensi_broadcast")
 
 	call := func(tool string, args any) (map[string]any, string, bool) {
 		raw, err := json.Marshal(args)

@@ -114,11 +114,14 @@ func TestAIAgentToolsRunReadOnlyWithoutContactData(t *testing.T) {
 		"ringkasan_riayah":           `{}`,
 		"rapor_riayah_santri":        `{"santri_id":1,"periode":"2026-02"}`,
 		"tindak_lanjut_alpa":         `{}`,
+		"closing_penanganan":         `{}`,
+		"panduan_dashboard":          `{}`,
+		"rekap_tsi":                  `{}`,
 	}
 	for _, dim := range []string{"level", "tipe", "frekuensi", "angkatan", "produk"} {
 		calls["tren_program/"+dim] = `{"dimensi":"` + dim + `","bulan":3}`
 	}
-	require.Len(t, s.Tools("super_admin"), 31)
+	require.Len(t, s.Tools("super_admin"), 34)
 
 	var before, after int64
 	require.NoError(t, db.QueryRow(`SELECT total_changes()`).Scan(&before))
@@ -178,7 +181,7 @@ func TestAIAgentRoleGating(t *testing.T) {
 		}
 		return out
 	}
-	crmRead := []string{"daftar_lead", "daftar_kandidat_followup", "detail_lead", "laporan_funnel", "analisis_crm", "prioritas_lead", "daftar_sumber_lead", "referensi_crm"}
+	crmRead := []string{"daftar_lead", "daftar_kandidat_followup", "detail_lead", "laporan_funnel", "analisis_crm", "prioritas_lead", "daftar_sumber_lead", "referensi_crm", "closing_penanganan", "panduan_dashboard"}
 	require.ElementsMatch(t, append([]string{"ringkasan_kondisi", "rekap_tunggakan", "daftar_tagihan"}, crmRead...), names("keuangan"))
 	require.ElementsMatch(t, append([]string{"cari_santri", "detail_santri", "daftar_santri", "antrean_followup", "performa_iklan", "atribusi_iklan"}, crmRead...), names("cs"))
 	require.Contains(t, names("super_admin"), "status_meta_capi")

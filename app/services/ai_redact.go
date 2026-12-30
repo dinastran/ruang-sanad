@@ -16,8 +16,8 @@ import (
 //  2. phone numbers, e-mail addresses and WhatsApp links inside free text
 //     (riayah notes, admin notes, ...) are masked.
 // A token with the contact permission (AIPrincipal.CanReadContact) skips both
-// steps; aiSecretKeys (photos, voice notes, chat ids, passwords) are always
-// dropped.
+// steps; aiSecretKeys (photos, voice notes, chat ids, passwords, link tokens, bank
+// accounts, Zoom links) are always dropped.
 
 // aiSecretKeys are dropped even for tokens with the contact permission.
 var aiSecretKeys = map[string]bool{
@@ -28,6 +28,12 @@ var aiSecretKeys = map[string]bool{
 	"foto":           true,
 	"avatar":         true,
 	"password":       true,
+	"token":          true, // attendance, certificate, and registration links
+	"rekening":       true,
+	"no_rekening":    true,
+	"bank_rekening":  true,
+	"zoom_url":       true,
+	"link_zoom":      true,
 }
 
 var aiForbiddenKeys = map[string]bool{

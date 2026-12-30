@@ -136,10 +136,12 @@ func (s *AIAgentService) crmMenuTools() []AITool {
 			Name:  "prioritas_lead",
 			Title: "Prioritas Lead",
 			Description: "Antrean kerja CS lintas tanggal (halaman Prioritas Lead): handoff CS AI yang menunggu admin, lead dengan bukti bayar menunggu verifikasi, " +
-				"terverifikasi menunggu konversi, data perlu ditinjau, atau pesan belum dibalas. Lead yang dikeluarkan CS tidak muncul sampai chat lagi. 30 per halaman.",
+				"terverifikasi menunggu konversi, data perlu ditinjau, atau pesan belum dibalas. Handoff berisi alasan dan ringkasan dari CS AI. " +
+				"Lead yang dikeluarkan CS tidak muncul sampai chat lagi; lihat dengan tampilan=dikeluarkan. 30 per halaman.",
 			InputSchema: aiSchema(map[string]any{
-				"alasan":  aiEnumProp("handoff = CS AI butuh admin, verify = bukti masuk, convert = perlu dikonversi, review = data perlu ditinjau, reply = belum dibalas. Kosong = semua.", "handoff", "verify", "convert", "review", "reply"),
-				"halaman": aiIntProp("Nomor halaman (default 1).", 1, 10000),
+				"tampilan": aiEnumProp("antrean (default) atau dikeluarkan = lead yang dikeluarkan dari prioritas beserta alasannya.", "antrean", PriorityViewDismissed),
+				"alasan":   aiEnumProp("handoff = CS AI butuh admin, verify = bukti masuk, convert = perlu dikonversi, review = data perlu ditinjau, reply = belum dibalas. Kosong = semua.", "handoff", "verify", "convert", "review", "reply"),
+				"halaman":  aiIntProp("Nomor halaman (default 1).", 1, 10000),
 			}),
 			Roles: aiRolesCRM,
 			run:   s.toolPrioritasLead,
@@ -276,19 +278,52 @@ func aiStagesWithout(skip string) []string {
 	return out
 }
 
-func (s *AIAgentService) priorityItems(p *models.AIPrincipal, items []models.LeadDashboardPriority) []map[string]any {
+// aiWIBTeks formats an RFC3339 value from a page model as WIB text; other
+// values are returned unchanged.
+func aiWIBTeks(v string) string {
+	if t, err := time.Parse(time.RFC3339, v); err == nil {
+		return aiWIB(t)
+	}
+	return v
+}
+
+func (s *AIAgentService) priorityItems(ctx context.Context, p *models.AIPrincipal, items []models.LeadDashboardPriority) ([]map[string]any, error) {
+	// Handoff text is written by CS AI from the chat and may repeat the lead's
+	// domisili, which is masked like in the transcript.
+	handoff := []int64{}
+	for _, it := range items {
+		if it.HandoffReason != "" || it.HandoffSummary != "" {
+			handoff = append(handoff, it.ID)
+		}
+	}
+	domisili := map[int64]string{}
+	if len(handoff) > 0 && !p.CanReadContact {
+		rows, err := s.querier.ListLeadsForAI(ctx, queries.LeadAIFilter{OnlyIDs: handoff, Limit: int64(len(handoff))})
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			domisili[r.ID] = r.Domisili
+		}
+	}
 	out := make([]map[string]any, 0, len(items))
 	for _, it := range items {
-		aktivitas := it.ActivityAt
-		if t, err := time.Parse(time.RFC3339, it.ActivityAt); err == nil {
-			aktivitas = aiWIB(t)
-		}
-		out = append(out, map[string]any{
+		row := map[string]any{
 			"lead_ref": aiLeadRef(it.ID), "nama_depan": aiSafeFirstName(it.Name), "tahap": it.Stage,
-			"alasan": it.Reason, "aktivitas_terakhir": aktivitas, "link": s.leadLink(p, it.ID),
-		})
+			"alasan": it.Reason, "aktivitas_terakhir": aiWIBTeks(it.ActivityAt), "link": s.leadLink(p, it.ID),
+		}
+		if it.HandoffReason != "" || it.HandoffSummary != "" {
+			row["handoff"] = map[string]any{
+				"alasan":    aiLeadText(p, it.HandoffReason, domisili[it.ID]),
+				"ringkasan": aiTruncate(aiLeadText(p, it.HandoffSummary, domisili[it.ID]), 600),
+			}
+		}
+		if it.Spam {
+			row["spam"] = true
+		}
+		out = append(out, row)
 	}
-	return out
+	return out, nil
 }
 
 func (s *AIAgentService) toolAnalisisCRM(ctx context.Context, p *models.AIPrincipal, a aiArgs) (any, error) {
@@ -297,6 +332,10 @@ func (s *AIAgentService) toolAnalisisCRM(ctx context.Context, p *models.AIPrinci
 		return nil, err
 	}
 	d, err := s.leads.Dashboard(ctx, dari, sampai)
+	if err != nil {
+		return nil, err
+	}
+	prioritas, err := s.priorityItems(ctx, p, d.Priorities)
 	if err != nil {
 		return nil, err
 	}
@@ -312,7 +351,7 @@ func (s *AIAgentService) toolAnalisisCRM(ctx context.Context, p *models.AIPrinci
 		"harian":            d.Daily,
 		"per_sumber":        d.Sources,
 		"laporan_funnel":    d.Report,
-		"prioritas_teratas": s.priorityItems(p, d.Priorities),
+		"prioritas_teratas": prioritas,
 		"insight":           d.Insights,
 		"catatan":           "lead_masuk & funnel = cohort lead yang masuk di periode; closing = lead yang dikonversi pada periode (tanggal kejadian).",
 		"link":              aiLink(p, "/app/leads/dashboard?from="+d.From+"&to="+d.To),
@@ -328,15 +367,38 @@ func (s *AIAgentService) toolPrioritasLead(ctx context.Context, p *models.AIPrin
 	if err != nil {
 		return nil, err
 	}
-	res, err := s.leads.PriorityPage(ctx, "", alasan, int(page))
+	tampilan, err := a.enum("tampilan", "antrean", "antrean", PriorityViewDismissed)
+	if err != nil {
+		return nil, err
+	}
+	view, link := "", "/app/leads/prioritas"
+	if tampilan == PriorityViewDismissed {
+		view, link = PriorityViewDismissed, link+"?view="+PriorityViewDismissed
+	}
+	res, err := s.leads.PriorityView(ctx, "", alasan, view, int(page))
 	if err != nil {
 		return nil, err
 	}
 	pages := (res.Total + int64(res.PerPage) - 1) / int64(res.PerPage)
-	return map[string]any{
-		"data_per": aiWIB(s.now()), "total": res.Total, "halaman": res.Page, "jumlah_halaman": pages, "per_halaman": res.PerPage,
-		"lead": s.priorityItems(p, res.Items), "link": aiLink(p, "/app/leads/prioritas"),
-	}, nil
+	out := map[string]any{
+		"data_per": aiWIB(s.now()), "tampilan": tampilan, "total": res.Total, "halaman": res.Page, "jumlah_halaman": pages, "per_halaman": res.PerPage,
+		"handoff_terbuka": res.HandoffOpen, "link": aiLink(p, link),
+	}
+	if view == PriorityViewDismissed {
+		rows := make([]map[string]any, 0, len(res.Dismissed))
+		for _, d := range res.Dismissed {
+			rows = append(rows, map[string]any{
+				"lead_ref": aiLeadRef(d.ID), "nama_depan": aiSafeFirstName(d.Name), "tahap": d.Stage, "alasan": d.ReasonLabel,
+				"spam": d.Spam, "dikeluarkan": aiWIBTeks(d.DismissedAt), "link": s.leadLink(p, d.ID),
+			})
+		}
+		out["lead"] = rows
+		return out, nil
+	}
+	if out["lead"], err = s.priorityItems(ctx, p, res.Items); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (s *AIAgentService) toolAntreanFollowup(ctx context.Context, p *models.AIPrincipal, a aiArgs) (any, error) {

@@ -99,10 +99,10 @@ func TestMCPEndpointProtocolAndAuth(t *testing.T) {
 
 	// tools/list is role-scoped.
 	_, out, _ = mcpPost(t, app, boss.Plaintext, `{"jsonrpc":"2.0","id":3,"method":"tools/list"}`)
-	require.Len(t, out["result"].(map[string]any)["tools"], 37)
+	require.Len(t, out["result"].(map[string]any)["tools"], 40)
 	_, out, _ = mcpPost(t, app, cs.Plaintext, `{"jsonrpc":"2.0","id":3,"method":"tools/list"}`)
 	csTools := out["result"].(map[string]any)["tools"].([]any)
-	require.Len(t, csTools, 16)
+	require.Len(t, csTools, 18)
 	require.Equal(t, true, csTools[0].(map[string]any)["annotations"].(map[string]any)["readOnlyHint"])
 
 	// A write token sees the CRM write tools, annotated as not read-only.
@@ -122,7 +122,7 @@ func TestMCPEndpointProtocolAndAuth(t *testing.T) {
 	require.True(t, destructive["ubah_sumber_lead"])
 	require.False(t, destructive["buat_sumber_lead"])
 	require.False(t, destructive["daftar_lead"])
-	require.Len(t, writeTools, 55)
+	require.Len(t, writeTools, 61)
 	require.True(t, writeTools["catat_kontak_riayah"])
 	require.False(t, destructive["catat_kontak_riayah"], "adds a log entry")
 	require.True(t, destructive["ubah_opt_out_santri"])
