@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -90,7 +91,7 @@ func aiPercent(part, total int64) *float64 {
 func (s *AIAgentService) today() time.Time { return s.now().In(ZonaWaktuRiayah) }
 
 func (s *AIAgentService) buildTools() []AITool {
-	return append([]AITool{
+	utama := []AITool{
 		{
 			Name:  "ringkasan_kondisi",
 			Title: "Ringkasan kondisi Ruang Sanad",
@@ -227,7 +228,10 @@ func (s *AIAgentService) buildTools() []AITool {
 			Roles: []string{"super_admin", "admin_kelas", "koordinator_guru"},
 			run:   s.toolCariCatatan,
 		},
-	}, append(append(append(append(append(append(s.daftarTools(), s.onboardingTools()...), s.sapaTools()...), s.crmTools()...), s.crmMenuTools()...), s.tulisTools()...), append(append(s.alasanTools(), s.todoRiayahTools()...), s.broadcastTools()...)...)...)
+	}
+	return slices.Concat(utama, s.daftarTools(), s.onboardingTools(), s.sapaTools(), s.crmTools(), s.crmMenuTools(), s.tulisTools(),
+		s.alasanTools(), s.todoRiayahTools(), s.broadcastTools(),
+		s.programTools(), s.akuisisiTools(), s.koordinatorKelasTools(), s.laporanTools(), s.panduanTools())
 }
 
 // --- ringkasan_kondisi -------------------------------------------------------

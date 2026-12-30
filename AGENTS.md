@@ -72,6 +72,21 @@ func (h *OrderHandler) Cancel(c *fiber.Ctx) error { ... }
 
 Setiap handler struct punya dependency sendiri, jangan numpuk di satu struct raksasa.
 
+## Tool MCP (🔴 Wajib untuk setiap fitur)
+
+Dashboard ini juga dipakai lewat AI (Claude, ChatGPT, Hermes) di endpoint `/mcp`. **Setiap fitur baru atau perubahan fitur WAJIB disertai tool MCP di PR yang sama, tanpa menunggu diminta.** Fitur belum selesai kalau AI belum bisa membacanya.
+
+1. **Halaman baru** → tambah tool di `app/services/ai_agent_<kelompok>.go`. **Tambahan di halaman lama** (kolom, tab, filter, tombol) → perluas tool yang sudah ada. Pilih memperluas daripada menambah bila isinya satu menu.
+2. **Layanan yang sama** dengan halamannya (`s.fitur.*`, `s.leads`, …), bukan query atau hitungan baru, supaya angkanya sama. Layanan baru didaftarkan di `AILayananFitur` dan `cmd/laju-go/main.go`.
+3. **Role = guard route halaman itu** di `routes/web.go`.
+4. **Tool baca tidak mengubah data.** Kalau membuka halamannya ikut menulis, buat jalur baca terpisah (contoh: `DetailBaca`).
+5. **Tool tulis** hanya untuk tindakan yang bisa dikoreksi: `Write: true`, keterangan diawali `TULIS. `, `Destructive: true` bila mengubah data yang ada. Kirim WA, uang, verifikasi bayar, persetujuan, nilai, dan hapus data tetap manusia. Ragu → tanya pemilik.
+6. **Pilih isi satu per satu**, jangan meneruskan struct halaman. Kontak hanya bila `p.CanReadContact`. Token link, rekening, link Zoom, foto, dan nominal ujroh/komisi per guru tidak pernah keluar.
+7. **Daftarkan di `AICakupanMenu`** (`app/services/ai_agent_cakupan.go`): nama tool, atau alasan kenapa tidak ada. Istilah baru masuk `aiIstilah`; tabel di `docs/panduan/akses-ai-agent-mcp.md` ikut diperbarui.
+8. **Tes**: role yang ditolak, isi yang tidak boleh keluar, dan (untuk tool baca) tidak menulis. Contoh: `app/services/ai_agent_fitur_test.go`.
+
+`go test ./routes ./app/services -run 'MCP|TestAI'` gagal bila ada halaman tanpa tool dan tanpa alasan. Tes ini **tidak** menangkap tambahan kecil di halaman lama; itu tanggung jawab yang mengerjakan.
+
 ## Design Principles (Wajib Dibaca Sebelum Generate Frontend)
 
 Sebelum nulis kode frontend apapun (halaman baru, komponen, landing page):

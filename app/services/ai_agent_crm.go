@@ -181,7 +181,8 @@ func (s *AIAgentService) crmTools() []AITool {
 			Title: "Daftar lead CRM",
 			Description: "Daftar calon santri (lead) dari WhatsApp CS, terbaru dulu, dengan nama sumber dan program. Tanpa data kontak, kecuali token punya izin kontak " +
 				"(nama lengkap, no_wa, domisili; untuk daftar broadcast internal). Pakai butuh_analisis=true untuk lead yang punya pesan baru " +
-				"sejak analisis terakhir; saring juga per status, tahap, sumber, program, label, atau PIC. Kembalikan lead_ref untuk detail_lead.",
+				"sejak analisis terakhir; saring juga per status, tahap, sumber, program, label, atau PIC. penanganan + dari/sampai menampilkan lead di balik angka " +
+				"closing_penanganan. Kembalikan lead_ref untuk detail_lead.",
 			InputSchema: aiSchema(map[string]any{
 				"status":         aiEnumProp("Status lead (default open; semua = tanpa saring status).", LeadStatusOpen, LeadStatusWon, LeadStatusLost, LeadStatusDoNotContact, "semua"),
 				"program_id":     aiIntProp("Saring per program CRM (program_id dari referensi_crm).", 1, math.MaxInt64),
@@ -191,8 +192,13 @@ func (s *AIAgentService) crmTools() []AITool {
 				"sumber_id":      aiIntProp("Saring per sumber lead (id dari daftar_sumber_lead); 0 = tanpa sumber.", 0, math.MaxInt64),
 				"label":          aiProp("string", "Saring per nama label yang sudah ada."),
 				"pic_user_id":    aiIntProp("Saring per PIC (user_id dari referensi_crm); 0 = belum ditugaskan.", 0, math.MaxInt64),
-				"limit":          aiIntProp("Jumlah maksimal (default 20).", 1, aiLeadListMax),
-				"cursor":         aiProp("string", "cursor_berikut dari halaman sebelumnya."),
+				"penanganan": aiEnumProp("Siapa yang menangani lead sebelum bukti bayar. ai/admin_sapa/admin_balas/form/tanpa_ai = hanya yang closing; dilayani_ai/dibantu_admin = semua status. "+
+					"Bila diisi, status default menjadi semua.", aiPenangananPilihan...),
+				"tahap_admin": aiEnumProp("Saring tahap lead saat admin pertama kali masuk.", stageEnum...),
+				"dari":        aiProp("string", "Untuk penanganan/tahap_admin: tanggal lead masuk paling awal (YYYY-MM-DD, WIB). Kosong bersama sampai = 7 hari terakhir."),
+				"sampai":      aiProp("string", "Untuk penanganan/tahap_admin: tanggal lead masuk paling akhir."),
+				"limit":       aiIntProp("Jumlah maksimal (default 20).", 1, aiLeadListMax),
+				"cursor":      aiProp("string", "cursor_berikut dari halaman sebelumnya."),
 			}),
 			Roles: aiRolesCRM,
 			run:   s.toolDaftarLead,
@@ -292,7 +298,20 @@ func (s *AIAgentService) leadLink(p *models.AIPrincipal, id int64) string {
 }
 
 func (s *AIAgentService) toolDaftarLead(ctx context.Context, p *models.AIPrincipal, a aiArgs) (any, error) {
-	status, err := a.enum("status", LeadStatusOpen, LeadStatusOpen, LeadStatusWon, LeadStatusLost, LeadStatusDoNotContact, "semua")
+	penanganan, err := a.enum("penanganan", "", aiPenangananPilihan...)
+	if err != nil {
+		return nil, err
+	}
+	tahapAdmin, err := a.enum("tahap_admin", "", LeadStages...)
+	if err != nil {
+		return nil, err
+	}
+	perPenanganan := penanganan != "" || tahapAdmin != ""
+	statusDefault := LeadStatusOpen
+	if perPenanganan {
+		statusDefault = "semua"
+	}
+	status, err := a.enum("status", statusDefault, LeadStatusOpen, LeadStatusWon, LeadStatusLost, LeadStatusDoNotContact, "semua")
 	if err != nil {
 		return nil, err
 	}
@@ -344,6 +363,17 @@ func (s *AIAgentService) toolDaftarLead(ctx context.Context, p *models.AIPrincip
 			return nil, aiArgErr("updated_since harus format YYYY-MM-DD")
 		}
 		f.UpdatedSince = t
+	}
+	dari, sampai, err := a.dateRange(366)
+	if err != nil {
+		return nil, err
+	}
+	if perPenanganan {
+		if f.OnlyIDs, err = s.leads.LeadIDsPenanganan(ctx, dari, sampai, penanganan, tahapAdmin); err != nil {
+			return nil, err
+		}
+	} else if dari != "" {
+		return nil, aiArgErr("dari/sampai hanya dipakai bersama penanganan atau tahap_admin; untuk lead yang berubah sejak tanggal tertentu pakai updated_since")
 	}
 	if c := a.str("cursor"); c != "" {
 		id, err := strconv.ParseInt(c, 10, 64)

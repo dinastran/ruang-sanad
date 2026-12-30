@@ -558,17 +558,9 @@ func (s *AIAgentService) toolTinjauKirimGagal(ctx context.Context, p *models.AIP
 	if aksi == "" {
 		return nil, aiArgErr("aksi wajib diisi: terkirim atau batal")
 	}
-	raw, ok := a.m["pesan_ids"].([]any)
-	if !ok || len(raw) == 0 || len(raw) > 100 {
-		return nil, aiArgErr("pesan_ids wajib berisi 1–100 id")
-	}
-	ids := make([]int64, 0, len(raw))
-	for _, v := range raw {
-		f, ok := v.(float64)
-		if !ok || f < 1 || f != math.Trunc(f) {
-			return nil, aiArgErr("pesan_ids harus bilangan bulat positif")
-		}
-		ids = append(ids, int64(f))
+	ids, err := a.ids("pesan_ids", 100)
+	if err != nil {
+		return nil, err
 	}
 	if s.outbox == nil {
 		return nil, aiArgErr("mesin kirim Admin Kelas belum tersedia")

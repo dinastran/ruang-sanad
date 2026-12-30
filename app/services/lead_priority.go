@@ -30,6 +30,15 @@ const maxPriorityDismissNote = 300
 // again. With req.Spam the lead is also left out of the funnel reports. An
 // open CS AI handoff of the lead is closed with it.
 func (s *LeadService) DismissPriority(ctx context.Context, id, actorID int64, req models.LeadPriorityDismissRequest) error {
+	return s.dismissPriority(ctx, id, userActor(actorID), req)
+}
+
+// DismissPriorityByAI is DismissPriority recorded as done by the AI connection.
+func (s *LeadService) DismissPriorityByAI(ctx context.Context, id, tokenID int64, req models.LeadPriorityDismissRequest) error {
+	return s.dismissPriority(ctx, id, aiActor(tokenID), req)
+}
+
+func (s *LeadService) dismissPriority(ctx context.Context, id int64, actor string, req models.LeadPriorityDismissRequest) error {
 	reason := strings.TrimSpace(req.Reason)
 	if _, ok := PriorityDismissReasons[reason]; !ok {
 		return errors.New("alasan wajib dipilih")
@@ -68,12 +77,21 @@ func (s *LeadService) DismissPriority(ctx context.Context, id, actorID int64, re
 		if n > 0 {
 			payload["handoff_closed"] = true
 		}
-		return writeLeadEvent(ctx, q, id, newLeadEventID("usr"), "priority.dismissed", userActor(actorID), payload, now)
+		return writeLeadEvent(ctx, q, id, newLeadEventID("usr"), "priority.dismissed", actor, payload, now)
 	})
 }
 
 // RestorePriority undoes DismissPriority, including the spam mark.
 func (s *LeadService) RestorePriority(ctx context.Context, id, actorID int64) error {
+	return s.restorePriority(ctx, id, userActor(actorID))
+}
+
+// RestorePriorityByAI is RestorePriority recorded as done by the AI connection.
+func (s *LeadService) RestorePriorityByAI(ctx context.Context, id, tokenID int64) error {
+	return s.restorePriority(ctx, id, aiActor(tokenID))
+}
+
+func (s *LeadService) restorePriority(ctx context.Context, id int64, actor string) error {
 	return s.withTx(ctx, func(q *queries.Querier) error {
 		if _, err := loadLead(ctx, q, id); err != nil {
 			return err
@@ -89,7 +107,7 @@ func (s *LeadService) RestorePriority(ctx context.Context, id, actorID int64) er
 		if err := q.RestoreLeadPriority(ctx, id, now); err != nil {
 			return err
 		}
-		return writeLeadEvent(ctx, q, id, newLeadEventID("usr"), "priority.restored", userActor(actorID),
+		return writeLeadEvent(ctx, q, id, newLeadEventID("usr"), "priority.restored", actor,
 			map[string]any{"spam_cleared": state.SpamAt.Valid}, now)
 	})
 }
@@ -97,6 +115,15 @@ func (s *LeadService) RestorePriority(ctx context.Context, id, actorID int64) er
 // ResolveHandoff closes an open CS AI handoff by hand. A reply from the CS
 // phone closes it automatically (see the message.out ingest).
 func (s *LeadService) ResolveHandoff(ctx context.Context, id, actorID int64) error {
+	return s.resolveHandoff(ctx, id, userActor(actorID))
+}
+
+// ResolveHandoffByAI is ResolveHandoff recorded as done by the AI connection.
+func (s *LeadService) ResolveHandoffByAI(ctx context.Context, id, tokenID int64) error {
+	return s.resolveHandoff(ctx, id, aiActor(tokenID))
+}
+
+func (s *LeadService) resolveHandoff(ctx context.Context, id int64, actor string) error {
 	return s.withTx(ctx, func(q *queries.Querier) error {
 		if _, err := loadLead(ctx, q, id); err != nil {
 			return err
@@ -109,7 +136,7 @@ func (s *LeadService) ResolveHandoff(ctx context.Context, id, actorID int64) err
 		if n == 0 {
 			return errors.New("tidak ada handoff yang masih terbuka di lead ini")
 		}
-		return writeLeadEvent(ctx, q, id, newLeadEventID("usr"), "handoff.resolved", userActor(actorID),
+		return writeLeadEvent(ctx, q, id, newLeadEventID("usr"), "handoff.resolved", actor,
 			map[string]any{"by": "manual"}, now)
 	})
 }

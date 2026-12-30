@@ -337,8 +337,19 @@ func programBatches(p *models.LeadProgram, batches []models.ProgramBatch, sesi [
 	return batches, batches[n-1].ID
 }
 
-// DetailBatch is the program page for one batch (batchID < 0 = default).
+// DetailBatch is the program page for one batch (batchID < 0 = default). It
+// also places new participants in a class and applies the automatic lulus rule.
 func (s *LeadProgramService) DetailBatch(id, batchID int64) (*ProgramDetail, error) {
+	return s.detailBatch(id, batchID, true)
+}
+
+// DetailBaca is DetailBatch without writing anything (AI read tools): a new
+// participant may still be without a class.
+func (s *LeadProgramService) DetailBaca(id, batchID int64) (*ProgramDetail, error) {
+	return s.detailBatch(id, batchID, false)
+}
+
+func (s *LeadProgramService) detailBatch(id, batchID int64, sinkron bool) (*ProgramDetail, error) {
 	ctx := context.Background()
 	p, err := s.querier.GetLeadProgram(ctx, id)
 	if err != nil {
@@ -371,7 +382,11 @@ func (s *LeadProgramService) DetailBatch(id, batchID int64) (*ProgramDetail, err
 		d.Batches, d.BatchID = programBatches(p, batches, allSesi, all, batchID)
 		// Place new participants first, so the page always shows classes.
 		// Class quotas count this batch only.
-		kelas, rows, peserta, err := s.syncKelas(ctx, p, d.BatchID)
+		ambilKelas := s.syncKelas
+		if !sinkron {
+			ambilKelas = s.kelasTersimpan
+		}
+		kelas, rows, peserta, err := ambilKelas(ctx, p, d.BatchID)
 		if err != nil {
 			return nil, err
 		}
@@ -432,7 +447,9 @@ func (s *LeadProgramService) DetailBatch(id, batchID int64) (*ProgramDetail, err
 	if p.Jenis == LeadProgramJenisProgram {
 		// Catch up the automatic rule (attendance recorded before it
 		// existed, or a check that failed).
-		s.cekLulus(ctx, id, d.BatchID, 0)
+		if sinkron {
+			s.cekLulus(ctx, id, d.BatchID, 0)
+		}
 		if err := attachIjazah(ctx, s.querier, id, d.Peserta); err != nil {
 			return nil, err
 		}
