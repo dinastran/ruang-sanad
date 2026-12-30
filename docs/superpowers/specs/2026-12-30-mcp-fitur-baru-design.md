@@ -8,7 +8,7 @@ AI yang tersambung ke dashboard (Claude, ChatGPT, Hermes) bisa membaca semua fit
 
 ## Keadaan sebelumnya
 
-- 85 tool untuk super admin, tetapi 14 fitur yang lebih baru belum punya tool: closing CS AI vs Admin, program pendek, ijazah program, link pendaftaran, affiliate, monitoring kelas, kunjungan kelas, rekap TSI, riwayat absensi guru, kelas per guru, ujroh, laporan keuangan, analitik santri, dan pesan otomatis.
+- 86 tool untuk super admin, tetapi 14 fitur yang lebih baru belum punya tool: closing CS AI vs Admin, program pendek, ijazah program, link pendaftaran, affiliate, monitoring kelas, kunjungan kelas, rekap TSI, riwayat absensi guru, kelas per guru, ujroh, laporan keuangan, analitik santri, dan pesan otomatis.
 - Petunjuk server (`Instructions`) panjangnya 8.504 byte untuk super admin. Client Claude memotongnya di sekitar 4.000 byte, jadi "Aturan menjawab" (mulai byte 4.656) tidak pernah sampai ke AI.
 
 ## Keputusan pemilik
