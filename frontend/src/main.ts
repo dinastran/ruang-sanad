@@ -36,6 +36,7 @@ const PAGE_TITLES: Record<string, string> = {
 	"app/LeadLaporan": "Laporan Leads",
 	"app/LeadFollowups": "Follow-up Leads",
 	"app/IntegrasiWhatsApp": "Integrasi WhatsApp",
+	"app/IntegrasiAPI": "Integrasi API",
 	"app/SantriForm": "Form Santri",
 	"app/PerluDilengkapi": "Perlu Dilengkapi",
 	"app/KelasList": "Daftar Kelas",

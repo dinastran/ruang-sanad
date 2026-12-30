@@ -254,6 +254,16 @@ func main() {
 		Monitoring: koordinatorMonitoringService, Kunjungan: kunjunganService, Kelas: kelasService, Analitik: santriAnalyticsService,
 		Pesanan: productOrderService, Pengingat: pengingatService, Ujroh: ujrohService, Laporan: laporanService,
 	})
+
+	// API for other platforms: installs the change log triggers, so it runs
+	// after the migrations.
+	apiKunciService := services.NewAPIKunciService(querier)
+	apiDataService := services.NewAPIDataService(querier, aiAgentService)
+	if err := apiDataService.Siapkan(context.Background()); err != nil {
+		slog.Error("API integrasi gagal disiapkan", "error", err)
+	}
+	apiWebhookService := services.NewAPIWebhookService(querier, apiDataService, []byte(cfg.SessionSecret), cfg.APIWebhookHostLokal)
+	startAPIWorker(apiKunciService, apiWebhookService)
 	guruHandler := handlers.NewGuruHandler(guruService, pertemuanService, riayahService, sessionStore, inertiaService, notificationService).WithRiayahSantri(riayahSantriService).WithBeranda(services.NewGuruBerandaService(querier, tsiService))
 	pertemuanHandler := handlers.NewPertemuanHandler(guruService, pertemuanService, jadwalPertemuanService, sessionStore, inertiaService)
 	pertemuanHandler.SetIzin(izinService)
@@ -319,6 +329,8 @@ func main() {
 		ProductOrders:               productOrderHandler,
 		MCP:                         handlers.NewMCPHandler(aiTokenService, aiAgentService, cfg.AppURL, cfg.AllowedOrigins, Version),
 		OAuth:                       handlers.NewOAuthHandler(services.NewOAuthService(querier, cfg.OAuthRedirectHosts), aiAgentService, userService, sessionStore, inertiaService, cfg.AppURL),
+		APIV1:                       handlers.NewAPIV1Handler(apiKunciService, apiDataService, cfg.AppURL),
+		IntegrasiAPI:                handlers.NewIntegrasiAPIHandler(apiKunciService, apiDataService, apiWebhookService, sessionStore, inertiaService, cfg.AppURL),
 		AIAkses:                     handlers.NewAIAksesHandler(aiTokenService, aiAgentService, userService, sessionStore, inertiaService, cfg.AppURL),
 		CsAiIngest:                  handlers.NewCsAiIngestHandler(leadService, cfg.CSBridgeIngestToken, cfg.CSBridgeAllowedCIDRs).WithJadwal(jadwalService),
 		JadwalPenawaran:             handlers.NewJadwalPenawaranHandler(jadwalService, sessionStore, inertiaService),
@@ -611,6 +623,31 @@ func startWAOutboxWorker(outbox *services.WAOutboxService) {
 			}
 			if res.Queued > 0 || res.Sent > 0 || res.Failed > 0 {
 				slog.Info("worker kirim WA", "masuk_antrean", res.Queued, "terkirim", res.Sent, "gagal", res.Failed)
+			}
+		}
+	}()
+}
+
+// startAPIWorker delivers data changes to webhooks every 30 seconds and tidies
+// up API usage once a day.
+func startAPIWorker(kunci *services.APIKunciService, webhook *services.APIWebhookService) {
+	go func() {
+		kirim, rawat := time.NewTicker(30*time.Second), time.NewTicker(24*time.Hour)
+		defer kirim.Stop()
+		defer rawat.Stop()
+		if err := kunci.Rawat(context.Background()); err != nil {
+			slog.Error("perawatan API gagal", "error", err)
+		}
+		for {
+			select {
+			case <-kirim.C:
+				if err := webhook.Jalankan(context.Background()); err != nil {
+					slog.Error("worker webhook API gagal", "error", err)
+				}
+			case <-rawat.C:
+				if err := kunci.Rawat(context.Background()); err != nil {
+					slog.Error("perawatan API gagal", "error", err)
+				}
 			}
 		}
 	}()

@@ -142,6 +142,56 @@ type Angkatan struct {
 	CreatedAt  time.Time
 }
 
+type ApiKunci struct {
+	ID                int64
+	Nama              string
+	KunciHash         string
+	Prefix            string
+	Kelompok          string
+	Izin              string
+	BerlakuSampai     time.Time
+	TerakhirDipakaiAt sql.NullTime
+	DicabutAt         sql.NullTime
+	DibuatOleh        sql.NullInt64
+	CreatedAt         time.Time
+}
+
+type ApiPemakaian struct {
+	KunciID    int64
+	Tanggal    string
+	Sumber     string
+	Permintaan int64
+	Baris      int64
+	Gagal      int64
+	TerakhirAt time.Time
+}
+
+type ApiPerubahan struct {
+	ID        int64
+	Sumber    string
+	Baris     string
+	Aksi      string
+	DibuatID  sql.NullInt64
+	CreatedAt time.Time
+}
+
+type ApiWebhook struct {
+	ID            int64
+	KunciID       int64
+	Nama          string
+	Url           string
+	Garam         string
+	Sumber        string
+	SertakanData  int64
+	IsAktif       int64
+	Kursor        int64
+	GagalBeruntun int64
+	CobaLagiAt    sql.NullTime
+	GalatTerakhir string
+	BerhasilAt    sql.NullTime
+	CreatedAt     time.Time
+}
+
 type Broadcast struct {
 	ID              int64
 	Judul           string

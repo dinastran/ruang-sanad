@@ -54,6 +54,8 @@ jobs:
         run: GOFLAGS=-mod=mod go test ./app/services -run '^(TestBroadcast|TestParseBroadcastDevices|TestRenderBroadcast)' -count=1
       - name: MCP tools tests
         run: GOFLAGS=-mod=mod go test ./app/services -run '^TestAI' -count=1
+      - name: API integrasi tests
+        run: GOFLAGS=-mod=mod go test ./app/services -run '^TestAPI' -count=1
       - name: Transactional CAPI Purchase regression tests
         run: GOFLAGS=-mod=mod go test ./app/services -run '^TestLeadConvert(QueuesPurchaseInTransaction|PurchaseOutboxFailureRollsBackEverything|DoesNotQueueCAPIWhenDisabled)$' -count=1
       - name: Onboarding sprint regression tests

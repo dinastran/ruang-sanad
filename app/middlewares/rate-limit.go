@@ -169,6 +169,21 @@ var (
 		},
 	})
 
+	// APIV1RateLimit: 120 requests per minute per API key (or per IP without
+	// one). The dashboard shares one database connection with the API.
+	APIV1RateLimit = NewRateLimiter(RateLimiterConfig{
+		MaxRequests: 120,
+		Window:      time.Minute,
+		Message:     "terlalu_banyak_permintaan",
+		CustomKeyFn: func(c *fiber.Ctx) string {
+			if auth := c.Get(fiber.HeaderAuthorization); auth != "" {
+				sum := sha256.Sum256([]byte(auth))
+				return "api:" + hex.EncodeToString(sum[:8])
+			}
+			return "api-ip:" + c.IP()
+		},
+	})
+
 	// OAuthRegisterRateLimit: AI apps register themselves (OAuth DCR) once per
 	// connector setup; 20 per hour per IP is plenty.
 	OAuthRegisterRateLimit = NewRateLimiter(RateLimiterConfig{
