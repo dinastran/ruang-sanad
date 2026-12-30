@@ -49,9 +49,11 @@ type Config struct {
 	// Sapa Mahasantri: webhook secret of the GOWA admin_kelas device and the
 	// Hermes profile that drafts replies.
 	SapaGowaWebhookSecret string
-	SapaHermesURL         string
-	SapaHermesAPIKey      string
-	SapaHermesModel       string
+	// Hosts an API webhook may reach over http or on a private address.
+	APIWebhookHostLokal []string
+	SapaHermesURL       string
+	SapaHermesAPIKey    string
+	SapaHermesModel     string
 	// Broadcast WhatsApp: GOWA devices allowed to send broadcasts, as
 	// "device_id|Label=api_key" separated by commas (one key per device), and
 	// the webhook secret of those devices (replies and STOP).
@@ -127,6 +129,7 @@ func Load() *Config {
 		GowaPass:                   getEnv("GOWA_PASS", ""),
 		GowaAdminKelasAPIKey:       strings.TrimSpace(getEnv("GOWA_ADMIN_KELAS_API_KEY", "")),
 		SapaGowaWebhookSecret:      strings.TrimSpace(getEnv("SAPA_GOWA_WEBHOOK_SECRET", "")),
+		APIWebhookHostLokal:        splitList(strings.ToLower(getEnv("API_WEBHOOK_HOST_LOKAL", ""))),
 		SapaHermesURL:              strings.TrimRight(getEnv("SAPA_HERMES_URL", ""), "/"),
 		SapaHermesAPIKey:           strings.TrimSpace(getEnv("SAPA_HERMES_API_KEY", "")),
 		SapaHermesModel:            strings.TrimSpace(getEnv("SAPA_HERMES_MODEL", "")),

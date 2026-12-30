@@ -100,6 +100,7 @@ var AICakupanMenu = []AICakupan{
 	{Jalur: "/app/master", Menu: "Data Master", Alasan: "Data referensi; level, tipe, dan angkatan sudah ikut di tool santri dan kelas."},
 	{Jalur: "/app/api/master/*", Menu: "Pilihan Data Master", Alasan: "Isi pilihan formulir, bukan halaman."},
 	{Jalur: "/app/integrasi-whatsapp", Menu: "Integrasi WhatsApp", Alasan: "Pengaturan teknis dan kunci akses; hanya manusia."},
+	{Jalur: "/app/integrasi-api", Menu: "Integrasi API", Alasan: "Kunci akses platform lain; hanya manusia."},
 	{Jalur: "/app/ai-akses", Menu: "Akses AI", Alasan: "Mengatur token AI; AI tidak boleh mengatur aksesnya sendiri."},
 	{Jalur: "/admin", Menu: "Admin", Alasan: "Akun dan hak akses pengguna; hanya manusia."},
 	{Jalur: "/admin/users", Menu: "Kelola Pengguna", Alasan: "Akun dan hak akses pengguna; hanya manusia."},

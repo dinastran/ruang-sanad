@@ -87,6 +87,19 @@ Dashboard ini juga dipakai lewat AI (Claude, ChatGPT, Hermes) di endpoint `/mcp`
 
 `go test ./routes ./app/services -run 'MCP|TestAI'` gagal bila ada halaman tanpa tool dan tanpa alasan. Tes ini **tidak** menangkap tambahan kecil di halaman lama; itu tanggung jawab yang mengerjakan.
 
+## API Integrasi (🔴 Wajib untuk setiap tabel atau kolom baru)
+
+Aplikasi lain mengambil data dashboard lewat `/api/v1` dan webhook. **Setiap migrasi yang menambah, mengganti nama, atau menghapus tabel/kolom WAJIB memperbarui `app/services/api_katalog.go` di PR yang sama, tanpa menunggu diminta.** Endpoint, webhook, OpenAPI, dan halaman Integrasi API ikut dari sana; tidak perlu menulis handler.
+
+1. **Tabel baru** → `APIKatalog` (kelompok, keterangan, kolom) atau `APITabelTutup` beserta alasannya.
+2. **Kolom baru** → tulis di `Kolom`, atau di `Tutup` beserta alasannya.
+3. **Selalu tutup**: password, token, tautan rahasia, link Zoom, lokasi berkas, IP, dan isi mentah dari pihak luar.
+4. **Tandai yang sensitif**: `:kontak` (nomor, email, domisili, data pribadi), `:chat` (isi pesan), `:honor` (nominal per orang), `:rekening`. Ragu → tandai atau tanya pemilik.
+5. **Mengganti nama atau menghapus kolom memutus aplikasi lain** yang memakainya. Sebutkan di PR.
+6. **Angka hitungan baru** yang punya tool MCP baca → daftarkan di `APILaporanSemua` bila tool itu tidak menulis apa pun.
+
+`go test ./app/services -run '^TestAPI'` gagal bila ada tabel atau kolom yang belum diputuskan. Panduan pemakai: `docs/panduan/api-integrasi.md`.
+
 ## Design Principles (Wajib Dibaca Sebelum Generate Frontend)
 
 Sebelum nulis kode frontend apapun (halaman baru, komponen, landing page):

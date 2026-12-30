@@ -84,6 +84,8 @@ type Handlers struct {
 	Broadcast                   *handlers.BroadcastHandler
 	BroadcastKontak             *handlers.BroadcastKontakHandler
 	BroadcastWebhook            *handlers.BroadcastWebhookHandler
+	APIV1                       *handlers.APIV1Handler
+	IntegrasiAPI                *handlers.IntegrasiAPIHandler
 	PWA                         *handlers.PWAHandler
 }
 
@@ -98,6 +100,7 @@ func SetupRoutes(app *fiber.App, h Handlers, store *session.Store, userService *
 	setupAppRoutes(app, h, store, userService, csrfMiddleware)
 	setupAdminRoutes(app, h, store, userService, csrfMiddleware)
 	setupMCPRoutes(app, h.MCP)
+	setupAPIV1Routes(app, h.APIV1)
 	setupOAuthRoutes(app, h.OAuth, store, csrfMiddleware)
 	setupIntegrationRoutes(app, h.CsAiIngest)
 	// GOWA device admin_kelas → kotak masuk Sapa Mahasantri (HMAC-signed, no session/CSRF).
@@ -220,6 +223,26 @@ func setupMCPRoutes(app *fiber.App, h *handlers.MCPHandler) {
 	app.Delete("/mcp", h.MethodNotAllowed)
 }
 
+// setupAPIV1Routes exposes read-only dashboard data to other platforms. Each
+// request is authenticated by an API key from /app/integrasi-api, without a
+// session or CSRF token. It is meant for servers: a key in browser code is
+// public.
+func setupAPIV1Routes(app *fiber.App, h *handlers.APIV1Handler) {
+	if h == nil {
+		return
+	}
+	api := app.Group("/api/v1", middlewares.APIV1RateLimit.Limit(), h.Masuk)
+	api.Get("/", h.Info)
+	api.Get("/sumber", h.Sumber)
+	api.Get("/openapi.json", h.OpenAPI)
+	api.Get("/perubahan", h.Perubahan)
+	api.Get("/data/:sumber", h.Data)
+	api.Get("/data/:sumber/:id", h.Satu)
+	api.Get("/laporan", h.DaftarLaporan)
+	api.Get("/laporan/:nama", h.Laporan)
+	api.All("/*", h.TidakAda)
+}
+
 // setupOAuthRoutes exposes the OAuth 2.1 authorization server Claude.ai and
 // ChatGPT use to connect to /mcp. Discovery, registration, token and revoke
 // are machine endpoints (no session/CSRF); the consent page uses the normal
@@ -322,6 +345,19 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 		protected.Post("/ai-akses/token", h.AIAkses.Store)
 		protected.Delete("/ai-akses/token/:id", h.AIAkses.Revoke)
 		protected.Put("/ai-akses/token/:id/kontak", h.AIAkses.Kontak)
+	}
+
+	// API keys and webhooks for other platforms
+	if h.IntegrasiAPI != nil {
+		hanyaSuperAdmin := middlewares.RoleRequired(store, userService, "super_admin")
+		protected.Get("/integrasi-api", hanyaSuperAdmin, h.IntegrasiAPI.Index)
+		protected.Post("/integrasi-api/kunci", hanyaSuperAdmin, h.IntegrasiAPI.BuatKunci)
+		protected.Put("/integrasi-api/kunci/:id", hanyaSuperAdmin, h.IntegrasiAPI.UbahKunci)
+		protected.Delete("/integrasi-api/kunci/:id", hanyaSuperAdmin, h.IntegrasiAPI.CabutKunci)
+		protected.Post("/integrasi-api/webhook", hanyaSuperAdmin, h.IntegrasiAPI.BuatWebhook)
+		protected.Put("/integrasi-api/webhook/:id", hanyaSuperAdmin, h.IntegrasiAPI.UbahWebhook)
+		protected.Post("/integrasi-api/webhook/:id/tes", hanyaSuperAdmin, h.IntegrasiAPI.TesWebhook)
+		protected.Delete("/integrasi-api/webhook/:id", hanyaSuperAdmin, h.IntegrasiAPI.HapusWebhook)
 	}
 
 	// Upload

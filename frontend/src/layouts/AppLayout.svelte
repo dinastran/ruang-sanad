@@ -39,6 +39,7 @@
 		Send,
 		ChartColumn,
 		Plug,
+		Webhook,
 		PhoneCall,
 		Kanban,
 		CircleDot,
@@ -165,6 +166,7 @@
 		{ href: "/admin/import", label: "Import CSV", group: "import", category: "Administrasi", show: isSuperAdmin, icon: FileSpreadsheet },
 		{ href: "/admin/users", label: "Kelola User", group: "users", category: "Administrasi", show: isSuperAdmin, icon: Shield },
 		{ href: "/app/integrasi-whatsapp", label: "Integrasi WhatsApp", group: "integrasi-whatsapp", category: "Administrasi", show: isSuperAdmin, icon: Plug },
+		{ href: "/app/integrasi-api", label: "Integrasi API", group: "integrasi-api", category: "Administrasi", show: isSuperAdmin, icon: Webhook },
 		{ href: "/app/ai-akses", label: "Akses AI", group: "ai-akses", category: "Administrasi", show: canAIAkses, icon: Bot },
 		{ href: "/app/guru", label: "Dashboard", group: "guru-dashboard", category: "Guru", show: isGuruWorkflow, icon: GraduationCap },
 		{ href: "/app/guru/jadwal-pertemuan", label: "Agenda Mengajar", group: "guru-jadwal", category: "Guru", show: isGuruWorkflow, icon: CalendarClock },
@@ -247,6 +249,7 @@
 		if (path.startsWith("/admin/users")) return "users";
 		if (path.startsWith("/app/profile")) return "profile";
 		if (path.startsWith("/app/ai-akses")) return "ai-akses";
+		if (path.startsWith("/app/integrasi-api")) return "integrasi-api";
 		if (path.startsWith("/app/guru/jadwal-pertemuan")) return "guru-jadwal";
 		if (path.startsWith("/app/guru/riwayat-mengajar")) return "guru-riwayat-mengajar";
 		if (path.startsWith("/app/guru/kelas")) return "guru-kelas";
