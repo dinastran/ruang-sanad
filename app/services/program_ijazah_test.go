@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/json"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -216,13 +217,12 @@ func TestIjazahLulusOtomatisDanBroadcastLink(t *testing.T) {
 	x := ijazah()
 	require.NotNil(t, x)
 	require.Equal(t, models.IjazahOtomatis, x.Sumber)
-	draf, err := svc.DrafBroadcast(ctx, f.programID, 0)
-	require.NoError(t, err)
-	require.NotZero(t, draf)
 	d, err := f.programs.Detail(f.programID)
 	require.NoError(t, err)
-	require.Equal(t, draf, d.IjazahBroadcastID)
-	again, err := svc.SiapkanBroadcast(ctx, f.programID, 0, f.csID)
+	draf := d.IjazahBroadcast.Isi.Draf
+	require.NotZero(t, draf)
+	require.Zero(t, d.IjazahBroadcast.Unduh)
+	again, err := svc.SiapkanBroadcast(ctx, f.programID, 0, false, f.csID)
 	require.NoError(t, err)
 	require.Equal(t, draf, again, "one draft per batch")
 
@@ -242,7 +242,7 @@ func TestIjazahLulusOtomatisDanBroadcastLink(t *testing.T) {
 	require.Len(t, rows, 1)
 	require.Contains(t, rows[0].Isi, "https://dash.test/ijazah/"+x.Token)
 	require.Contains(t, rows[0].Isi, "Kak Ahmad Budi")
-	_, err = svc.SiapkanBroadcast(ctx, f.programID, 0, f.csID)
+	_, err = svc.SiapkanBroadcast(ctx, f.programID, 0, false, f.csID)
 	require.ErrorContains(t, err, "sudah dikirimi link")
 
 	// Once the link went out, a correction keeps the mark (the link stays valid).
@@ -284,4 +284,86 @@ func TestBroadcastLinkIjazahValidasi(t *testing.T) {
 	require.ErrorContains(t, err, "hanya peserta program")
 	_, err = f.svc.Buat(ctx, models.BroadcastInput{Judul: "x", DeviceID: "cs-ai", Varian: []string{"Isi data: {link_ijazah}"}, Filter: ijazah}, 0)
 	require.NoError(t, err)
+}
+
+func TestBroadcastLinkUnduhIjazah(t *testing.T) {
+	f := setupSBAF(t)
+	ctx := t.Context()
+	bc := NewBroadcastService(f.querier, t.TempDir(), []BroadcastDevice{{ID: "cs-ai", Label: "CS AI", Gateway: newFakeBroadcastGowa()}})
+	bc.SetAppURL("https://dash.test")
+	svc := NewProgramIjazahService(f.querier, t.TempDir())
+	svc.SetBroadcast(bc)
+	kirim := func(id int64) queries.BroadcastPenerima {
+		t.Helper()
+		n, err := bc.Jadwalkan(ctx, id, f.csID, false)
+		require.NoError(t, err)
+		require.Equal(t, 1, n)
+		rows, _, err := f.querier.ListBroadcastPenerima(ctx, id, queries.BroadcastPenerimaFilter{}, 10, 0)
+		require.NoError(t, err)
+		require.Len(t, rows, 1)
+		return rows[0]
+	}
+	unduh := func() IjazahBroadcastBatch {
+		t.Helper()
+		st, err := svc.StatusBroadcast(ctx, f.programID, 0)
+		require.NoError(t, err)
+		require.True(t, st.Siap)
+		return st.Unduh
+	}
+
+	orderID, err := f.service.DaftarkanPeserta(ctx, f.leadID, f.csID, models.LeadPesertaRequest{JenisKelamin: "L"})
+	require.NoError(t, err)
+	_, err = svc.TandaiLulus(ctx, f.programID, []int64{orderID}, f.csID)
+	require.NoError(t, err)
+	isi, err := svc.SiapkanBroadcast(ctx, f.programID, 0, false, f.csID)
+	require.NoError(t, err)
+	kirim(isi) // the form link went out earlier; it is the same URL
+
+	x, err := f.querier.GetProgramIjazah(ctx, orderID)
+	require.NoError(t, err)
+	require.NoError(t, svc.Kirim(ctx, x.Token, dataIjazah(), bytes.NewReader(fotoJPEG(t, 300, 400))))
+	require.NoError(t, svc.SimpanGuru(ctx, f.programID, 0, "samai", guruLengkap(t), f.csID))
+	require.Zero(t, unduh(), "data not approved yet")
+
+	require.NoError(t, svc.Setujui(ctx, f.programID, orderID, f.csID))
+	require.Equal(t, IjazahBroadcastBatch{Penerima: 1}, unduh())
+
+	// The AI can count and draft for this audience, but never sees the link.
+	agent := NewAIAgentService(f.querier, nil, nil, nil, nil, nil, f.service, nil, nil)
+	agent.SetLayananBroadcast(bc)
+	cs := aiPenulis("cs", f.csID)
+	cs.CanReadContact = true
+	audiens := fiturCall(t, agent, cs, "cek_audiens_broadcast", map[string]any{"filter": map[string]any{
+		"peserta": map[string]any{"aktif": true, "program_ids": []int64{f.programID}, "ijazah_unduh": true}}})
+	raw, err := json.Marshal(audiens)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, audiens["total"])
+	require.NotContains(t, string(raw), x.Token)
+
+	// Without complete teacher data there is nothing to download.
+	_, err = f.db.Exec(`UPDATE program_ijazah_guru SET tanggal = ''`)
+	require.NoError(t, err)
+	require.Zero(t, unduh())
+	_, err = svc.SiapkanBroadcast(ctx, f.programID, 0, true, f.csID)
+	require.ErrorContains(t, err, "data guru lengkap")
+	_, err = f.db.Exec(`UPDATE program_ijazah_guru SET tanggal = '2026-12-08'`)
+	require.NoError(t, err)
+
+	id, err := svc.SiapkanBroadcast(ctx, f.programID, 0, true, f.csID)
+	require.NoError(t, err)
+	require.NotEqual(t, isi, id)
+	require.Equal(t, IjazahBroadcastBatch{Draf: id}, unduh())
+	again, err := svc.SiapkanBroadcast(ctx, f.programID, 0, true, f.csID)
+	require.NoError(t, err)
+	require.Equal(t, id, again, "one draft per batch")
+
+	row := kirim(id)
+	require.Contains(t, row.Isi, "https://dash.test/ijazah/"+x.Token)
+	require.Contains(t, row.Isi, "sudah jadi")
+	require.Zero(t, unduh(), "nobody gets the download link twice")
+
+	both := filterBroadcastIjazah(f.programID, 0, true)
+	both.Peserta.Ijazah = true
+	_, err = bc.Pratinjau(ctx, both, 0)
+	require.ErrorContains(t, err, "pilih salah satu")
 }

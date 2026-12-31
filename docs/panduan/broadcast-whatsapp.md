@@ -170,7 +170,7 @@ Aturan yang berlaku otomatis:
 
 ## Broadcast yang dibuat AI lewat MCP
 
-Token MCP milik role CS atau Admin yang punya izin tulis bisa merencanakan broadcast: menulis copy dan variasinya, memilih penerima dengan filter yang sama seperti di form (sumber, program, tahap, status, label, gender, tanggal lead masuk, santri termasuk tipe kelasnya, peserta program), mengatur jadwal, melampirkan media yang sudah pernah diunggah, dan membuat rangkaian follow-up berjenjang. Tidak ada yang perlu diatur di server; tool muncul sendiri setelah deploy.
+Token MCP milik role CS atau Admin yang punya izin tulis bisa merencanakan broadcast: menulis copy dan variasinya, memilih penerima dengan filter yang sama seperti di form (sumber, program, tahap, status, label, gender, tanggal lead masuk, santri termasuk tipe kelasnya, peserta program, termasuk peserta lulus yang perlu dikirimi link isi data atau link unduh ijazah), mengatur jadwal, melampirkan media yang sudah pernah diunggah, dan membuat rangkaian follow-up berjenjang. Tidak ada yang perlu diatur di server; tool muncul sendiri setelah deploy.
 
 Yang perlu diketahui tim:
 

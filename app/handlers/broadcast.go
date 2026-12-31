@@ -104,7 +104,7 @@ func (h *BroadcastHandler) formProps(c *fiber.Ctx) (fiber.Map, error) {
 	if err != nil {
 		return nil, err
 	}
-	return fiber.Map{"user": sessionUser(sess), "referensi": ref, "perangkat": perangkat, "pengaturan": set, "daftarKontak": kontak}, nil
+	return fiber.Map{"user": sessionUser(sess), "referensi": ref, "perangkat": perangkat, "pengaturan": set, "daftarKontak": kontak, "templatIjazah": h.bc.TemplatIjazah()}, nil
 }
 
 func (h *BroadcastHandler) Baru(c *fiber.Ctx) error {

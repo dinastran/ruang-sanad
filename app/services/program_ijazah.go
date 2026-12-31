@@ -355,39 +355,71 @@ func (s *ProgramIjazahService) CekLulusOtomatis(ctx context.Context, programID, 
 
 // --- Broadcast link ijazah ----------------------------------------------------------
 
-const ijazahPesanBroadcast = `Assalamu'alaikum Kak {nama},
-
-Alhamdulillah, Kakak lulus {program} dan berhak mendapat ijazah. Mohon isi data untuk ijazah (nama lengkap, bin/binti, nama dalam tulisan Arab, dan foto formal 3x4) lewat link pribadi berikut:
-{link_ijazah}
-
-Link ini khusus untuk Kakak, mohon tidak dibagikan. Jazakumullahu khairan.`
-
 // BroadcastSiap reports whether link broadcasts can be prepared.
 func (s *ProgramIjazahService) BroadcastSiap() bool {
 	return s.bc != nil && s.bc.Aktif() && s.bc.appURL != ""
 }
 
-// DrafBroadcast returns the draft that sends one batch's links, or 0.
-func (s *ProgramIjazahService) DrafBroadcast(ctx context.Context, programID, batchID int64) (int64, error) {
-	if !s.BroadcastSiap() {
-		return 0, nil
+// IjazahBroadcastBatch is one kind of link broadcast of a batch: the draft
+// (0 = none) or, without one, how many participants a new draft would reach.
+type IjazahBroadcastBatch struct {
+	Draf     int64 `json:"draf"`
+	Penerima int   `json:"penerima"`
+}
+
+// IjazahBroadcast is the state of a batch's link broadcasts: Isi asks for the
+// certificate data, Unduh sends the download link. Siap: broadcasts are set up.
+type IjazahBroadcast struct {
+	Siap  bool                 `json:"siap"`
+	Isi   IjazahBroadcastBatch `json:"isi"`
+	Unduh IjazahBroadcastBatch `json:"unduh"`
+}
+
+// StatusBroadcast reads the state of one batch's link broadcasts.
+func (s *ProgramIjazahService) StatusBroadcast(ctx context.Context, programID, batchID int64) (IjazahBroadcast, error) {
+	out := IjazahBroadcast{Siap: s.BroadcastSiap()}
+	if !out.Siap {
+		return out, nil
 	}
-	return s.querier.DrafBroadcastIjazah(ctx, programID, batchID)
+	for _, x := range []struct {
+		unduh bool
+		dst   *IjazahBroadcastBatch
+	}{{false, &out.Isi}, {true, &out.Unduh}} {
+		id, err := s.querier.DrafBroadcastIjazah(ctx, programID, batchID, x.unduh)
+		if err != nil {
+			return out, err
+		}
+		if x.dst.Draf = id; id > 0 {
+			continue
+		}
+		info, err := s.bc.Pratinjau(ctx, filterBroadcastIjazah(programID, batchID, x.unduh), 0)
+		if err != nil {
+			return out, err
+		}
+		x.dst.Penerima = info.Total
+	}
+	return out, nil
+}
+
+func filterBroadcastIjazah(programID, batchID int64, unduh bool) models.BroadcastFilter {
+	return models.BroadcastFilter{Peserta: models.BroadcastPesertaFilter{
+		Aktif: true, Program: []int64{programID}, Ijazah: !unduh, IjazahUnduh: unduh, BatchID: &batchID}}
 }
 
 // SiapkanBroadcast returns the draft broadcast that sends the private link to
-// every lulus participant of the batch who has not received it yet, creating
-// it when there is none. It is only a draft: an admin or CS checks it and
-// presses Kirim on the broadcast page.
-func (s *ProgramIjazahService) SiapkanBroadcast(ctx context.Context, programID, batchID, oleh int64) (int64, error) {
+// the batch's participants who have not received it yet, creating it when
+// there is none: the form link to those who have not filled in their data, or
+// with unduh the download link to those whose certificate is ready. It is only
+// a draft: an admin or CS checks it and presses Kirim on the broadcast page.
+func (s *ProgramIjazahService) SiapkanBroadcast(ctx context.Context, programID, batchID int64, unduh bool, oleh int64) (int64, error) {
 	p, err := s.program(ctx, programID)
 	if err != nil {
 		return 0, err
 	}
-	return s.siapkanBroadcast(ctx, p, batchID, oleh)
+	return s.siapkanBroadcast(ctx, p, batchID, unduh, oleh)
 }
 
-func (s *ProgramIjazahService) siapkanBroadcast(ctx context.Context, p *models.LeadProgram, batchID, oleh int64) (int64, error) {
+func (s *ProgramIjazahService) siapkanBroadcast(ctx context.Context, p *models.LeadProgram, batchID int64, unduh bool, oleh int64) (int64, error) {
 	if s.bc == nil || !s.bc.Aktif() {
 		return 0, ijazahErr("Broadcast WhatsApp belum diatur, jadi link perlu dikirim lewat tombol Salin pesan")
 	}
@@ -396,19 +428,25 @@ func (s *ProgramIjazahService) siapkanBroadcast(ctx context.Context, p *models.L
 	}
 	s.bcMu.Lock()
 	defer s.bcMu.Unlock()
-	if id, err := s.querier.DrafBroadcastIjazah(ctx, p.ID, batchID); err != nil || id > 0 {
+	if id, err := s.querier.DrafBroadcastIjazah(ctx, p.ID, batchID, unduh); err != nil || id > 0 {
 		return id, err
 	}
-	b := batchID
-	f := models.BroadcastFilter{Peserta: models.BroadcastPesertaFilter{Aktif: true, Program: []int64{p.ID}, Ijazah: true, BatchID: &b}}
+	f := filterBroadcastIjazah(p.ID, batchID, unduh)
 	info, err := s.bc.Pratinjau(ctx, f, 0)
 	if err != nil {
 		return 0, err
 	}
+	judul, pesan := "Link ijazah ", ijazahPesanBroadcast
+	if unduh {
+		judul, pesan = "Link unduh ijazah ", ijazahPesanUnduh
+	}
 	if info.Total == 0 {
+		if unduh {
+			return 0, ijazahErr("Belum ada penerima link unduh di batch ini: data peserta harus disetujui, data guru lengkap, dan link unduhnya belum pernah dikirim")
+		}
 		return 0, ijazahErr("Semua peserta lulus di batch ini sudah dikirimi link atau sudah mengisi data")
 	}
-	judul := "Link ijazah " + p.Nama
+	judul += p.Nama
 	if nama := s.namaBatch(ctx, p, batchID); nama != "" {
 		judul += " · " + nama
 	}
@@ -416,7 +454,7 @@ func (s *ProgramIjazahService) siapkanBroadcast(ctx context.Context, p *models.L
 		judul = string(r[:120])
 	}
 	return s.bc.Buat(ctx, models.BroadcastInput{
-		Judul: judul, DeviceID: s.bc.urutan[0], Varian: []string{ijazahPesanBroadcast}, Filter: f,
+		Judul: judul, DeviceID: s.bc.urutan[0], Varian: []string{pesan}, Filter: f,
 	}, oleh)
 }
 
@@ -426,7 +464,7 @@ func (s *ProgramIjazahService) siapkanBroadcastDiam(ctx context.Context, p *mode
 	if !s.BroadcastSiap() {
 		return
 	}
-	if _, err := s.siapkanBroadcast(ctx, p, batchID, oleh); err != nil {
+	if _, err := s.siapkanBroadcast(ctx, p, batchID, false, oleh); err != nil {
 		var ie *IjazahError
 		if !errors.As(err, &ie) {
 			slog.Error("siapkan broadcast link ijazah", "program", p.ID, "batch", batchID, "error", err)

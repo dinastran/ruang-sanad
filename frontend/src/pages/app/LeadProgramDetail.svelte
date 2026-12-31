@@ -5,7 +5,7 @@
 	import { Toast } from "@lib/notifications/toast";
 	import { getCSRFToken } from "@lib/utils/csrf";
 	import { fmt } from "@components/lead-dashboard/types";
-	import ProgramIjazah, { type Ijazah } from "@components/program/ProgramIjazah.svelte";
+	import ProgramIjazah, { type BroadcastIjazah, type Ijazah } from "@components/program/ProgramIjazah.svelte";
 	import IjazahGuru, { type GuruBatchIjazah } from "@components/program/IjazahGuru.svelte";
 	import { cocokPeserta } from "@lib/utils/cariPeserta";
 	import { ArrowLeft, Search, Check, Copy, ExternalLink, FileImage, Pencil, Plus, Trash2, TriangleAlert, UserRoundPlus, Video } from "lucide-svelte";
@@ -40,8 +40,7 @@
 		batch_id?: number;
 		menunggu_verifikasi?: Menunggu[];
 		ijazah_guru?: GuruBatchIjazah;
-		ijazah_broadcast_id?: number;
-		ijazah_broadcast_siap?: boolean;
+		ijazah_broadcast?: BroadcastIjazah;
 		sources: { id: number; nama: string; is_aktif: boolean }[];
 		produk: Produk[];
 		can_edit: boolean;
@@ -543,7 +542,7 @@
 					<IjazahGuru base={ijazahBase} {batchID} batchNama={batchAktif?.nama ?? ""} guru={ijazahGuru} lulusDisetujui={peserta.filter((p) => p.ijazah?.status === "disetujui").length} />
 				{/if}
 				<ProgramIjazah base={ijazahBase} guru={ijazahGuru} programNama={program.nama} batchNama={batchAktif?.nama ?? ""} {batchID} {peserta} canEdit={props.can_edit}
-					broadcastId={props.ijazah_broadcast_id ?? 0} broadcastSiap={props.ijazah_broadcast_siap ?? false} />
+					broadcast={props.ijazah_broadcast} />
 			{/if}
 		{:else}
 			<section class={panel + " p-4 text-sm text-neutral-600 sm:p-5 dark:text-neutral-300"}>

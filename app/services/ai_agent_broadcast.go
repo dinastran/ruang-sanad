@@ -71,11 +71,13 @@ var aiBroadcastFilterSchema = aiObjProp("Siapa penerimanya. Minimal satu kelompo
 	"peserta": aiObjProp("Peserta program pendek (order produk aktif).", map[string]any{
 		"aktif":       aiProp("boolean", "true = sertakan peserta."),
 		"program_ids": aiArrProp("id program pendek (referensi_broadcast.filter.program_pendek). Kosong = semua.", map[string]any{"type": "integer"}),
+		"ijazah": aiProp("boolean", "true = hanya peserta lulus yang belum mengisi data ijazah dan belum dikirimi link-nya. Wajib program_ids, tanpa kelompok lain, dan tiap variasi memuat {link_ijazah}."),
+		"ijazah_unduh": aiProp("boolean", "true = hanya peserta yang ijazahnya sudah bisa diunduh dan belum dikirimi link unduh. Syaratnya sama dengan ijazah; jangan dipakai bersamaan."),
 	}),
 })
 
 var aiBroadcastVarianSchema = aiArrProp("1–5 variasi isi pesan (maks 4000 karakter); tiap penerima dapat satu variasi acak. "+
-	"Placeholder: {nama} (nama panggilan penerima) dan {program}. Teks STOP ditambahkan otomatis bila sertakan_stop.", map[string]any{"type": "string"})
+	"Placeholder: {nama} (nama panggilan penerima), {program}, dan {link_ijazah} (khusus filter peserta.ijazah / ijazah_unduh). Teks STOP ditambahkan otomatis bila sertakan_stop.", map[string]any{"type": "string"})
 
 func aiBroadcastDrafProps() map[string]any {
 	return map[string]any{
@@ -459,7 +461,9 @@ func (s *AIAgentService) toolReferensiBroadcast(ctx context.Context, p *models.A
 		"tahap_lead":  []string{"baru", "discovery", "rekomendasi", "form_dikirim", "data_terisi", "info_bayar_dikirim", "bukti_masuk", "terverifikasi"},
 		"status_lead": []string{"open", "won", "lost"}, "status_santri": []string{"aktif", "cuti", "nonaktif", "tidak_lanjut"},
 		"tipe_kelas_santri": aiTipeKelasSantri,
-		"placeholder":       map[string]string{"{nama}": "nama panggilan penerima (kosong → \"Kak\")", "{program}": "program lead / peserta; santri: \"Tahsin\" + tipe kelas, mis. \"Tahsin Private\""},
+		"placeholder":       map[string]string{"{nama}": "nama panggilan penerima (kosong → \"Kak\")", "{program}": "program lead / peserta; santri: \"Tahsin\" + tipe kelas, mis. \"Tahsin Private\"",
+			broadcastLinkIjazah: "link pribadi ijazah tiap peserta (isi data, lalu unduh setelah disetujui); hanya dengan filter peserta.ijazah atau peserta.ijazah_unduh. Link aslinya diisi sistem saat dijadwalkan"},
+		"templat_ijazah": s.bc.TemplatIjazah(),
 		"batas": map[string]any{"variasi": broadcastMaxVarian, "karakter_per_pesan": broadcastMaxTeks, "langkah_rangkaian": broadcastMaxLangkah,
 			"jeda_hari_maks": broadcastMaxJedaHari, "broadcast_per_rencana": broadcastMaxKampanye, "rangkaian_per_rencana": broadcastMaxRangkaian},
 		"program_produk": program,

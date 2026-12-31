@@ -260,12 +260,17 @@ func (s *BroadcastService) kumpulkan(ctx context.Context, q *queries.Querier, f 
 	hasil.info.Dihapus = dihapus
 	semua := []models.BroadcastKandidat{}
 	if f.Peserta.Aktif {
-		if f.Peserta.Ijazah && s.appURL == "" {
+		if f.Peserta.LinkIjazah() && s.appURL == "" {
 			return hasil, broadcastInvalid("APP_URL belum diatur, jadi link ijazah tidak bisa dibuat")
 		}
 		k, err := q.BroadcastKandidatPeserta(ctx, f.Peserta)
 		if err != nil {
 			return hasil, err
+		}
+		if f.Peserta.IjazahUnduh {
+			if k, err = ijazahBisaDiunduh(ctx, q, k); err != nil {
+				return hasil, err
+			}
 		}
 		semua = append(semua, k...)
 	}
@@ -434,7 +439,10 @@ func validasiFilter(f models.BroadcastFilter) error {
 	if err := allowed(f.Lead.Status, map[string]bool{"open": true, "won": true, "lost": true}, "status lead"); err != nil {
 		return err
 	}
-	if f.Peserta.Ijazah {
+	if f.Peserta.Ijazah && f.Peserta.IjazahUnduh {
+		return broadcastInvalid("pilih salah satu: link isi data ijazah atau link unduh ijazah")
+	}
+	if f.Peserta.LinkIjazah() {
 		if !f.Peserta.Aktif || f.Lead.Aktif || f.Santri.Aktif || f.Impor.Aktif {
 			return broadcastInvalid("penerima link ijazah hanya peserta program yang lulus; matikan kelompok lain")
 		}
@@ -452,19 +460,66 @@ func validasiFilter(f models.BroadcastFilter) error {
 }
 
 // broadcastLinkIjazah is the placeholder for a participant's private
-// certificate-data link.
+// certificate page: the data form, and the download once approved.
 const broadcastLinkIjazah = "{link_ijazah}"
 
-// cekLinkIjazah: {link_ijazah} only works with the lulus-participant filter,
-// and that filter needs it in every message (the link is the point, and it is
+// Ready-made messages for the two certificate broadcasts.
+const (
+	ijazahPesanBroadcast = `Assalamu'alaikum Kak {nama},
+
+Alhamdulillah, Kakak lulus {program} dan berhak mendapat ijazah. Mohon isi data untuk ijazah (nama lengkap, bin/binti, nama dalam tulisan Arab, dan foto formal 3x4) lewat link pribadi berikut:
+{link_ijazah}
+
+Link ini khusus untuk Kakak, mohon tidak dibagikan. Jazakumullahu khairan.`
+
+	ijazahPesanUnduh = `Assalamu'alaikum Kak {nama},
+
+Alhamdulillah, ijazah {program} Kakak sudah jadi. Silakan unduh lewat link pribadi berikut:
+{link_ijazah}
+
+Link ini khusus untuk Kakak, mohon tidak dibagikan. Barakallahu fiikum, semoga ilmunya bermanfaat.`
+)
+
+// TemplatIjazah returns the ready-made certificate messages for the form.
+func (s *BroadcastService) TemplatIjazah() models.BroadcastTemplatIjazah {
+	return models.BroadcastTemplatIjazah{Isi: ijazahPesanBroadcast, Unduh: ijazahPesanUnduh}
+}
+
+// ijazahBisaDiunduh keeps participants whose batch has at least one
+// certificate with complete teacher data, so the link really has a download.
+func ijazahBisaDiunduh(ctx context.Context, q *queries.Querier, daftar []models.BroadcastKandidat) ([]models.BroadcastKandidat, error) {
+	siap := map[int64]map[int64]bool{} // program → batch
+	out := []models.BroadcastKandidat{}
+	for _, k := range daftar {
+		if siap[k.ProgramID] == nil {
+			siap[k.ProgramID] = map[int64]bool{}
+			guru, err := q.ListProgramIjazahGuru(ctx, k.ProgramID)
+			if err != nil {
+				return nil, err
+			}
+			for i := range guru {
+				if lengkapiGuru(&guru[i]); guru[i].Lengkap {
+					siap[k.ProgramID][guru[i].BatchID] = true
+				}
+			}
+		}
+		if siap[k.ProgramID][k.BatchID] {
+			out = append(out, k)
+		}
+	}
+	return out, nil
+}
+
+// cekLinkIjazah: {link_ijazah} only works with the lulus-participant filters,
+// and those filters need it in every message (the link is the point, and it is
 // how the system knows who has been sent theirs).
 func cekLinkIjazah(varian []string, f models.BroadcastFilter) error {
 	for _, v := range varian {
 		ada := strings.Contains(v, broadcastLinkIjazah)
-		if ada && !f.Peserta.Ijazah {
-			return broadcastInvalid("{link_ijazah} hanya bisa dipakai untuk penerima \"peserta lulus yang belum dikirimi link ijazah\"")
+		if ada && !f.Peserta.LinkIjazah() {
+			return broadcastInvalid("{link_ijazah} hanya bisa dipakai untuk penerima peserta lulus (link isi data atau link unduh ijazah)")
 		}
-		if !ada && f.Peserta.Ijazah {
+		if !ada && f.Peserta.LinkIjazah() {
 			return broadcastInvalid("setiap variasi pesan link ijazah wajib memuat {link_ijazah}")
 		}
 	}

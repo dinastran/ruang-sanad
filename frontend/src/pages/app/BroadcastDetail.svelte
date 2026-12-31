@@ -11,13 +11,13 @@
 	import { STAGE_LABELS, STATUS_LABELS } from "@lib/leads";
 	import {
 		PENERIMA_STATUS, JENIS_LABEL, MEDIA_LABEL, SANTRI_STATUS, TIPE_KELAS, statusClass, rapikanFilter, labelStatus, kelasStatus, tanggalWIB, pesanImpor,
-		type BroadcastDetail, type Penerima, type Pengaturan, type Perangkat, type Referensi, type Pratinjau, type Opsi, type ImporDraf, type KontakDaftar, type KontakHasil,
+		type BroadcastDetail, type Penerima, type Pengaturan, type Perangkat, type Referensi, type Pratinjau, type Opsi, type ImporDraf, type KontakDaftar, type KontakHasil, type TemplatIjazah,
 	} from "@lib/broadcast";
 	import { ArrowLeft, Plus, Trash2, Users, Paperclip, Send, CalendarClock, Pause, Play, X, RotateCcw, Save, Bot, Check, ListOrdered, Upload, Download, Search } from "lucide-svelte";
 
 	interface Props {
 		user?: User; referensi: Referensi; perangkat: Perangkat[] | null; pengaturan: Pengaturan;
-		daftarKontak?: KontakDaftar[] | null; impor?: ImporDraf;
+		daftarKontak?: KontakDaftar[] | null; templatIjazah: TemplatIjazah; impor?: ImporDraf;
 		broadcast: BroadcastDetail | null; penerima?: Penerima[] | null; penerimaTotal?: number; filterStatus?: string; cari?: string; halaman?: number;
 	}
 	let props: Props = $props();
@@ -33,13 +33,14 @@
 	let menunggu = $derived(!!b && b.status === "draf" && b.persetujuan === "menunggu");
 	let alasanTolak = $state("");
 
+	const PESAN_AWAL = "Assalamu'alaikum Kak {nama},\n\n";
 	// The form is seeded once; a save reloads the page with fresh props.
 	const awal = untrack(() => props.broadcast);
 	const deviceAwal = untrack(() => props.perangkat?.[0]?.device_id ?? "");
 	let form = $state({
 		judul: awal?.judul ?? "",
 		device_id: awal?.device_id ?? deviceAwal,
-		varian: awal?.varian?.length ? [...awal.varian] : ["Assalamu'alaikum Kak {nama},\n\n"],
+		varian: awal?.varian?.length ? [...awal.varian] : [PESAN_AWAL],
 		filter: rapikanFilter(awal?.filter),
 		sertakan_stop: awal ? awal.sertakan_stop : true,
 		kecualikan_hari: awal?.kecualikan_hari ?? 7,
@@ -87,6 +88,23 @@
 	const chip = (on: boolean) => `rounded-full border px-2.5 py-1 text-xs font-medium ${on ? "border-gold-500 bg-gold-100 text-neutral-900 dark:bg-gold-500/20 dark:text-gold-200" : "border-neutral-200 text-neutral-600 hover:bg-neutral-50 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/[0.06]"}`;
 
 	const lamaBaca = (pesan: string) => Math.max(3000, pesan.length * 60);
+
+	// Certificate link broadcasts: who gets it, and the message that goes with it.
+	type ModeIjazah = "" | "isi" | "unduh";
+	let modeIjazah = $derived<ModeIjazah>(form.filter.peserta.ijazah_unduh ? "unduh" : form.filter.peserta.ijazah ? "isi" : "");
+	let pesanIjazah = $derived(modeIjazah ? props.templatIjazah[modeIjazah] : "");
+	function pilihModeIjazah(mode: ModeIjazah) {
+		form.filter.peserta.ijazah = mode === "isi";
+		form.filter.peserta.ijazah_unduh = mode === "unduh";
+		if (mode) {
+			// These links go to participants only, and someone who just got the form link still needs the download link.
+			form.filter.lead.aktif = form.filter.santri.aktif = form.filter.impor.aktif = false;
+			form.kecualikan_hari = 0;
+		}
+		// Swap the message only when nobody has written their own.
+		const bawaan = [PESAN_AWAL, props.templatIjazah.isi, props.templatIjazah.unduh].map((t) => t.trim());
+		if (form.varian.length === 1 && (!form.varian[0].trim() || bawaan.includes(form.varian[0].trim()))) form.varian = [mode ? props.templatIjazah[mode] : PESAN_AWAL];
+	}
 
 	function toggle<T>(list: T[], v: T): T[] {
 		return list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
@@ -422,8 +440,13 @@
 					{#if form.filter.peserta.aktif}
 						<div class="pl-6"><span class={label}>Program (kosong = semua program)</span>
 							<div class="flex flex-wrap gap-1.5">{#each opsi(props.referensi.program_pendek) as o (o.id)}<button type="button" class={chip(form.filter.peserta.program_ids.includes(o.id))} onclick={() => (form.filter.peserta.program_ids = toggle(form.filter.peserta.program_ids, o.id))}>{o.nama}</button>{/each}</div></div>
-						<label class="flex items-start gap-2 pl-6 text-sm"><input type="checkbox" class="mt-0.5" bind:checked={form.filter.peserta.ijazah} />
-							<span>Hanya peserta lulus yang belum dikirimi link data ijazah{#if form.filter.peserta.ijazah && form.filter.peserta.batch_id !== undefined} (satu batch){/if}. Tiap pesan wajib memuat <code>{"{link_ijazah}"}</code>.</span></label>
+						<div class="pl-6"><label class={label} for="pi">Peserta yang dikirimi{#if form.filter.peserta.batch_id !== undefined} (satu batch){/if}</label>
+							<select id="pi" class={input} bind:value={() => modeIjazah, pilihModeIjazah}>
+								<option value="">Semua peserta program</option>
+								<option value="isi">Lulus, belum isi data ijazah: kirim link isi data</option>
+								<option value="unduh">Lulus, ijazah sudah jadi: kirim link unduh</option>
+							</select>
+							{#if modeIjazah}<p class="mt-1 text-xs text-neutral-600 dark:text-neutral-400">Pilih minimal satu program. Yang sudah pernah dikirimi link ini lewat broadcast dilewati. Tiap pesan wajib memuat <code>{"{link_ijazah}"}</code>, yang diganti link pribadi tiap peserta.</p>{/if}</div>
 					{/if}
 				</div>
 
@@ -479,8 +502,11 @@
 			<section class="{card} space-y-3">
 				<h2 class="font-semibold text-neutral-900 dark:text-white">Isi pesan</h2>
 				<p class="text-xs text-neutral-600 dark:text-neutral-400">
-					Pakai <code>{"{nama}"}</code> dan <code>{"{program}"}</code>{#if form.filter.peserta.ijazah}, plus <code>{"{link_ijazah}"}</code> untuk link pribadi isi data ijazah tiap peserta{/if}. Tambahkan beberapa variasi; tiap penerima mendapat satu variasi secara acak dan dua penerima berurutan tidak mendapat variasi yang sama. Fakta (harga, tanggal) sebaiknya sama di semua variasi.
+					Pakai <code>{"{nama}"}</code> dan <code>{"{program}"}</code>{#if modeIjazah}, plus <code>{"{link_ijazah}"}</code> untuk link pribadi {modeIjazah === "unduh" ? "unduh" : "isi data"} ijazah tiap peserta{/if}. Tambahkan beberapa variasi; tiap penerima mendapat satu variasi secara acak dan dua penerima berurutan tidak mendapat variasi yang sama. Fakta (harga, tanggal) sebaiknya sama di semua variasi.
 				</p>
+				{#if pesanIjazah && !form.varian.some((v) => v.trim() === pesanIjazah.trim())}
+					<button type="button" class={btnBiasa} onclick={() => (form.varian = [pesanIjazah, ...form.varian.slice(1)])}>Pakai format {modeIjazah === "unduh" ? "link unduh ijazah" : "link isi data ijazah"} di variasi 1</button>
+				{/if}
 				{#each form.varian as _, i (i)}
 					<div>
 						<div class="mb-1 flex items-center justify-between">
