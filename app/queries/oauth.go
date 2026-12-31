@@ -1,7 +1,7 @@
 package queries
 
 // Handwritten queries for the OAuth 2.1 authorization server that lets
-// Claude.ai / ChatGPT connect to /mcp. Same convention as ai_token.go.
+// Claude.ai / ChatGPT / Gemini connect to /mcp. Same convention as ai_token.go.
 import (
 	"context"
 	"database/sql"
@@ -87,6 +87,13 @@ func (q *Queries) CreateOAuthGrant(ctx context.Context, userID int64, nama, toke
 
 func (q *Queries) ExtendOAuthGrant(ctx context.Context, grantID int64, expiresAt time.Time) error {
 	_, err := q.db.ExecContext(ctx, `UPDATE ai_tokens SET expires_at = ? WHERE id = ? AND jenis = 'oauth'`, expiresAt.UTC(), grantID)
+	return err
+}
+
+// ExtendOAuthToken moves a live token's expiry (refresh tokens of clients
+// that do not rotate them).
+func (q *Queries) ExtendOAuthToken(ctx context.Context, tokenID int64, expiresAt time.Time) error {
+	_, err := q.db.ExecContext(ctx, `UPDATE oauth_tokens SET expires_at = ? WHERE id = ? AND revoked_at IS NULL`, expiresAt.UTC(), tokenID)
 	return err
 }
 

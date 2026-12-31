@@ -12,8 +12,8 @@ import (
 	"github.com/maulanashalihin/laju-go/app/session"
 )
 
-// OAuthHandler is the OAuth 2.1 authorization server that lets Claude.ai and
-// ChatGPT connect to /mcp: discovery metadata, client registration, the
+// OAuthHandler is the OAuth 2.1 authorization server that lets Claude.ai,
+// ChatGPT and Gemini connect to /mcp: discovery metadata, client registration, the
 // consent page, and the token/revocation endpoints. Business rules live in
 // services.OAuthService.
 type OAuthHandler struct {
@@ -157,7 +157,7 @@ func (h *OAuthHandler) renderInvalid(c *fiber.Ctx, user any) error {
 	c.Status(fiber.StatusBadRequest)
 	return h.inertiaService.Render(c, "oauth/Authorize", fiber.Map{
 		"user":  user,
-		"galat": "Permintaan koneksi tidak valid atau aplikasi tidak dikenal. Mulai ulang dari pengaturan connector di Claude atau ChatGPT.",
+		"galat": "Permintaan koneksi tidak valid atau aplikasi tidak dikenal. Mulai ulang dari pengaturan connector di Claude, ChatGPT, atau Gemini.",
 	})
 }
 
@@ -200,13 +200,13 @@ func (h *OAuthHandler) Authorize(c *fiber.Ctx) error {
 	}
 	noStore(c)
 	return h.inertiaService.Render(c, "oauth/Authorize", fiber.Map{
-		"user":        user,
-		"role":        role,
-		"diizinkan":   services.AIRoleAllowed(role),
-		"boleh_tulis": services.AIRoleCanWrite(role),
+		"user":         user,
+		"role":         role,
+		"diizinkan":    services.AIRoleAllowed(role),
+		"boleh_tulis":  services.AIRoleCanWrite(role),
 		"boleh_kontak": services.AIRoleCanReadContact(role),
-		"tools":       tools,
-		"klien":       fiber.Map{"nama": req.Client.ClientName, "redirect_host": redirectHost},
+		"tools":        tools,
+		"klien":        fiber.Map{"nama": req.Client.ClientName, "redirect_host": redirectHost},
 		"permintaan": fiber.Map{
 			"client_id":      req.Client.ClientID,
 			"redirect_uri":   req.RedirectURI,
@@ -221,14 +221,14 @@ func (h *OAuthHandler) Authorize(c *fiber.Ctx) error {
 // Everything is validated again; nothing from the page is trusted.
 func (h *OAuthHandler) Approve(c *fiber.Ctx) error {
 	var body struct {
-		ClientID      string `json:"client_id"`
-		RedirectURI   string `json:"redirect_uri"`
-		CodeChallenge string `json:"code_challenge"`
-		State         string `json:"state"`
-		Resource      string `json:"resource"`
-		Izinkan       bool   `json:"izinkan"`
-		CanWrite      bool   `json:"can_write"`
-		CanReadContact bool  `json:"can_read_contact"`
+		ClientID       string `json:"client_id"`
+		RedirectURI    string `json:"redirect_uri"`
+		CodeChallenge  string `json:"code_challenge"`
+		State          string `json:"state"`
+		Resource       string `json:"resource"`
+		Izinkan        bool   `json:"izinkan"`
+		CanWrite       bool   `json:"can_write"`
+		CanReadContact bool   `json:"can_read_contact"`
 	}
 	if err := c.BodyParser(&body); err != nil {
 		return fiber.ErrBadRequest
@@ -238,7 +238,7 @@ func (h *OAuthHandler) Approve(c *fiber.Ctx) error {
 		CodeChallenge: body.CodeChallenge, CodeChallengeMethod: "S256", State: body.State, Resource: body.Resource,
 	}, h.resourceURL(c))
 	if errors.Is(err, services.ErrOAuthNoRedirect) {
-		h.store.Flash(c, "error", "Permintaan koneksi tidak valid. Mulai ulang dari Claude atau ChatGPT.")
+		h.store.Flash(c, "error", "Permintaan koneksi tidak valid. Mulai ulang dari Claude, ChatGPT, atau Gemini.")
 		return h.inertiaService.Redirect(c, "/app/ai-akses")
 	}
 	var oe *services.OAuthError

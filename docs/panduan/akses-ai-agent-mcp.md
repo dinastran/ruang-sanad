@@ -11,7 +11,7 @@ Aksesnya mengikuti **role** pemilik token. Bawaannya hanya membaca, tanpa nomor 
 | Bagian | Isi |
 |---|---|
 | Endpoint | `POST https://<domain>/mcp` (MCP Streamable HTTP, JSON, tanpa SSE, stateless) |
-| Login | OAuth (claude.ai, ChatGPT) atau header `Authorization: Bearer rsai_…` (token pribadi dari menu **Akses AI**) |
+| Login | OAuth (claude.ai, ChatGPT, Gemini) atau header `Authorization: Bearer rsai_…` (token pribadi dari menu **Akses AI**) |
 | Hak akses | Role user dibaca ulang dari database di setiap request. Role diturunkan → akses langsung hilang |
 | Data kontak | Tanpa izin kontak: tidak disertakan, ditambah sensor otomatis untuk nomor HP/email/link WhatsApp di teks |
 | Data kontak guru | `detail_guru` memberi no WA, email, tanggal lahir, status nikah, domisili, dan link foto profil guru (`foto_profil_url`) hanya untuk token berizin kontak |
@@ -77,7 +77,9 @@ mcp_servers:
       Authorization: "Bearer rsai_TOKEN_ANDA"
 ```
 
-**claude.ai (web) dan ChatGPT**: pakai custom connector dengan URL `/mcp`, lalu login dan pilih **Izinkan** (OAuth, tanpa token). Langkahnya ada di halaman Akses AI.
+**claude.ai (web), ChatGPT, dan Gemini**: pakai custom connector dengan URL `/mcp`, lalu login dan pilih **Izinkan** (OAuth, tanpa token). Kosongkan Client ID/Secret; aplikasi mendaftar sendiri. Langkahnya ada di halaman Akses AI.
+
+Catatan Gemini: alamat kembali Google (`https://oauth-redirect.googleusercontent.com`, `-sandbox`, `-test`, hanya path `/r/…` dan `/a/…`) sudah diizinkan di kode, tidak perlu diubah di `OAUTH_REDIRECT_HOSTS`. Sesuai panduan Google, refresh token koneksi Gemini tidak dirotasi: token yang sama diperpanjang 30 hari tiap dipakai. Koneksi tetap bisa dicabut kapan saja di halaman Akses AI.
 
 ## Tool per menu
 

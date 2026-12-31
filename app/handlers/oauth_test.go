@@ -341,3 +341,100 @@ func TestOAuthAuthorizeErrors(t *testing.T) {
 	assert.Equal(t, "access_denied", loc.Query().Get("error"))
 	assert.Equal(t, "d", loc.Query().Get("state"))
 }
+
+// geminiRedirects are the six callbacks Gemini registers in one DCR request.
+var geminiRedirects = []string{
+	"https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-a3d52b60",
+	"https://oauth-redirect-sandbox.googleusercontent.com/r/user_bound_custom-mcp-a3d52b60",
+	"https://oauth-redirect-test.googleusercontent.com/r/user_bound_custom-mcp-a3d52b60",
+	"https://oauth-redirect.googleusercontent.com/a/user_bound_custom-mcp-a3d52b60",
+	"https://oauth-redirect-sandbox.googleusercontent.com/a/user_bound_custom-mcp-a3d52b60",
+	"https://oauth-redirect-test.googleusercontent.com/a/user_bound_custom-mcp-a3d52b60",
+}
+
+func TestOAuthGeminiRedirectValidation(t *testing.T) {
+	app, _ := setupOAuth(t)
+	for _, uri := range []string{
+		"http://oauth-redirect.googleusercontent.com/r/x",            // not https
+		"https://oauth-redirect.googleusercontent.com/x/abc",         // path outside /r/ and /a/
+		"https://oauth-redirect.googleusercontent.com/r/",            // empty id
+		"https://oauth-redirect.googleusercontent.com/r/../evil",     // traversal
+		"https://oauth-redirect.googleusercontent.com/r/%2e%2e/x",    // encoded traversal
+		"https://oauth-redirect.googleusercontent.com:8443/r/x",      // custom port
+		"https://evil.googleusercontent.com/r/x",                     // other googleusercontent host
+		"https://oauth-redirect.googleusercontent.com.evil.test/r/x", // lookalike
+	} {
+		req := httptest.NewRequest("POST", "/oauth/register", strings.NewReader(`{"redirect_uris":["`+uri+`"]}`))
+		req.Header.Set("Content-Type", "application/json")
+		resp, raw := do(t, app, req)
+		assert.Equal(t, http.StatusBadRequest, resp.StatusCode, uri)
+		assert.Contains(t, string(raw), "invalid_redirect_uri", uri)
+	}
+}
+
+func TestOAuthGeminiFlowKeepsRefreshToken(t *testing.T) {
+	app, db := setupOAuth(t)
+	uris, _ := json.Marshal(geminiRedirects)
+	// Gemini registers without a client_name and asks for client_secret_basic.
+	client := registerClient(t, app, `{"redirect_uris":`+string(uris)+`,"grant_types":["authorization_code","refresh_token"],"token_endpoint_auth_method":"client_secret_basic"}`)
+	clientID, secret := client["client_id"].(string), client["client_secret"].(string)
+	assert.Equal(t, "Gemini", client["client_name"])
+	require.NotEmpty(t, secret)
+	redirect := geminiRedirects[0]
+	verifier, challenge := pkcePair()
+
+	authorize := "/oauth/authorize?" + url.Values{
+		"response_type": {"code"}, "client_id": {clientID}, "redirect_uri": {redirect},
+		"code_challenge": {challenge}, "code_challenge_method": {"S256"}, "state": {"g"},
+		"resource": {oauthTestBase + "/mcp"}, "scope": {"mcp"},
+	}.Encode()
+	req := httptest.NewRequest("GET", authorize, nil)
+	req.Header.Set("X-Inertia", "true")
+	req.AddCookie(&http.Cookie{Name: "session_id", Value: "sess1"})
+	resp, raw := do(t, app, req)
+	require.Equal(t, http.StatusOK, resp.StatusCode, string(raw))
+	assert.Contains(t, string(raw), `"redirect_host":"oauth-redirect.googleusercontent.com"`)
+
+	loc := approve(t, app, "sess1", map[string]any{"client_id": clientID, "redirect_uri": redirect, "code_challenge": challenge, "state": "g", "resource": oauthTestBase + "/mcp", "izinkan": true})
+	assert.Equal(t, "oauth-redirect.googleusercontent.com", loc.Host)
+	assert.Equal(t, "/r/user_bound_custom-mcp-a3d52b60", loc.Path)
+	code := loc.Query().Get("code")
+	require.NotEmpty(t, code)
+
+	form := url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {redirect}, "code_verifier": {verifier}}
+	tr := httptest.NewRequest("POST", "/oauth/token", strings.NewReader(form.Encode()))
+	tr.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	tr.SetBasicAuth(url.QueryEscape(clientID), url.QueryEscape(secret))
+	resp, raw = do(t, app, tr)
+	require.Equal(t, http.StatusOK, resp.StatusCode, string(raw))
+	var tok map[string]any
+	require.NoError(t, json.Unmarshal(raw, &tok))
+	refresh := tok["refresh_token"].(string)
+
+	var nama string
+	require.NoError(t, db.QueryRow(`SELECT nama FROM ai_tokens WHERE user_id = 1 AND jenis = 'oauth'`).Scan(&nama))
+	assert.Equal(t, "Gemini", nama)
+
+	// Gemini: refresh returns the same refresh token (no rotation) and a new
+	// access token; using it again keeps working.
+	for i := 0; i < 2; i++ {
+		status, out := tokenRequest(t, app, url.Values{"grant_type": {"refresh_token"}, "client_id": {clientID}, "client_secret": {secret}, "refresh_token": {refresh}})
+		require.Equal(t, http.StatusOK, status, out)
+		assert.Equal(t, refresh, out["refresh_token"])
+		assert.NotEqual(t, tok["access_token"], out["access_token"])
+		code2, _, _ := mcpPost(t, app, out["access_token"].(string), `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
+		assert.Equal(t, 200, code2)
+	}
+
+	// Wrong secret still fails.
+	status, out := tokenRequest(t, app, url.Values{"grant_type": {"refresh_token"}, "client_id": {clientID}, "client_secret": {"rsos_wrong"}, "refresh_token": {refresh}})
+	assert.Equal(t, http.StatusUnauthorized, status, out)
+
+	// Revoking (Gemini unlink) ends the connection.
+	rev := httptest.NewRequest("POST", "/oauth/revoke", strings.NewReader(url.Values{"token": {refresh}, "client_id": {clientID}, "client_secret": {secret}}.Encode()))
+	rev.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, _ = do(t, app, rev)
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	status, _ = tokenRequest(t, app, url.Values{"grant_type": {"refresh_token"}, "client_id": {clientID}, "client_secret": {secret}, "refresh_token": {refresh}})
+	assert.Equal(t, http.StatusBadRequest, status)
+}

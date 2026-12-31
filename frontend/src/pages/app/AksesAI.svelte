@@ -59,12 +59,13 @@
 	let membuat = $state(false);
 	let tokenBaru = $state<string | null>(null);
 	let copied = $state<string | null>(null);
-	type Klien = "claude-web" | "chatgpt" | "claude-desktop" | "claude-code" | "hermes";
+	type Klien = "claude-web" | "chatgpt" | "gemini" | "claude-desktop" | "claude-code" | "hermes";
 	let klien = $state<Klien>("claude-web");
-	const pakaiOAuth = $derived(klien === "claude-web" || klien === "chatgpt");
+	const pakaiOAuth = $derived(klien === "claude-web" || klien === "chatgpt" || klien === "gemini");
 	const pilihanKlien: [Klien, string][] = [
 		["claude-web", "Claude.ai"],
 		["chatgpt", "ChatGPT"],
+		["gemini", "Gemini"],
 		["claude-desktop", "Claude Desktop (token)"],
 		["claude-code", "Claude Code"],
 		["hermes", "Hermes Agent"],
@@ -76,7 +77,7 @@
 		if (klien === "claude-code") {
 			return `claude mcp add --transport http ruang-sanad ${mcp_url} \\\n  --header "Authorization: Bearer ${tokenTampil}"`;
 		}
-		if (klien === "claude-web" || klien === "chatgpt") return mcp_url;
+		if (klien === "claude-web" || klien === "chatgpt" || klien === "gemini") return mcp_url;
 		if (klien === "hermes") {
 			return `# ~/.hermes/config.yaml\nmcp_servers:\n  ruang_sanad:\n    url: "${mcp_url}"\n    headers:\n      Authorization: "Bearer ${tokenTampil}"`;
 		}
@@ -309,6 +310,11 @@
 							<li>Isi nama <span class="tabular-nums lining-nums">Ruang Sanad</span> dan URL server di atas. Kosongkan Advanced settings (Client ID/Secret).</li>
 							<li>Klik <span class="font-medium text-neutral-900 dark:text-white">Connect</span>. Anda dibawa ke dashboard ini: login bila diminta, lalu pilih <span class="font-medium text-neutral-900 dark:text-white">Izinkan</span>.</li>
 							<li>Di percakapan baru, aktifkan connector Ruang Sanad dari menu alat. Connector juga otomatis tersedia di Claude Desktop dan aplikasi HP.</li>
+						{:else if klien === "gemini"}
+							<li>Di Gemini, buka pengaturan aplikasi/connector kustom (custom MCP server) lalu tambahkan server baru.</li>
+							<li>Isi nama <span class="tabular-nums lining-nums">Ruang Sanad</span>, URL server di atas, dan pilih login <span class="tabular-nums lining-nums">OAuth</span>. Kosongkan Client ID/Secret.</li>
+							<li>Klik Connect. Anda dibawa ke dashboard ini: login bila diminta, lalu pilih <span class="font-medium text-neutral-900 dark:text-white">Izinkan</span>.</li>
+							<li>Di percakapan, aktifkan connector Ruang Sanad. Nama menu di Gemini bisa berbeda antar versi.</li>
 						{:else}
 							<li>Di <span class="font-medium text-neutral-900 dark:text-white">chatgpt.com → Settings → Apps &amp; Connectors → Advanced</span>, nyalakan <span class="font-medium text-neutral-900 dark:text-white">Developer mode</span>.</li>
 							<li>Kembali ke Apps &amp; Connectors, pilih <span class="font-medium text-neutral-900 dark:text-white">Create</span>. Isi nama <span class="tabular-nums lining-nums">Ruang Sanad</span>, URL server di atas, dan Authentication <span class="tabular-nums lining-nums">OAuth</span>.</li>
@@ -317,7 +323,7 @@
 						{/if}
 					</ol>
 					<p class="text-xs text-neutral-500 dark:text-neutral-400 mt-2">
-						Butuh paket berbayar yang mendukung custom connector{klien === "chatgpt" ? " (ChatGPT Plus/Pro/Business; menu bisa berbeda antar versi)" : " (Claude Pro/Max/Team/Enterprise)"}.
+						Butuh paket berbayar yang mendukung custom connector{klien === "chatgpt" ? " (ChatGPT Plus/Pro/Business; menu bisa berbeda antar versi)" : klien === "gemini" ? " (sesuai paket Gemini yang mendukung custom MCP)" : " (Claude Pro/Max/Team/Enterprise)"}.
 						Koneksi aktif muncul di tabel di bawah dan bisa dicabut kapan saja.
 					</p>
 				{:else}
