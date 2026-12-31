@@ -147,7 +147,9 @@ func (q *Queries) BroadcastKandidatSantri(ctx context.Context, f models.Broadcas
 // 'program' with a product), matching the program's batch when it has one.
 // With f.Ijazah it returns only participants marked lulus whose certificate
 // data is not filled in yet and who have not been sent their private link
-// (k.IjazahToken holds the link's token).
+// (k.IjazahToken holds the link's token). With f.IjazahUnduh it returns those
+// whose data is approved and who are not in a sent or queued download
+// broadcast; the caller drops batches whose teacher data is incomplete.
 func (q *Queries) BroadcastKandidatPeserta(ctx context.Context, f models.BroadcastPesertaFilter) ([]models.BroadcastKandidat, error) {
 	args := []any{}
 	kolom, join := `''`, ``
@@ -156,13 +158,21 @@ func (q *Queries) BroadcastKandidatPeserta(ctx context.Context, f models.Broadca
 		where += ` AND COALESCE(i.produk_batch_id, 0) = ?`
 		args = append(args, *f.BatchID)
 	}
-	if f.Ijazah {
+	if f.LinkIjazah() {
 		kolom = `ij.token`
 		join = ` JOIN program_ijazah ij ON ij.order_id = o.id AND ij.program_id = p.id`
+	}
+	if f.IjazahUnduh {
+		// The form link is the same URL, so only download broadcasts count.
+		where += ` AND ij.status = 'disetujui' AND NOT EXISTS (SELECT 1 FROM broadcast_penerima bp JOIN broadcasts b ON b.id = bp.broadcast_id
+			WHERE bp.order_id = o.id AND bp.status IN ('antre', 'mengirim', 'terkirim', 'tidak_pasti') AND instr(bp.isi, '/ijazah/' || ij.token) > 0
+			AND json_extract(b.filter, '$.peserta.ijazah_unduh') = 1)`
+	}
+	if f.Ijazah {
 		where += ` AND ij.status = 'belum_isi' AND NOT EXISTS (SELECT 1 FROM broadcast_penerima bp
 			WHERE bp.order_id = o.id AND bp.status IN ('antre', 'mengirim', 'terkirim', 'tidak_pasti') AND instr(bp.isi, '/ijazah/' || ij.token) > 0)`
 	}
-	rows, err := q.db.QueryContext(ctx, `SELECT o.id, o.no_wa, TRIM(o.nama_pembeli), COALESCE(o.lead_id, 0), p.nama, `+kolom+`
+	rows, err := q.db.QueryContext(ctx, `SELECT o.id, o.no_wa, TRIM(o.nama_pembeli), COALESCE(o.lead_id, 0), p.nama, p.id, COALESCE(i.produk_batch_id, 0), `+kolom+`
 		FROM product_orders o
 		JOIN product_order_items i ON i.order_id = o.id
 		JOIN lead_programs p ON p.produk_id = i.produk_id AND (p.produk_batch_id IS NULL OR p.produk_batch_id = i.produk_batch_id)
@@ -174,7 +184,7 @@ func (q *Queries) BroadcastKandidatPeserta(ctx context.Context, f models.Broadca
 	out := []models.BroadcastKandidat{}
 	for rows.Next() {
 		k := models.BroadcastKandidat{Jenis: "peserta"}
-		if err := rows.Scan(&k.OrderID, &k.Phone, &k.Nama, &k.LeadID, &k.Program, &k.IjazahToken); err != nil {
+		if err := rows.Scan(&k.OrderID, &k.Phone, &k.Nama, &k.LeadID, &k.Program, &k.ProgramID, &k.BatchID, &k.IjazahToken); err != nil {
 			return nil, err
 		}
 		out = append(out, k)
@@ -192,13 +202,18 @@ func (q *Queries) IjazahLinkTerkirim(ctx context.Context, token string) (bool, e
 }
 
 // DrafBroadcastIjazah returns the draft broadcast that sends the certificate
-// links of one program batch, or 0.
-func (q *Queries) DrafBroadcastIjazah(ctx context.Context, programID, batchID int64) (int64, error) {
+// links of one program batch, or 0. unduh: the download links instead of the
+// form links.
+func (q *Queries) DrafBroadcastIjazah(ctx context.Context, programID, batchID int64, unduh bool) (int64, error) {
 	var id int64
+	jenis := `$.peserta.ijazah`
+	if unduh {
+		jenis = `$.peserta.ijazah_unduh`
+	}
 	err := q.db.QueryRowContext(ctx, `SELECT id FROM broadcasts WHERE status = 'draf'
-		AND json_extract(filter, '$.peserta.ijazah') = 1 AND json_extract(filter, '$.peserta.batch_id') = ?
+		AND json_extract(filter, ?) = 1 AND json_extract(filter, '$.peserta.batch_id') = ?
 		AND EXISTS (SELECT 1 FROM json_each(filter, '$.peserta.program_ids') WHERE value = ?)
-		ORDER BY id DESC LIMIT 1`, batchID, programID).Scan(&id)
+		ORDER BY id DESC LIMIT 1`, jenis, batchID, programID).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil
 	}

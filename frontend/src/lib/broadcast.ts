@@ -16,8 +16,12 @@ export interface LeadFilter { aktif: boolean; sumber_ids: number[]; program_ids:
 /** tipe: current class type (keys of TIPE_KELAS); empty = all. */
 export interface SantriFilter { aktif: boolean; status: string[]; gender: string; tipe?: string[] }
 // ijazah: only participants marked lulus who have not been sent their private
-// certificate-data link (messages use {link_ijazah}); batch_id: one batch.
-export interface PesertaFilter { aktif: boolean; program_ids: number[]; ijazah?: boolean; batch_id?: number }
+// certificate-data link; ijazah_unduh: only those whose certificate is ready
+// and who have not been sent the download link (never both; messages use
+// {link_ijazah}); batch_id: one batch.
+export interface PesertaFilter { aktif: boolean; program_ids: number[]; ijazah?: boolean; ijazah_unduh?: boolean; batch_id?: number }
+/** Ready-made certificate messages: ask for the data, or send the download. */
+export interface TemplatIjazah { isi: string; unduh: string }
 /** Imported contact lists; an empty daftar_ids is refused by the server. */
 export interface ImporFilter { aktif: boolean; daftar_ids: number[] }
 export interface BroadcastFilter { lead: LeadFilter; santri: SantriFilter; peserta: PesertaFilter; impor?: ImporFilter;

@@ -38,9 +38,17 @@ type BroadcastPesertaFilter struct {
 	// Ijazah: only participants marked lulus who have not been sent their
 	// private certificate-data link; messages may use {link_ijazah}.
 	Ijazah bool `json:"ijazah,omitempty"`
+	// IjazahUnduh: only participants whose certificate can be downloaded now
+	// (data approved, teacher data of the batch complete) and who have not
+	// been sent a download broadcast; messages use {link_ijazah} too, because
+	// it is the same private page. Never together with Ijazah.
+	IjazahUnduh bool `json:"ijazah_unduh,omitempty"`
 	// BatchID: only one product batch (0 = orders without a batch).
 	BatchID *int64 `json:"batch_id,omitempty"`
 }
+
+// LinkIjazah reports whether the messages carry the private {link_ijazah}.
+func (f BroadcastPesertaFilter) LinkIjazah() bool { return f.Ijazah || f.IjazahUnduh }
 
 // BroadcastImporFilter selects imported contact lists. Unlike the other
 // groups an empty list is refused, so it never means "everyone".
@@ -67,8 +75,18 @@ type BroadcastKandidat struct {
 	LeadID   int64  `json:"lead_id,omitempty"`
 	SantriID int64  `json:"santri_id,omitempty"`
 	OrderID  int64  `json:"order_id,omitempty"`
-	// IjazahToken: private certificate-link token (ijazah filter only).
+	// IjazahToken: private certificate-link token (ijazah filters only).
 	IjazahToken string `json:"-"`
+	// ProgramID and BatchID (0 = no batch): participants only.
+	ProgramID int64 `json:"-"`
+	BatchID   int64 `json:"-"`
+}
+
+// BroadcastTemplatIjazah holds the ready-made certificate messages: Isi asks
+// for the data, Unduh tells the certificate can be downloaded.
+type BroadcastTemplatIjazah struct {
+	Isi   string `json:"isi"`
+	Unduh string `json:"unduh"`
 }
 
 // BroadcastInput is what the form sends to save a draft.

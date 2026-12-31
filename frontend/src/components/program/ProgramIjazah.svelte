@@ -13,10 +13,14 @@
 		nama_ijazah: string;
 		sumber: "manual" | "otomatis";
 	}
+	/** One link broadcast: its draft (0 = none), or how many a new draft would reach. */
+	interface BroadcastBatch { draf: number; penerima: number }
+	/** isi: link to fill in the data; unduh: link to download the certificate. */
+	export interface BroadcastIjazah { siap: boolean; isi: BroadcastBatch; unduh: BroadcastBatch }
 </script>
 
 <script lang="ts">
-	import { router } from "@inertiajs/svelte";
+	import { inertia, router } from "@inertiajs/svelte";
 	import { Toast } from "@lib/notifications/toast";
 	import { cocokPeserta } from "@lib/utils/cariPeserta";
 	import { Check, Download, FileArchive, GraduationCap, Link2, MessageSquareText, RotateCcw, Search, Send, X } from "lucide-svelte";
@@ -39,12 +43,10 @@
 		batchID: number;
 		peserta: PesertaIjazah[];
 		canEdit: boolean;
-		// Draft broadcast with this batch's links (0 = none); broadcastSiap:
-		// WhatsApp broadcast is set up, so one can be prepared.
-		broadcastId?: number;
-		broadcastSiap?: boolean;
+		// This batch's link broadcasts (CRM program page only).
+		broadcast?: BroadcastIjazah;
 	}
-	let { base, cetakSaja = false, guru, programNama, batchNama, batchID, peserta, canEdit, broadcastId = 0, broadcastSiap = false }: Props = $props();
+	let { base, cetakSaja = false, guru, programNama, batchNama, batchID, peserta, canEdit, broadcast }: Props = $props();
 
 	let busy = $state(false);
 	const opts = (onSuccess?: () => void) => ({ preserveScroll: true, onFinish: () => (busy = false), onSuccess });
@@ -91,9 +93,9 @@
 		perbaikan = null;
 		cari = "";
 	});
-	function siapkanBroadcast() {
+	function siapkanBroadcast(jenis: "isi" | "unduh") {
 		busy = true;
-		router.post(`${base}/broadcast?${qBatch}`, {}, opts());
+		router.post(`${base}/broadcast?${qBatch}&jenis=${jenis}`, {}, opts());
 	}
 	function tandaiLulus() {
 		if (!dipilih.length) return;
@@ -174,10 +176,17 @@
 				{/if}
 				{#if cetakSaja}
 					<!-- Marking, broadcast, and raw data stay on the CRM program page. -->
-				{:else if broadcastId}
-					<a href={`/app/broadcast/${broadcastId}`} class={btnGhost}><Send size={13} /> Cek & kirim broadcast link</a>
-				{:else if broadcastSiap && hitung.belum_isi}
-					<button type="button" class={btnGhost} disabled={busy} onclick={siapkanBroadcast} title="Draf untuk peserta lulus yang belum dikirimi link"><Send size={13} /> Siapkan broadcast link</button>
+				{:else if broadcast?.siap}
+					{#if broadcast.unduh.draf}
+						<a href={`/app/broadcast/${broadcast.unduh.draf}`} use:inertia class={btnGhost}><Send size={13} /> Cek & kirim link unduh ijazah</a>
+					{:else if broadcast.unduh.penerima}
+						<button type="button" class={btnGhost} disabled={busy} onclick={() => siapkanBroadcast("unduh")} title="Draf berisi link unduh pribadi tiap peserta yang ijazahnya sudah jadi"><Send size={13} /> Broadcast link unduh ijazah ({broadcast.unduh.penerima})</button>
+					{/if}
+					{#if broadcast.isi.draf}
+						<a href={`/app/broadcast/${broadcast.isi.draf}`} use:inertia class={btnGhost}><Send size={13} /> Cek & kirim link isi data</a>
+					{:else if broadcast.isi.penerima}
+						<button type="button" class={btnGhost} disabled={busy} onclick={() => siapkanBroadcast("isi")} title="Draf untuk peserta lulus yang belum mengisi data dan belum dikirimi link"><Send size={13} /> Broadcast link isi data ({broadcast.isi.penerima})</button>
+					{/if}
 				{/if}
 				{#if !cetakSaja && belumLulus.length && !memilih}
 					<button type="button" class={btnGhost} onclick={() => (memilih = true)}><GraduationCap size={13} /> Tandai lulus</button>
@@ -194,6 +203,14 @@
 
 	{#if canEdit && hitung.disetujui && !semuaSiap}
 		<p class="border-t border-neutral-100 bg-amber-500/5 px-4 py-2.5 text-xs text-amber-800 sm:px-5 dark:border-white/[0.05] dark:text-amber-300">{hitung.disetujui} peserta sudah disetujui, tetapi {guru.ijazah.filter((g) => !g.lengkap).map((g) => g.label).join(" dan ")} belum bisa diunduh karena data gurunya belum lengkap.</p>
+	{/if}
+
+	{#if canEdit && broadcast?.siap}
+		{@const unduhHabis = hitung.disetujui > 0 && siapCetak.length > 0 && !broadcast.unduh.draf && !broadcast.unduh.penerima}
+		{@const isiHabis = hitung.belum_isi > 0 && !broadcast.isi.draf && !broadcast.isi.penerima}
+		{#if unduhHabis || isiHabis}
+			<p class="border-t border-neutral-100 px-4 py-2.5 text-xs text-neutral-600 sm:px-5 dark:border-white/[0.05] dark:text-neutral-400">Tidak ada lagi penerima broadcast {[unduhHabis && "link unduh ijazah", isiHabis && "link isi data"].filter(Boolean).join(" dan ")}: semua sudah dikirimi, atau nomornya minta berhenti atau tidak valid. Untuk mengirim ulang ke satu orang, pakai Salin pesan.</p>
+		{/if}
 	{/if}
 
 	{#if memilih}

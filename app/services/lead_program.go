@@ -255,11 +255,8 @@ type ProgramDetail struct {
 	// is the batch shown (0 = no batch).
 	Batches []models.ProgramBatch `json:"batches"`
 	BatchID int64                 `json:"batch_id"`
-	// IjazahBroadcastID: draft broadcast that sends this batch's private
-	// certificate links (0 = none); IjazahBroadcastSiap: WhatsApp broadcast
-	// and APP_URL are set up, so such a draft can be prepared.
-	IjazahBroadcastID   int64 `json:"ijazah_broadcast_id"`
-	IjazahBroadcastSiap bool  `json:"ijazah_broadcast_siap"`
+	// IjazahBroadcast: this batch's link broadcasts (form and download).
+	IjazahBroadcast IjazahBroadcast `json:"ijazah_broadcast"`
 	// IjazahGuru: teachers printed on this batch's certificates.
 	IjazahGuru models.ProgramIjazahGuruBatch `json:"ijazah_guru"`
 	// MenungguVerifikasi: proofs uploaded, waiting for staff verification.
@@ -454,8 +451,7 @@ func (s *LeadProgramService) detailBatch(id, batchID int64, sinkron bool) (*Prog
 			return nil, err
 		}
 		if s.ijazah != nil {
-			d.IjazahBroadcastSiap = s.ijazah.BroadcastSiap()
-			if d.IjazahBroadcastID, err = s.ijazah.DrafBroadcast(ctx, id, d.BatchID); err != nil {
+			if d.IjazahBroadcast, err = s.ijazah.StatusBroadcast(ctx, id, d.BatchID); err != nil {
 				return nil, err
 			}
 			if p.ProdukID > 0 {

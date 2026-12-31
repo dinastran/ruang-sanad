@@ -79,14 +79,15 @@ func (h *ProgramIjazahHandler) TandaiLulus(c *fiber.Ctx) error {
 }
 
 // SiapkanBroadcast opens (or first prepares) the draft broadcast that sends
-// the batch's private links. Nothing is sent until someone presses Kirim there.
+// the batch's private links: the data form, or with ?jenis=unduh the
+// certificate download. Nothing is sent until someone presses Kirim there.
 func (h *ProgramIjazahHandler) SiapkanBroadcast(c *fiber.Ctx) error {
 	pid, err := sourceIDParam(c, "pid")
 	if err != nil {
 		return h.done(c, pid, errors.New("data tidak valid"), "")
 	}
 	batch, _ := strconv.ParseInt(c.Query("batch"), 10, 64)
-	id, err := h.ijazah.SiapkanBroadcast(c.UserContext(), pid, batch, c.Locals("user_id").(int64))
+	id, err := h.ijazah.SiapkanBroadcast(c.UserContext(), pid, batch, c.Query("jenis") == "unduh", c.Locals("user_id").(int64))
 	if err != nil {
 		return h.done(c, pid, err, "")
 	}
