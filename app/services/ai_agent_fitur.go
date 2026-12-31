@@ -18,6 +18,13 @@ type AILayananFitur struct {
 	Pengingat  *PengingatService
 	Ujroh      *UjrohService
 	Laporan    *LaporanService
+	// Halaman detail guru (detail_guru): data akun, profil lengkap, jadwal
+	// available, izin level, dan catatan riayah guru.
+	Guru          *GuruService
+	ProfilGuru    *GuruProfilService
+	AvailableGuru *GuruAvailabilityService
+	LevelGuru     *GuruTeachingLevelsService
+	RiayahGuru    *RiayahService
 }
 
 // SetLayananFitur enables the tools of the newer menus.

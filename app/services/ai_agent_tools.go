@@ -202,9 +202,12 @@ func (s *AIAgentService) buildTools() []AITool {
 			run:   s.toolGuruPerhatian,
 		},
 		{
-			Name:        "detail_guru",
-			Title:       "Detail guru",
-			Description: "Satu guru (tanpa kontak): metrik mengajar, kelas yang diampu, riayah, nilai TSI 3 bulan terakhir, kunjungan kelas, dan catatan terkait.",
+			Name:  "detail_guru",
+			Title: "Detail guru",
+			Description: "Satu guru, isi lengkap halaman detail guru: data guru dan akun login, profil lengkap (pendidikan, pengalaman, sanad, hafalan per juz, bahasa, field tambahan), " +
+				"matriks kompetensi, jadwal available, izin level mengajar, catatan riayah guru, daftar dokumen pendukung dan rekaman bacaan (tanpa berkas), " +
+				"plus metrik mengajar, kelas yang diampu, riayah santri, nilai TSI 3 bulan, kunjungan kelas, dan catatan terkait. " +
+				"No WA, email, tanggal lahir, status nikah, domisili, dan link foto profil (foto_profil_url) hanya untuk token berizin kontak.",
 			InputSchema: aiSchema(map[string]any{
 				"guru_id": aiIntProp("ID guru.", 1, math.MaxInt32),
 			}, "guru_id"),
@@ -1164,14 +1167,22 @@ func (s *AIAgentService) toolDetailGuru(ctx context.Context, p *models.AIPrincip
 	for i := range catatan {
 		catatan[i].Isi = aiTruncate(catatan[i].Isi, 400)
 	}
-	return map[string]any{
+	out := map[string]any{
 		"data_per":           hariIni,
 		"evaluasi":           s.evaluateGuru(p, metrik[0], mon, tsiTerakhir),
 		"tsi_3_bulan":        tsiRiwayat,
 		"kelas_aktif":        kelas,
 		"kunjungan_terakhir": kunjungan,
 		"catatan_terkait":    catatan,
-	}, nil
+	}
+	halaman, err := s.guruHalamanDetail(ctx, p, id)
+	if err != nil {
+		return nil, err
+	}
+	for k, v := range halaman {
+		out[k] = v
+	}
+	return out, nil
 }
 
 // --- cari_catatan -------------------------------------------------------------------
