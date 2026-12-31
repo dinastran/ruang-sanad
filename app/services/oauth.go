@@ -18,8 +18,8 @@ import (
 	"github.com/maulanashalihin/laju-go/app/queries"
 )
 
-// OAuthService is the OAuth 2.1 authorization server that lets Claude.ai and
-// ChatGPT connect to /mcp on behalf of a staff user (MCP authorization spec):
+// OAuthService is the OAuth 2.1 authorization server that lets Claude.ai,
+// ChatGPT and Gemini connect to /mcp on behalf of a staff user (MCP authorization spec):
 // Dynamic Client Registration, authorization code + PKCE (S256) with a
 // consent page, rotating refresh tokens, and revocation. Each approved
 // connection is an ai_tokens row (jenis 'oauth'), so it shows up and can be
@@ -88,8 +88,47 @@ func isLoopbackHost(host string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// validRedirectURI accepts https callbacks on the allowed AI app hosts and
-// http(s) loopback callbacks for local MCP clients.
+// googleRelayHosts are Google's OAuth relay hosts. Gemini custom MCP
+// connectors register all six documented callbacks in one DCR request
+// (https://developers.google.com/connected-apps/mcp/oauth):
+// https://<host>/r/* and https://<host>/a/* on each of these hosts.
+var googleRelayHosts = map[string]bool{
+	"oauth-redirect.googleusercontent.com":         true,
+	"oauth-redirect-sandbox.googleusercontent.com": true,
+	"oauth-redirect-test.googleusercontent.com":    true,
+}
+
+// isGoogleRelayURI reports whether u is one of Gemini's documented callbacks:
+// https, exact Google relay host, default port, path under /r/ or /a/.
+func isGoogleRelayURI(u *url.URL) bool {
+	if u.Scheme != "https" || u.Port() != "" || !googleRelayHosts[strings.ToLower(u.Hostname())] {
+		return false
+	}
+	p := u.EscapedPath()
+	if !strings.HasPrefix(p, "/r/") && !strings.HasPrefix(p, "/a/") || len(p) <= 3 {
+		return false
+	}
+	return !strings.Contains(p, "..") && !strings.Contains(strings.ToLower(p), "%2e") && !strings.Contains(strings.ToLower(p), "%2f")
+}
+
+// IsGeminiClient reports whether every redirect URI of a client is a Google
+// relay callback, i.e. the client is a Gemini custom MCP connector.
+func IsGeminiClient(redirectURIs []string) bool {
+	if len(redirectURIs) == 0 {
+		return false
+	}
+	for _, raw := range redirectURIs {
+		u, err := url.Parse(raw)
+		if err != nil || !isGoogleRelayURI(u) {
+			return false
+		}
+	}
+	return true
+}
+
+// validRedirectURI accepts https callbacks on the allowed AI app hosts,
+// Gemini's Google relay callbacks, and http(s) loopback callbacks for local
+// MCP clients.
 func (s *OAuthService) validRedirectURI(raw string) bool {
 	if raw == "" || len(raw) > oauthMaxURILength {
 		return false
@@ -101,6 +140,9 @@ func (s *OAuthService) validRedirectURI(raw string) bool {
 	host := strings.ToLower(u.Hostname())
 	if isLoopbackHost(host) {
 		return u.Scheme == "http" || u.Scheme == "https"
+	}
+	if googleRelayHosts[host] {
+		return isGoogleRelayURI(u)
 	}
 	return u.Scheme == "https" && s.redirectHosts[host]
 }
@@ -180,6 +222,9 @@ func (s *OAuthService) RegisterClient(req OAuthRegisterRequest) (*OAuthRegisterR
 	name := strings.Join(strings.Fields(req.ClientName), " ")
 	if name == "" {
 		name = "Aplikasi AI"
+		if IsGeminiClient(req.RedirectURIs) {
+			name = "Gemini"
+		}
 	}
 	if utf8.RuneCountInString(name) > oauthClientNameMax {
 		name = string([]rune(name)[:oauthClientNameMax])
@@ -441,6 +486,11 @@ func (s *OAuthService) issueTokens(ctx context.Context, grantID int64, now time.
 
 // Refresh rotates a refresh token. Presenting a refresh token that was
 // already used ends the whole connection (token theft detection).
+//
+// Gemini clients are the exception: Google asks servers not to rotate
+// (persistent linking), so for them the same refresh token is returned and
+// its expiry extended, and only the access token is new. Revoking the
+// connection on the Akses AI page still ends it at once.
 func (s *OAuthService) Refresh(clientID, clientSecret, refreshToken string) (*OAuthTokenResponse, error) {
 	client, err := s.authenticateClient(clientID, clientSecret)
 	if err != nil {
@@ -471,6 +521,9 @@ func (s *OAuthService) Refresh(clientID, clientSecret, refreshToken string) (*OA
 	if !t.ExpiresAt.After(now) || t.GrantRevokedAt != nil || !t.GrantExpiresAt.After(now) || !AIRoleAllowed(t.Role) {
 		return nil, invalid
 	}
+	if IsGeminiClient(client.RedirectURIs) {
+		return s.refreshWithoutRotation(ctx, t, refreshToken, now)
+	}
 	revoked, err := s.querier.RevokeOAuthToken(ctx, t.TokenID, now)
 	if err != nil {
 		return nil, err
@@ -483,6 +536,28 @@ func (s *OAuthService) Refresh(clientID, clientSecret, refreshToken string) (*OA
 		return nil, err
 	}
 	return s.issueTokens(ctx, t.GrantID, now)
+}
+
+func (s *OAuthService) refreshWithoutRotation(ctx context.Context, t *models.OAuthTokenAuth, refreshToken string, now time.Time) (*OAuthTokenResponse, error) {
+	expires := now.Add(OAuthRefreshTTL)
+	if err := s.querier.ExtendOAuthToken(ctx, t.TokenID, expires); err != nil {
+		return nil, err
+	}
+	if err := s.querier.ExtendOAuthGrant(ctx, t.GrantID, expires); err != nil {
+		return nil, err
+	}
+	access, err := randomToken(OAuthAccessPrefix)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.querier.CreateOAuthToken(ctx, t.GrantID, "access", hashAIToken(access), now.Add(OAuthAccessTTL)); err != nil {
+		return nil, err
+	}
+	_ = s.querier.DeleteExpiredOAuthTokens(ctx, now.Add(-24*time.Hour))
+	return &OAuthTokenResponse{
+		AccessToken: access, TokenType: "Bearer", ExpiresIn: int64(OAuthAccessTTL / time.Second),
+		RefreshToken: refreshToken, Scope: OAuthScope,
+	}, nil
 }
 
 // Revoke implements RFC 7009. Revoking a refresh token ends the connection;

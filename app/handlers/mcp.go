@@ -87,7 +87,7 @@ func (h *MCPHandler) originAllowed(c *fiber.Ctx) bool {
 }
 
 // unauthorized answers 401 with the RFC 9728 resource_metadata pointer so
-// OAuth MCP clients (Claude.ai, ChatGPT) can discover how to log in.
+// OAuth MCP clients (Claude.ai, ChatGPT, Gemini) can discover how to log in.
 func (h *MCPHandler) unauthorized(c *fiber.Ctx, msg string, tokenSent bool) error {
 	challenge := `Bearer realm="ruang-sanad", resource_metadata="` + h.baseURL(c) + `/.well-known/oauth-protected-resource/mcp"`
 	if tokenSent {
