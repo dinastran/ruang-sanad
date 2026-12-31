@@ -33,7 +33,7 @@ Tiap peserta yang lulus mendapat dua ijazah PDF: **Ijazah Samai** (1 halaman) da
    - Sanad di template sudah tetap: di Samai guru mengambil langsung dari Syaikh Muhammad bin Adham, di IWQ lewat Syaikh Arif Abu Fath. Isi guru yang sesuai sanad itu.
 6. **Unduh ijazah.** Begitu data peserta disetujui dan data guru lengkap:
    - Peserta mengunduh sendiri di link pribadinya (link yang sama dengan form data). **Salin pesan** di baris peserta berisi link itu.
-   - Admin mengunduh per peserta (**Samai**, **Qiroah IWQ**) atau **Unduh semua ijazah** (ZIP satu batch, dua folder).
+   - Admin mengunduh per peserta (**Samai**, **Qiroah IWQ**) atau **Unduh semua ijazah** (ZIP satu batch, dua folder). Bila batch berisi ikhwan dan akhwat, ada juga **Unduh ijazah akhwat** dan **Unduh ijazah ikhwan** yang hanya memuat kelompok itu, menurut bin/binti di data ijazah.
    - PDF dibuat saat diunduh. Bila data guru atau peserta diubah, unduhan berikutnya ikut berubah; file yang sudah terlanjur diunduh tidak.
 7. **Cari peserta.** Kotak pencarian di tabel Peserta & kehadiran dan di bagian Ijazah menyaring berdasarkan nama, nomor WhatsApp (boleh tanpa 0/62, spasi, atau tanda hubung), atau nomor pesanan.
 8. **Ekspor data mentah** (halaman CRM saja). **ZIP data & foto** berisi `data.csv` (nama ijazah, nama lengkap, bin/binti, nama ayah, nama Arab, ikhwan/akhwat, batch, no. pesanan, file foto) dan folder `foto/` dengan nama file yang sama seperti di CSV. Hanya data yang disetujui, kecuali memakai **ZIP data + belum dicek**. Nomor WhatsApp tidak ikut diekspor. CSV memakai UTF-8 BOM agar huruf Arab terbaca di Excel.

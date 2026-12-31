@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -574,8 +575,13 @@ type IjazahZip struct {
 }
 
 // SiapkanZip selects the approved participants of a batch and the
-// certificates whose teacher data is complete.
-func (s *ProgramIjazahService) SiapkanZip(ctx context.Context, programID, batchID int64) (*IjazahZip, error) {
+// certificates whose teacher data is complete. jk "L" or "P" keeps only ikhwan
+// or akhwat; "" takes everyone.
+func (s *ProgramIjazahService) SiapkanZip(ctx context.Context, programID, batchID int64, jk string) (*IjazahZip, error) {
+	label, ok := map[string]string{"": "", "L": "ikhwan", "P": "akhwat"}[jk]
+	if !ok {
+		return nil, ijazahErr("Pilih ikhwan atau akhwat")
+	}
 	e, err := s.SiapkanEkspor(ctx, programID, batchID, false)
 	if err != nil {
 		return nil, err
@@ -585,6 +591,13 @@ func (s *ProgramIjazahService) SiapkanZip(ctx context.Context, programID, batchI
 		return nil, err
 	}
 	out := &IjazahZip{NamaFile: "pdf-" + e.NamaFile, baris: e.Baris}
+	if jk != "" {
+		out.NamaFile = "pdf-" + label + "-" + e.NamaFile
+		out.baris = slices.DeleteFunc(slices.Clone(e.Baris), func(x models.ProgramIjazah) bool { return x.JenisKelamin != jk })
+		if len(out.baris) == 0 {
+			return nil, ijazahErr("Belum ada ijazah %s yang disetujui di batch ini", label)
+		}
+	}
 	for _, j := range ijazahDaftarJenis {
 		g := kini[j.kode]
 		if !g.Lengkap {

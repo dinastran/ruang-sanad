@@ -121,6 +121,9 @@ func (s *UjrohService) GetRekap(bulan string) (*models.UjrohRekap, error) {
 			rekap.Ringkasan.TotalDibayar += g.Diterima
 		}
 	}
+	if err := s.isiKonfirmasi(ctx, rekap); err != nil {
+		return nil, err
+	}
 	rekap.Ringkasan.JumlahGuru = int64(len(rekap.Guru))
 	rekap.Ringkasan.TotalBelum = rekap.Ringkasan.TotalUjroh - rekap.Ringkasan.TotalDibayar
 	return rekap, nil

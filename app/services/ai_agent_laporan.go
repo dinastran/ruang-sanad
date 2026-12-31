@@ -82,7 +82,7 @@ func (s *AIAgentService) laporanTools() []AITool {
 			Name:  "rekap_ujroh",
 			Title: "Rekap ujroh bulanan",
 			Description: "Total ujroh satu bulan: pokok dari pertemuan, komponen tambahan, potongan kasbon, total yang diterima, yang sudah dan belum dibayar, jumlah guru dan pertemuan, " +
-				"serta status kunci. Nominal per guru sengaja tidak tersedia; arahkan pengguna ke dashboard.",
+				"jumlah guru yang sudah dan belum mengonfirmasi pertemuannya, jumlah guru yang punya catatan (mis. ujroh kurang), serta status kunci. Nominal per guru sengaja tidak tersedia; arahkan pengguna ke dashboard.",
 			InputSchema: aiSchema(map[string]any{"bulan": aiProp("string", "Bulan YYYY-MM. Kosong = bulan berjalan.")}),
 			Roles:       aiRolesKeuangan,
 			run:         s.toolRekapUjroh,
@@ -315,7 +315,7 @@ func (s *AIAgentService) toolRekapUjroh(ctx context.Context, p *models.AIPrincip
 		}
 		return nil, err
 	}
-	dibayar, selisih := 0, 0
+	dibayar, selisih, konfirmasiBeda := 0, 0, 0
 	for _, g := range d.Guru {
 		if g.Dibayar {
 			dibayar++
@@ -323,16 +323,21 @@ func (s *AIAgentService) toolRekapUjroh(ctx context.Context, p *models.AIPrincip
 		if g.Selisih {
 			selisih++
 		}
+		if g.Dikonfirmasi && g.DikonfirmasiJumlah != g.JumlahPertemuan {
+			konfirmasiBeda++
+		}
 	}
 	return map[string]any{
 		"data_per": aiWIB(s.now()), "bulan": d.Bulan, "terkunci": d.Terkunci, "dikunci": aiWIBTeks(d.DikunciAt),
 		"total_diterima": d.Ringkasan.TotalUjroh, "total_pokok": d.Ringkasan.TotalPokok, "total_komponen": d.Ringkasan.TotalKomponen, "total_kasbon": d.Ringkasan.TotalKasbon,
 		"total_sudah_dibayar": d.Ringkasan.TotalDibayar, "total_belum_dibayar": d.Ringkasan.TotalBelum,
 		"jumlah_guru": d.Ringkasan.JumlahGuru, "guru_sudah_dibayar": dibayar, "jumlah_pertemuan": d.Ringkasan.JumlahPertemuan,
+		"guru_sudah_konfirmasi": d.Ringkasan.GuruKonfirmasi, "guru_belum_konfirmasi": d.Ringkasan.JumlahGuru - d.Ringkasan.GuruKonfirmasi, "guru_dengan_catatan": d.Ringkasan.GuruBercatatan,
 		"perlu_dicek": map[string]any{
 			"pertemuan_belum_ditutup": d.Berlangsung, "pertemuan_tanpa_guru": len(d.TanpaGuru), "guru_beda_dengan_kunci": selisih, "guru_baru_setelah_kunci": len(d.GuruBaruSelisih),
+			"pertemuan_berubah_setelah_konfirmasi": konfirmasiBeda,
 		},
-		"catatan": "Rupiah. total_diterima = pokok + komponen − kasbon. Bulan yang belum terkunci masih bisa berubah. Rincian per guru hanya di dashboard.",
+		"catatan": "Rupiah. total_diterima = pokok + komponen − kasbon. Bulan yang belum terkunci masih bisa berubah. Rincian per guru dan isi catatannya hanya di dashboard.",
 		"link":    aiLink(p, "/app/keuangan/ujroh?bulan="+d.Bulan),
 	}, nil
 }

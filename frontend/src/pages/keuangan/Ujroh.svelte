@@ -20,7 +20,7 @@
 	let props: Props = $props();
 	const kosong: UjrohRekap = {
 		bulan: "", terkunci: false, dikunci_at: "", dikunci_oleh: "", dibuka_at: "", dibuka_oleh: "",
-		guru: [], ringkasan: { total_ujroh: 0, total_pokok: 0, total_komponen: 0, total_kasbon: 0, total_dibayar: 0, total_belum: 0, jumlah_guru: 0, jumlah_pertemuan: 0 },
+		guru: [], ringkasan: { total_ujroh: 0, total_pokok: 0, total_komponen: 0, total_kasbon: 0, total_dibayar: 0, total_belum: 0, jumlah_guru: 0, jumlah_pertemuan: 0, guru_konfirmasi: 0, guru_bercatatan: 0 },
 		tanpa_guru: [], berlangsung: 0, guru_baru_selisih: [],
 	};
 	let rekap = $derived(props.rekap ?? kosong);
@@ -30,6 +30,7 @@
 	let kasbon = $derived(props.kasbon ?? []);
 	let role = $derived(props.user?.role ?? "");
 	let canEdit = $derived(role === "keuangan" || role === "super_admin");
+	let canKonfirmasi = $derived(canEdit || role === "admin");
 	let isSuperAdmin = $derived(role === "super_admin");
 	let bulanIni = $derived(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }).slice(0, 7));
 	let hariIni = $derived(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }));
@@ -39,6 +40,8 @@
 	let payingGuru = $state<number | null>(null);
 	let payTanggal = $state("");
 	let payCatatan = $state("");
+	let notingGuru = $state<number | null>(null);
+	let noteDraft = $state("");
 	let showTarif = $state(false);
 	let tarifForm = $state({ tetap: 0, part_time: 0 });
 	let overrideDraft = $state<Record<number, string | number | null>>({});
@@ -59,6 +62,7 @@
 		if (!bulan) return;
 		expanded = null;
 		payingGuru = null;
+		notingGuru = null;
 		router.get("/app/keuangan/ujroh", { bulan }, { preserveState: false });
 	}
 
@@ -67,6 +71,8 @@
 		if (rekap.bulan === bulanIni) peringatan.push("Bulan ini belum selesai; pertemuan setelah dikunci tidak akan ikut terhitung.");
 		if (rekap.berlangsung > 0) peringatan.push(`${rekap.berlangsung} pertemuan masih berlangsung dan tidak ikut terhitung.`);
 		if (rekap.tanpa_guru.length > 0) peringatan.push(`${rekap.tanpa_guru.length} pertemuan tanpa guru tidak akan dibayar.`);
+		const belumKonfirmasi = rekap.ringkasan.jumlah_guru - rekap.ringkasan.guru_konfirmasi;
+		if (belumKonfirmasi > 0) peringatan.push(`${belumKonfirmasi} guru belum konfirmasi kesesuaian pertemuannya.`);
 		const pesan = [`Kunci ujroh ${namaBulan(rekap.bulan)}? Angka akan dibekukan.`, ...peringatan].join("\n\n");
 		if (!confirm(pesan)) return;
 		router.post(`/app/keuangan/ujroh/${rekap.bulan}/kunci`, {}, opts);
@@ -93,6 +99,37 @@
 	function batalBayar(g: UjrohGuru) {
 		if (!confirm(`Batalkan tanda dibayar untuk ${g.guru_nama}?`)) return;
 		router.delete(`/app/keuangan/ujroh/${rekap.bulan}/guru/${g.guru_id}/bayar`, opts);
+	}
+
+	const urlKonfirmasi = (g: UjrohGuru) => `/app/keuangan/ujroh/${rekap.bulan}/guru/${g.guru_id}/konfirmasi`;
+
+	function simpanKonfirmasi(g: UjrohGuru, input: HTMLInputElement) {
+		router.put(urlKonfirmasi(g), { dikonfirmasi: input.checked }, {
+			...opts,
+			onFinish: () => {
+				busy = false;
+				// A refused save must not leave the box showing the wrong state.
+				input.checked = rekap.guru.find((x) => x.guru_id === g.guru_id)?.dikonfirmasi ?? false;
+			},
+		});
+	}
+
+	function konfirmasiUlang(g: UjrohGuru) {
+		router.put(urlKonfirmasi(g), { dikonfirmasi: true }, opts);
+	}
+
+	function mulaiCatatan(g: UjrohGuru) {
+		notingGuru = g.guru_id;
+		noteDraft = g.catatan;
+	}
+
+	function simpanCatatan(g: UjrohGuru) {
+		router.put(urlKonfirmasi(g), { catatan: noteDraft }, {
+			...opts,
+			onSuccess: (page) => {
+				if (!(page.props.flash as Props["flash"])?.error) notingGuru = null;
+			},
+		});
 	}
 
 	function bukaTarif() {
@@ -225,8 +262,11 @@
 					<p class="mt-1 text-sm text-neutral-500">Ujroh muncul otomatis setelah guru menyelesaikan pertemuan atau punya komponen tetap. Pilih bulan lain untuk melihat rekap sebelumnya.</p>
 				</div>
 			{:else}
+				<p class="border-b border-neutral-200 px-4 py-3 text-sm text-neutral-600 dark:border-neutral-800 dark:text-neutral-400">
+					<strong class="text-neutral-900 dark:text-white">{rekap.ringkasan.guru_konfirmasi} dari {rekap.ringkasan.jumlah_guru} guru</strong> sudah konfirmasi pertemuannya{#if rekap.ringkasan.guru_bercatatan > 0} · {rekap.ringkasan.guru_bercatatan} guru punya catatan{/if}
+				</p>
 				<div class="overflow-x-auto">
-					<table class="w-full min-w-[960px] text-sm">
+					<table class="w-full min-w-[1220px] text-sm">
 						<thead>
 							<tr class="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/60 text-left text-xs font-semibold uppercase tracking-wide text-neutral-500">
 								<th class="px-4 py-3">Guru</th>
@@ -236,6 +276,8 @@
 								<th class="px-4 py-3 text-right">Kasbon</th>
 								<th class="px-4 py-3 text-right">Diterima</th>
 								<th class="px-4 py-3">Pembayaran</th>
+								<th class="px-4 py-3">Konfirmasi guru</th>
+								<th class="w-56 px-4 py-3">Catatan</th>
 							</tr>
 						</thead>
 						<tbody class="divide-y divide-neutral-100 dark:divide-neutral-800/70">
@@ -287,10 +329,39 @@
 											<span class="text-xs text-warning">Belum dibayar</span>
 										{/if}
 									</td>
+									<td class="px-4 py-3 text-xs">
+										<label class="inline-flex items-center gap-2 {canKonfirmasi ? 'cursor-pointer' : ''}">
+											<input type="checkbox" checked={g.dikonfirmasi} disabled={!canKonfirmasi || busy} onchange={(e) => simpanKonfirmasi(g, e.currentTarget)} aria-label="{g.guru_nama} sudah konfirmasi pertemuannya" class="h-4 w-4 accent-brand-600" />
+											<span class={g.dikonfirmasi ? "font-semibold text-success" : "text-neutral-500"}>{g.dikonfirmasi ? "Sesuai" : "Belum"}</span>
+										</label>
+										{#if g.dikonfirmasi}
+											<p class="mt-1 text-neutral-500">{g.dikonfirmasi_at}{g.dikonfirmasi_oleh ? ` oleh ${g.dikonfirmasi_oleh}` : ""}</p>
+											{#if g.dikonfirmasi_jumlah !== g.jumlah_pertemuan}
+												<p class="mt-1 text-error">Dikonfirmasi {g.dikonfirmasi_jumlah} pertemuan, kini {g.jumlah_pertemuan}.</p>
+												{#if canKonfirmasi}<button onclick={() => konfirmasiUlang(g)} disabled={busy} class="mt-1 text-neutral-500 underline hover:text-neutral-900 dark:hover:text-white">Konfirmasi ulang</button>{/if}
+											{/if}
+										{/if}
+									</td>
+									<td class="px-4 py-3 text-xs">
+										{#if canKonfirmasi && notingGuru === g.guru_id}
+											<div class="space-y-2">
+												<textarea bind:value={noteDraft} rows="3" maxlength="500" aria-label="Catatan ujroh {g.guru_nama}" placeholder="mis. kurang 2 pertemuan di kelas A" class={inputClass}></textarea>
+												<div class="flex gap-2">
+													<button onclick={() => simpanCatatan(g)} disabled={busy} class="rounded-lg bg-brand-700 dark:bg-gold-500 dark:text-neutral-950 dark:hover:bg-gold-400 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800 disabled:opacity-50">Simpan</button>
+													<button onclick={() => (notingGuru = null)} class="rounded-lg px-3 py-1.5 text-xs font-medium text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800">Batal</button>
+												</div>
+											</div>
+										{:else}
+											{#if g.catatan}<p class="whitespace-pre-line break-words text-neutral-700 dark:text-neutral-300">{g.catatan}</p>{/if}
+											{#if canKonfirmasi}
+												<button onclick={() => mulaiCatatan(g)} aria-label="{g.catatan ? 'Ubah' : 'Tambah'} catatan {g.guru_nama}" class="text-neutral-500 underline hover:text-neutral-900 dark:hover:text-white {g.catatan ? 'mt-1' : ''}">{g.catatan ? "Ubah" : "Tambah catatan"}</button>
+											{:else if !g.catatan}<span class="text-neutral-500">-</span>{/if}
+										{/if}
+									</td>
 								</tr>
 								{#if expanded === g.guru_id}
 									<tr class="bg-neutral-50/70 dark:bg-neutral-900/40">
-										<td colspan="7" class="px-4 py-4">
+										<td colspan="9" class="px-4 py-4">
 											<UjrohGuruRincian guru={g} bulan={rekap.bulan} terkunci={rekap.terkunci} {canEdit} {komponen} />
 										</td>
 									</tr>

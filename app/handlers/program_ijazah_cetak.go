@@ -181,14 +181,15 @@ func (h *IjazahCetakHandler) PDF(c *fiber.Ctx) error {
 	return kirimPDF(c, x, "attachment")
 }
 
-// Zip downloads every approved participant's certificates of one batch.
+// Zip downloads every approved participant's certificates of one batch;
+// ?jk=L or ?jk=P limits it to ikhwan or akhwat.
 func (h *IjazahCetakHandler) Zip(c *fiber.Ctx) error {
 	pid, err := sourceIDParam(c, "pid")
 	if err != nil {
 		return c.Redirect(ijazahProgramPath, fiber.StatusSeeOther)
 	}
 	ctx := c.UserContext()
-	z, err := h.ijazah.SiapkanZip(ctx, pid, h.batch(c))
+	z, err := h.ijazah.SiapkanZip(ctx, pid, h.batch(c), c.Query("jk"))
 	if err != nil {
 		return h.gagal(c, pid, err)
 	}

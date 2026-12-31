@@ -1982,6 +1982,18 @@ type UjrohKomponenGuru struct {
 	UpdatedAt  time.Time
 }
 
+type UjrohKonfirmasi struct {
+	ID               int64
+	Bulan            string
+	GuruID           int64
+	DikonfirmasiAt   sql.NullTime
+	DikonfirmasiOleh sql.NullInt64
+	JumlahPertemuan  int64
+	Catatan          string
+	CatatanOleh      sql.NullInt64
+	UpdatedAt        time.Time
+}
+
 type UjrohPertemuan struct {
 	ID          int64
 	Bulan       string

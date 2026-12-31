@@ -28,7 +28,8 @@ SELECT
 	(SELECT COUNT(*) FROM pertemuan WHERE guru_pengganti_id = ?1),
 	(SELECT COUNT(*) FROM jadwal_pertemuan WHERE guru_pengganti_id = ?1),
 	(SELECT COUNT(*) FROM ujroh_guru WHERE guru_id = ?1)
-		+ (SELECT COUNT(*) FROM ujroh_pertemuan WHERE guru_id = ?1),
+		+ (SELECT COUNT(*) FROM ujroh_pertemuan WHERE guru_id = ?1)
+		+ (SELECT COUNT(*) FROM ujroh_konfirmasi WHERE guru_id = ?1 AND (dikonfirmasi_at IS NOT NULL OR catatan <> '')),
 	(SELECT COUNT(*) FROM catatan_riayah WHERE guru_id = ?1)
 		+ (SELECT COUNT(*) FROM catatan_riayah WHERE target_type = 'guru' AND target_id = ?1)
 		+ (SELECT COUNT(*) FROM riayah_kontak WHERE guru_id = ?1),

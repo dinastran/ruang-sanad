@@ -65,6 +65,12 @@
 		disetujui: lulus.filter((p) => p.ijazah!.status === "disetujui").length,
 	});
 
+	// Approved participants per group; the ZIP is split when a batch has both.
+	const disetujuiJK = $derived({
+		P: lulus.filter((p) => p.ijazah!.status === "disetujui" && p.ijazah!.jenis_kelamin === "P").length,
+		L: lulus.filter((p) => p.ijazah!.status === "disetujui" && p.ijazah!.jenis_kelamin === "L").length,
+	});
+
 	const STATUS: Record<Ijazah["status"], { label: string; cls: string }> = {
 		belum_isi: { label: "Belum isi", cls: "bg-neutral-100 text-neutral-700 dark:bg-white/[0.06] dark:text-neutral-300" },
 		sudah_isi: { label: "Perlu dicek", cls: "bg-sky-500/10 text-sky-800 dark:text-sky-300" },
@@ -160,7 +166,11 @@
 		{#if canEdit}
 			<div class="flex flex-wrap gap-2">
 				{#if hitung.disetujui && siapCetak.length}
-					<a href={`${base}/pdf-zip?${qBatch}`} class={btnPrimary}><Download size={13} /> Unduh semua ijazah ({hitung.disetujui} peserta)</a>
+					{#if disetujuiJK.P && disetujuiJK.L}
+						<a href={`${base}/pdf-zip?${qBatch}&jk=P`} class={btnPrimary}><Download size={13} /> Unduh ijazah akhwat ({disetujuiJK.P})</a>
+						<a href={`${base}/pdf-zip?${qBatch}&jk=L`} class={btnPrimary}><Download size={13} /> Unduh ijazah ikhwan ({disetujuiJK.L})</a>
+					{/if}
+					<a href={`${base}/pdf-zip?${qBatch}`} class={disetujuiJK.P && disetujuiJK.L ? btnGhost : btnPrimary}><Download size={13} /> Unduh semua ijazah ({hitung.disetujui} peserta)</a>
 				{/if}
 				{#if cetakSaja}
 					<!-- Marking, broadcast, and raw data stay on the CRM program page. -->

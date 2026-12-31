@@ -101,6 +101,28 @@ func (h *UjrohHandler) BatalDibayar(c *fiber.Ctx) error {
 	return h.back(c, bulan, "success", "Tanda pembayaran dibatalkan")
 }
 
+// SimpanKonfirmasi saves a guru's meeting-count confirmation and/or note.
+func (h *UjrohHandler) SimpanKonfirmasi(c *fiber.Ctx) error {
+	sess, _ := h.store.Get(c)
+	bulan := c.Params("bulan")
+	guruID, _ := strconv.ParseInt(c.Params("guruId"), 10, 64)
+	var req models.SimpanUjrohKonfirmasiRequest
+	if err := c.BodyParser(&req); err != nil {
+		return h.back(c, bulan, "error", "Data konfirmasi tidak valid")
+	}
+	if err := h.ujroh.SimpanKonfirmasi(bulan, guruID, toInt64(sess.Get("user_id")), req); err != nil {
+		return h.back(c, bulan, "error", err.Error())
+	}
+	pesan := "Catatan ujroh disimpan"
+	if req.Dikonfirmasi != nil {
+		pesan = "Konfirmasi guru dibatalkan"
+		if *req.Dikonfirmasi {
+			pesan = "Guru ditandai sudah konfirmasi"
+		}
+	}
+	return h.back(c, bulan, "success", pesan)
+}
+
 func (h *UjrohHandler) UpdateTarif(c *fiber.Ctx) error {
 	sess, _ := h.store.Get(c)
 	bulan := c.Query("bulan")
@@ -149,15 +171,22 @@ func (h *UjrohHandler) Export(c *fiber.Ctx) error {
 	f.SetCellValue(ringkasan, "A1", "Ujroh Guru "+rekap.Bulan)
 	f.SetCellValue(ringkasan, "A2", "Status")
 	f.SetCellValue(ringkasan, "B2", status)
-	headers := []string{"No.", "Nama Guru", "Status Guru", "Tarif", "Pertemuan", "Badal", "Pokok", "Komponen", "Kasbon", "Diterima", "Dibayar", "Tanggal Bayar", "Catatan"}
+	headers := []string{"No.", "Nama Guru", "Status Guru", "Tarif", "Pertemuan", "Badal", "Pokok", "Komponen", "Kasbon", "Diterima", "Dibayar", "Tanggal Bayar", "Catatan Bayar", "Konfirmasi Guru", "Catatan"}
 	f.SetSheetRow(ringkasan, "A4", &headers)
 	for i, g := range rekap.Guru {
 		dibayar := "Belum"
 		if g.Dibayar {
 			dibayar = "Sudah"
 		}
+		konfirmasi := "Belum"
+		if g.Dikonfirmasi {
+			konfirmasi = "Sudah"
+			if g.DikonfirmasiJumlah != g.JumlahPertemuan {
+				konfirmasi = fmt.Sprintf("Perlu cek ulang (dikonfirmasi %d pertemuan)", g.DikonfirmasiJumlah)
+			}
+		}
 		f.SetSheetRow(ringkasan, fmt.Sprintf("A%d", i+5), &[]interface{}{i + 1, g.GuruNama, statusGuruLabel(g.GuruStatus), g.Tarif, g.JumlahPertemuan, g.JumlahBadal,
-			g.Total, g.TotalKomponen, g.TotalKasbon, g.Diterima, dibayar, g.DibayarAt, g.CatatanBayar})
+			g.Total, g.TotalKomponen, g.TotalKasbon, g.Diterima, dibayar, g.DibayarAt, g.CatatanBayar, konfirmasi, g.Catatan})
 	}
 	totalRow := len(rekap.Guru) + 5
 	f.SetCellValue(ringkasan, fmt.Sprintf("B%d", totalRow), "Total")
@@ -208,8 +237,8 @@ func (h *UjrohHandler) Export(c *fiber.Ctx) error {
 	bold, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true}})
 	money, _ := f.NewStyle(&excelize.Style{NumFmt: 3})
 	f.SetCellStyle(ringkasan, "A1", "A1", bold)
-	f.SetCellStyle(ringkasan, "A4", "M4", bold)
-	f.SetCellStyle(ringkasan, fmt.Sprintf("A%d", totalRow), fmt.Sprintf("M%d", totalRow), bold)
+	f.SetCellStyle(ringkasan, "A4", "O4", bold)
+	f.SetCellStyle(ringkasan, fmt.Sprintf("A%d", totalRow), fmt.Sprintf("O%d", totalRow), bold)
 	f.SetCellStyle(ringkasan, "D5", fmt.Sprintf("D%d", totalRow), money)
 	f.SetCellStyle(ringkasan, "G5", fmt.Sprintf("J%d", totalRow), money)
 	f.SetCellStyle(komponenSheet, "A1", "G1", bold)
@@ -223,6 +252,8 @@ func (h *UjrohHandler) Export(c *fiber.Ctx) error {
 	f.SetCellStyle(rincian, "F2", fmt.Sprintf("F%d", row), money)
 	f.SetColWidth(ringkasan, "B", "B", 30)
 	f.SetColWidth(ringkasan, "C", "M", 14)
+	f.SetColWidth(ringkasan, "N", "N", 18)
+	f.SetColWidth(ringkasan, "O", "O", 40)
 	f.SetColWidth(rincian, "A", "A", 30)
 	f.SetColWidth(rincian, "C", "C", 45)
 

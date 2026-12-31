@@ -1017,6 +1017,12 @@ export interface UjrohGuru {
 	diterima: number;
 	komponen: UjrohKomponenLine[];
 	kasbon: UjrohKasbonLine[];
+	// Konfirmasi guru atas jumlah pertemuan; dikonfirmasi_jumlah = jumlah saat dikonfirmasi.
+	dikonfirmasi: boolean;
+	dikonfirmasi_at: string;
+	dikonfirmasi_oleh: string;
+	dikonfirmasi_jumlah: number;
+	catatan: string;
 }
 
 export interface UjrohKomponenLine {
@@ -1077,6 +1083,7 @@ export interface UjrohRekap {
 	ringkasan: {
 		total_ujroh: number; total_pokok: number; total_komponen: number; total_kasbon: number;
 		total_dibayar: number; total_belum: number; jumlah_guru: number; jumlah_pertemuan: number;
+		guru_konfirmasi: number; guru_bercatatan: number;
 	};
 	tanpa_guru: UjrohPertemuan[];
 	berlangsung: number;
