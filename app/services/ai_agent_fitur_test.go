@@ -139,11 +139,16 @@ func TestAIUjrohHanyaTotal(t *testing.T) {
 	require.NoError(t, err)
 	require.Positive(t, rekap.Ringkasan.TotalUjroh)
 
+	ya, catatan := true, "kurang Rp 60.000"
+	require.NoError(t, s.fitur.Ujroh.SimpanKonfirmasi("2026-03", rekap.Guru[0].GuruID, 2, models.SimpanUjrohKonfirmasiRequest{Dikonfirmasi: &ya, Catatan: &catatan}))
 	out := fiturCall(t, s, aiPrincipal("keuangan", 2), "rekap_ujroh", map[string]any{"bulan": "2026-03"})
+	require.EqualValues(t, 1, out["guru_sudah_konfirmasi"])
+	require.EqualValues(t, 1, out["guru_dengan_catatan"])
 	require.EqualValues(t, rekap.Ringkasan.TotalUjroh, out["total_diterima"])
 	require.EqualValues(t, rekap.Ringkasan.JumlahPertemuan, out["jumlah_pertemuan"])
 	raw, _ := json.Marshal(out)
 	require.NotContains(t, string(raw), "Ustadz Ali", "tidak ada nama guru di samping nominal")
+	require.NotContains(t, string(raw), "60.000", "isi catatan guru tidak keluar")
 
 	fiturDitolak(t, s, aiPrincipal("koordinator_guru", 4), "rekap_ujroh", nil, "tidak memiliki akses")
 	fiturDitolak(t, s, aiPrincipal("cs", 5), "laporan_keuangan", nil, "tidak memiliki akses")
@@ -397,6 +402,8 @@ func TestAIProgramDanIjazah(t *testing.T) {
 	require.NotContains(t, string(raw), "6281234567890")
 	fiturCall(t, agent, cs, "ijazah_program", nil)
 	fiturCall(t, agent, cs, "ijazah_program", map[string]any{"program_id": f.programID})
+	fiturCall(t, agent, cs, "ijazah_program", map[string]any{"program_id": f.programID, "kelompok": "akhwat"})
+	fiturDitolak(t, agent, cs, "ijazah_program", map[string]any{"program_id": f.programID, "kelompok": "lain"}, "kelompok")
 	require.Equal(t, before, hitung(), "tool baca tidak boleh menulis")
 
 	out = fiturCall(t, agent, cs, "catat_hadir_program", map[string]any{"sesi_id": sesi, "order_ids": []int64{orderID, 9999}, "hadir": true})

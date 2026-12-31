@@ -383,6 +383,8 @@ var APIKatalog = []APISumber{
 		id bulan guru_id komponen_id komponen_nama jenis jumlah:honor tarif:honor total:honor catatan`},
 	{Nama: "ujroh_pertemuan", Kelompok: "keuangan", Ket: "Pertemuan yang dihitung dalam ujroh bulan yang dikunci.", Kolom: `
 		id bulan guru_id pertemuan_id kelas_id kelas_nama tanggal pertemuan_ke is_badal tarif:honor`},
+	{Nama: "ujroh_konfirmasi", Kelompok: "keuangan", Ket: "Konfirmasi guru atas jumlah pertemuan ujroh per bulan, beserta catatannya.", Kolom: `
+		id bulan guru_id dikonfirmasi_at dikonfirmasi_oleh jumlah_pertemuan catatan:honor catatan_oleh updated_at`},
 	{Nama: "ujroh_komponen", Kelompok: "keuangan", Ket: "Jenis komponen ujroh.", Kolom: `id nama jenis nominal_default:honor is_aktif diubah_oleh created_at updated_at`},
 	{Nama: "ujroh_komponen_bulan", Kelompok: "keuangan", Ket: "Isian komponen ujroh per guru per bulan.", Kolom: `id bulan guru_id komponen_id jumlah:honor tarif:honor catatan diubah_oleh updated_at`},
 	{Nama: "ujroh_komponen_guru", Kelompok: "keuangan", Ket: "Nominal komponen khusus per guru.", Kolom: `komponen_id guru_id nominal:honor diubah_oleh updated_at`},

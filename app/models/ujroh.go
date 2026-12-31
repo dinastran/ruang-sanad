@@ -37,6 +37,13 @@ type UjrohGuru struct {
 	Pertemuan     []UjrohPertemuan    `json:"pertemuan"`
 	Komponen      []UjrohKomponenLine `json:"komponen"`
 	Kasbon        []UjrohKasbonLine   `json:"kasbon"`
+	// Dikonfirmasi: the guru confirmed the meeting count. DikonfirmasiJumlah is
+	// the count at that moment; it differs once meetings change afterwards.
+	Dikonfirmasi       bool   `json:"dikonfirmasi"`
+	DikonfirmasiAt     string `json:"dikonfirmasi_at"`
+	DikonfirmasiOleh   string `json:"dikonfirmasi_oleh"`
+	DikonfirmasiJumlah int64  `json:"dikonfirmasi_jumlah"`
+	Catatan            string `json:"catatan"`
 }
 
 // UjrohKomponenLine is one component paid to a guru in a month.
@@ -75,6 +82,8 @@ type UjrohRingkasan struct {
 	TotalBelum      int64 `json:"total_belum"`
 	JumlahGuru      int64 `json:"jumlah_guru"`
 	JumlahPertemuan int64 `json:"jumlah_pertemuan"`
+	GuruKonfirmasi  int64 `json:"guru_konfirmasi"`
+	GuruBercatatan  int64 `json:"guru_bercatatan"`
 }
 
 type UjrohRekap struct {
@@ -118,6 +127,12 @@ type UpdateUjrohTarifGuruRequest struct {
 type TandaiUjrohDibayarRequest struct {
 	Tanggal string `json:"tanggal"`
 	Catatan string `json:"catatan"`
+}
+
+// SimpanUjrohKonfirmasiRequest: a missing field is left unchanged.
+type SimpanUjrohKonfirmasiRequest struct {
+	Dikonfirmasi *bool   `json:"dikonfirmasi"`
+	Catatan      *string `json:"catatan"`
 }
 
 type UjrohKomponen struct {

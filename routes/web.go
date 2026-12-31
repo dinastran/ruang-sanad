@@ -552,6 +552,8 @@ func setupAppRoutes(app *fiber.App, h Handlers, store *session.Store, userServic
 	protected.Post("/keuangan/ujroh/:bulan/buka", superAdminRole, h.Ujroh.Buka)
 	protected.Put("/keuangan/ujroh/:bulan/guru/:guruId/bayar", kuRole, h.Ujroh.TandaiDibayar)
 	protected.Delete("/keuangan/ujroh/:bulan/guru/:guruId/bayar", kuRole, h.Ujroh.BatalDibayar)
+	// Checking with the guru changes no amount, so every role that opens the page may do it.
+	protected.Put("/keuangan/ujroh/:bulan/guru/:guruId/konfirmasi", kuReadRole, h.Ujroh.SimpanKonfirmasi)
 	protected.Post("/keuangan/ujroh/komponen", kuRole, h.UjrohKomponen.Create)
 	protected.Put("/keuangan/ujroh/komponen/:id", kuRole, h.UjrohKomponen.Update)
 	protected.Put("/keuangan/ujroh/komponen/:id/guru/:guruId", kuRole, h.UjrohKomponen.SetGuru)

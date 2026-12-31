@@ -95,6 +95,7 @@ func (s *AIAgentService) programTools() []AITool {
 			InputSchema: aiSchema(map[string]any{
 				"program_id": aiIntProp("ID program. Kosong = ringkasan semua program.", 1, math.MaxInt64),
 				"batch_id":   aiIntProp("ID batch. Kosong = batch bawaan halaman.", 0, math.MaxInt64),
+				"kelompok":   aiEnumProp("Saring peserta ikhwan atau akhwat menurut data ijazahnya.", "ikhwan", "akhwat"),
 				"status":     aiEnumProp("Saring status data ijazah.", models.IjazahBelumIsi, models.IjazahSudahIsi, models.IjazahPerluPerbaikan, models.IjazahDisetujui),
 			}),
 			Roles: aiRolesIjazah,
@@ -337,6 +338,10 @@ func (s *AIAgentService) toolIjazahProgram(ctx context.Context, p *models.AIPrin
 	if err != nil {
 		return nil, err
 	}
+	kelompok, err := a.enum("kelompok", "", "ikhwan", "akhwat")
+	if err != nil {
+		return nil, err
+	}
 	d, err := s.fitur.Ijazah.HalamanBaca(ctx, id, batch)
 	if err != nil {
 		return nil, aiErrLayanan(err)
@@ -346,10 +351,15 @@ func (s *AIAgentService) toolIjazahProgram(ctx context.Context, p *models.AIPrin
 		if x.Ijazah == nil || (status != "" && x.Ijazah.Status != status) {
 			continue
 		}
+		// Empty until the participant fills in the form.
+		k := map[string]string{"L": "ikhwan", "P": "akhwat"}[x.Ijazah.JenisKelamin]
+		if kelompok != "" && k != kelompok {
+			continue
+		}
 		row := map[string]any{
 			"order_id": x.OrderID, "order_no": x.OrderNo, "status": x.Ijazah.Status, "alasan_perbaikan": x.Ijazah.AlasanPerbaikan,
 			"lulus": aiWIBTeks(x.Ijazah.LulusAt), "diisi": aiWIBTeks(x.Ijazah.DiisiAt), "disetujui": aiWIBTeks(x.Ijazah.DisetujuiAt),
-			"cara_lulus": x.Ijazah.Sumber, "sudah_kirim_foto": x.Ijazah.AdaFoto,
+			"kelompok": k, "cara_lulus": x.Ijazah.Sumber, "sudah_kirim_foto": x.Ijazah.AdaFoto,
 		}
 		if p.CanReadContact {
 			row["nama"], row["nama_di_ijazah"] = x.Nama, x.Ijazah.NamaIjazah

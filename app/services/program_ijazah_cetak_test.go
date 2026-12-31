@@ -66,7 +66,7 @@ func TestIjazahCetakAlur(t *testing.T) {
 	require.NoError(t, svc.Setujui(ctx, f.programID, orderID, f.csID))
 	_, err = svc.CetakPublik(ctx, token, "samai")
 	require.ErrorContains(t, err, "data guru batch ini belum lengkap")
-	_, err = svc.SiapkanZip(ctx, f.programID, 0)
+	_, err = svc.SiapkanZip(ctx, f.programID, 0, "")
 	require.ErrorContains(t, err, "Lengkapi dulu data guru")
 	pub, err := svc.Publik(ctx, token)
 	require.NoError(t, err)
@@ -112,8 +112,25 @@ func TestIjazahCetakAlur(t *testing.T) {
 	require.True(t, g.Ijazah[1].Lengkap)
 
 	// ZIP: a participant whose photo is lost does not stop the others.
-	z, err := svc.SiapkanZip(ctx, f.programID, 0)
+	z, err := svc.SiapkanZip(ctx, f.programID, 0, "")
 	require.NoError(t, err)
+	// Split by group: only the asked group is included.
+	zl, err := svc.SiapkanZip(ctx, f.programID, 0, "L")
+	require.NoError(t, err)
+	require.Len(t, zl.baris, 1)
+	require.Contains(t, zl.NamaFile, "pdf-ikhwan-")
+	_, err = svc.SiapkanZip(ctx, f.programID, 0, "P")
+	require.ErrorContains(t, err, "Belum ada ijazah akhwat")
+	_, err = svc.SiapkanZip(ctx, f.programID, 0, "X")
+	require.ErrorContains(t, err, "ikhwan atau akhwat")
+	_, err = f.db.Exec(`UPDATE program_ijazah SET jenis_kelamin = 'P' WHERE order_id = ?`, orderID)
+	require.NoError(t, err)
+	zp, err := svc.SiapkanZip(ctx, f.programID, 0, "P")
+	require.NoError(t, err)
+	require.Len(t, zp.baris, 1)
+	_, err = svc.SiapkanZip(ctx, f.programID, 0, "L")
+	require.ErrorContains(t, err, "Belum ada ijazah ikhwan")
+
 	x, _ := f.querier.GetProgramIjazah(ctx, orderID)
 	full, _ := svc.fotoFull(x.FotoPath)
 	isi := func() map[string]string {
