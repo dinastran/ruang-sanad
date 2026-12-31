@@ -249,10 +249,14 @@ func main() {
 	programIjazahService.SetBroadcast(broadcastService)
 	leadProgramService.SetIjazah(programIjazahService)
 	kunjunganService := services.NewKunjunganService(querier)
+	guruProfilService := services.NewGuruProfilService(querier, filepath.Join("storage", "guru-foto"), filepath.Join(filepath.Dir(cfg.DBPath), "guru-dokumen"))
+	guruAvailabilityService := services.NewGuruAvailabilityService(querier)
+	guruTeachingLevelsService := services.NewGuruTeachingLevelsService(querier)
 	aiAgentService.SetLayananFitur(services.AILayananFitur{
 		Program: leadProgramService, Ijazah: programIjazahService, Link: registrationService, Affiliate: affiliateService,
 		Monitoring: koordinatorMonitoringService, Kunjungan: kunjunganService, Kelas: kelasService, Analitik: santriAnalyticsService,
 		Pesanan: productOrderService, Pengingat: pengingatService, Ujroh: ujrohService, Laporan: laporanService,
+		Guru: guruService, ProfilGuru: guruProfilService, AvailableGuru: guruAvailabilityService, LevelGuru: guruTeachingLevelsService, RiayahGuru: riayahService,
 	})
 
 	// API for other platforms: installs the change log triggers, so it runs
@@ -273,8 +277,7 @@ func main() {
 	tasbihHandler := handlers.NewTasbihHandler(services.NewTasbihService(querier), sessionStore, inertiaService)
 	riayahTindakLanjutHandler := handlers.NewRiayahTindakLanjutHandler(riayahSantriService, sessionStore, inertiaService)
 	koordinatorGuruHandler := handlers.NewKoordinatorGuruHandler(koordinatorService, koordinatorMonitoringService, pertemuanService, sessionStore, inertiaService)
-	guruProfilService := services.NewGuruProfilService(querier, filepath.Join("storage", "guru-foto"), filepath.Join(filepath.Dir(cfg.DBPath), "guru-dokumen"))
-	koordinatorGuruDirectoryHandler := handlers.NewKoordinatorGuruDirectoryHandler(guruService, koordinatorService, riayahService, sessionStore, inertiaService).WithAvailability(services.NewGuruAvailabilityService(querier)).WithTeachingLevels(services.NewGuruTeachingLevelsService(querier)).WithProfil(guruProfilService)
+	koordinatorGuruDirectoryHandler := handlers.NewKoordinatorGuruDirectoryHandler(guruService, koordinatorService, riayahService, sessionStore, inertiaService).WithAvailability(guruAvailabilityService).WithTeachingLevels(guruTeachingLevelsService).WithProfil(guruProfilService)
 	koordinatorMonitoringHandler := handlers.NewKoordinatorMonitoringHandler(koordinatorMonitoringService, koordinatorService, pertemuanService, sessionStore, inertiaService)
 	koordinatorFeaturesHandler := handlers.NewKoordinatorFeaturesHandler(koordinatorService, guruService, riayahService, sessionStore, inertiaService)
 	kunjunganHandler := handlers.NewKunjunganHandler(kunjunganService, koordinatorService, guruService, sessionStore, inertiaService)

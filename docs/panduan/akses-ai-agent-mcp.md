@@ -14,7 +14,8 @@ Aksesnya mengikuti **role** pemilik token. Bawaannya hanya membaca, tanpa nomor 
 | Login | OAuth (claude.ai, ChatGPT) atau header `Authorization: Bearer rsai_…` (token pribadi dari menu **Akses AI**) |
 | Hak akses | Role user dibaca ulang dari database di setiap request. Role diturunkan → akses langsung hilang |
 | Data kontak | Tanpa izin kontak: tidak disertakan, ditambah sensor otomatis untuk nomor HP/email/link WhatsApp di teks |
-| Selalu tertutup | Voice note, foto, token link absensi dan ijazah, rekening, link Zoom, dan nominal ujroh/komisi per guru; juga untuk token berizin kontak |
+| Data kontak guru | `detail_guru` memberi no WA, email, tanggal lahir, status nikah, domisili, dan link foto profil guru (`foto_profil_url`) hanya untuk token berizin kontak |
+| Selalu tertutup | Voice note, foto (selain foto profil guru di atas), berkas dokumen dan rekaman bacaan guru (hanya daftarnya), token link absensi dan ijazah, rekening, link Zoom, dan nominal ujroh/komisi per guru; juga untuk token berizin kontak |
 | Audit | Setiap pemanggilan tool tercatat di tabel `ai_audit_log` (siapa, tool apa, argumen, berhasil/gagal, durasi). Isi jawaban tidak disimpan |
 | Batas | 120 request/menit per token, token maks. 5 aktif per user, masa berlaku 1–365 hari |
 

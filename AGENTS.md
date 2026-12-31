@@ -81,7 +81,7 @@ Dashboard ini juga dipakai lewat AI (Claude, ChatGPT, Hermes) di endpoint `/mcp`
 3. **Role = guard route halaman itu** di `routes/web.go`.
 4. **Tool baca tidak mengubah data.** Kalau membuka halamannya ikut menulis, buat jalur baca terpisah (contoh: `DetailBaca`).
 5. **Tool tulis** hanya untuk tindakan yang bisa dikoreksi: `Write: true`, keterangan diawali `TULIS. `, `Destructive: true` bila mengubah data yang ada. Kirim WA, uang, verifikasi bayar, persetujuan, nilai, dan hapus data tetap manusia. Ragu → tanya pemilik.
-6. **Pilih isi satu per satu**, jangan meneruskan struct halaman. Kontak hanya bila `p.CanReadContact`. Token link, rekening, link Zoom, foto, dan nominal ujroh/komisi per guru tidak pernah keluar.
+6. **Pilih isi satu per satu**, jangan meneruskan struct halaman. Kontak hanya bila `p.CanReadContact`. Token link, rekening, link Zoom, foto, isi berkas (dokumen, rekaman suara), dan nominal ujroh/komisi per guru tidak pernah keluar. Satu pengecualian: link foto profil guru (`foto_profil_url` di `detail_guru`) untuk token berizin kontak, karena foto itu sudah tersaji publik dengan nama acak.
 7. **Daftarkan di `AICakupanMenu`** (`app/services/ai_agent_cakupan.go`): nama tool, atau alasan kenapa tidak ada. Istilah baru masuk `aiIstilah`; tabel di `docs/panduan/akses-ai-agent-mcp.md` ikut diperbarui.
 8. **Tes**: role yang ditolak, isi yang tidak boleh keluar, dan (untuk tool baca) tidak menulis. Contoh: `app/services/ai_agent_fitur_test.go`.
 
