@@ -3,6 +3,7 @@ package cache
 import (
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -158,4 +159,25 @@ func TestSessionCacheExpiredSessionAtSet(t *testing.T) {
 
 	_, ok := c.Get(sessionID)
 	assert.False(t, ok, "session expired in the past should not be retrievable")
+}
+
+// fiber.Ctx strings point into a request buffer that is overwritten later.
+func TestSessionCacheSetCopiesStrings(t *testing.T) {
+	c := newTestSessionCache(t)
+	buf := []byte("aaaa")
+	s := unsafe.String(&buf[0], len(buf))
+
+	c.Set(s, CachedSessionData{
+		UserID: 1, Name: s, Email: s, Avatar: s, Role: s, CSRFToken: s, IP: s, UserAgent: s,
+		ExpiresAt: time.Now().Add(time.Hour),
+	})
+	copy(buf, "bbbb")
+
+	_, ok := c.Get("bbbb")
+	assert.False(t, ok)
+	got, ok := c.Get("aaaa")
+	require.True(t, ok)
+	for _, v := range []string{got.Name, got.Email, got.Avatar, got.Role, got.CSRFToken, got.IP, got.UserAgent} {
+		assert.Equal(t, "aaaa", v)
+	}
 }
