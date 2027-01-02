@@ -1,6 +1,7 @@
 package cache
 
 import (
+	"strings"
 	"sync"
 	"time"
 )
@@ -60,8 +61,19 @@ func (c *SessionCache) Get(sessionID string) (*CachedSessionData, bool) {
 	return &cp, true
 }
 
-// Set stores a session in the in-memory cache.
+// Set stores a session in the in-memory cache. Strings are copied because
+// callers pass values from fiber.Ctx, whose buffer is reused by the next
+// request: an uncopied key would turn into another user's session ID.
 func (c *SessionCache) Set(sessionID string, data CachedSessionData) {
+	sessionID = strings.Clone(sessionID)
+	data.Name = strings.Clone(data.Name)
+	data.Email = strings.Clone(data.Email)
+	data.Avatar = strings.Clone(data.Avatar)
+	data.Role = strings.Clone(data.Role)
+	data.CSRFToken = strings.Clone(data.CSRFToken)
+	data.IP = strings.Clone(data.IP)
+	data.UserAgent = strings.Clone(data.UserAgent)
+
 	c.mu.Lock()
 	c.data[sessionID] = cacheEntry{data: data}
 	c.mu.Unlock()

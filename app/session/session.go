@@ -132,7 +132,15 @@ func (s *Store) Get(c *fiber.Ctx) (*Session, error) {
 
 				// Decode session data
 				var data SessionData
-				if err := json.Unmarshal([]byte(dbSession.Data), &data); err == nil {
+				err := json.Unmarshal([]byte(dbSession.Data), &data)
+				if err == nil && data.UserID != dbSession.UserID {
+					// The user_id column is never updated after login, so a
+					// different user in data means another user's session was
+					// saved into this row. Require a new login.
+					slog.Warn("sesi dihapus: user di data tidak sama dengan pemilik sesi", "pemilik", dbSession.UserID, "di_data", data.UserID)
+					s.deleteSession(context.Background(), dbSession.ID)
+					session.id, session.userID = "", 0
+				} else if err == nil {
 					catatUAberubah(c, data.UserAgent)
 
 					session.values["user_id"] = data.UserID
